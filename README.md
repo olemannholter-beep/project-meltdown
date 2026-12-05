@@ -10,11 +10,9 @@
 
 ### The Night Shift, 1984
 
-Deep beneath **People's Automated Nuclear Plant No. 4**, the blast doors seal behind you at 00:00 for another midnight rotation. Above ground, snow buries the perimeter fences of a city that does not appear on any map. Down here in **Sector 84**, the night belongs to humming concrete, dying sodium lamps, and machinery older than the warnings bolted to its walls.
+At 00:00, the blast doors seal behind you beneath **People's Automated Nuclear Plant No. 4**. The outgoing operator signs the logbook without meeting your eyes and disappears down the corridor. Until dawn, **Sector 84** is yours alone.
 
-The outgoing operator never stays to talk. He signs the logbook, checks the wall dosimeter once, and disappears down the approach corridor before the airlock finishes cycling. Until dawn, the entire subterranean block is yours alone.
-
-Nothing here was built for comfort, and nothing fails politely. When a distant valve begins to hiss down the corridor or a crimson beacon starts sweeping through the dark, nobody is coming down the elevator to help you. The ministry insists every shift is routine. The facility terminal refuses to acknowledge trouble. And not every directive clattering off the printer carries the true seal of Moscow.
+Nothing down here fails politely. When the lights begin to dim or a crimson beacon starts sweeping through the dark, nobody is coming to help you. The terminal denies anything is wrong—and not every order coming off the printer belongs to Moscow.
 
 ---
 
@@ -22,9 +20,7 @@ Nothing here was built for comfort, and nothing fails politely. When a distant v
 
 ![The Machine Hall — Sector 84](docs/screenshots/turbine_hall_cinematic.jpg)
 
-Past the pressure bulkhead, the floor drops away into oil-slicked concrete and fifty meters of screaming steel. Cold blue light from the high windows slices down through drifting steam while crimson warning lamps sweep rhythmically across overhead pipes that groan under the weight of the night quota.
-
-Every gauge along the catwalk tells a story the official reports leave out. Down in the damp trenches and dark maintenance alcoves, the air smells of ozone, hot grease, and iron—and when the hall lights begin to dim, you can feel the entire bunker holding its breath.
+Fifty meters of screaming steel, oil-slicked concrete, and pressurized steam bleeding into the dark. When the hall lights flicker, you can feel the entire bunker holding its breath.
 
 ---
 
@@ -32,11 +28,9 @@ Every gauge along the catwalk tells a story the official reports leave out. Down
 
 ![The Central Hall — Sector 84](docs/screenshots/reactor_hall_cinematic.jpg)
 
-Beyond the radiation airlock, the roar of the turbines vanishes behind twin steel doors, replaced by a cavernous, watchful silence. High above, an empty observation booth looks down over a vast circular floor of sealed iron caps—the only barrier between your boots and what burns silently beneath the concrete.
+Beyond the radiation airlock, the turbine roar dies behind twin steel doors. Only sealed iron caps lie between your boots and what burns beneath the concrete—while a quiet blue light glows from the water to the east.
 
-Beside the eastern railing, a faint, steady blue light rises from deep water that never ripples on its own. The wall clocks still tick toward morning, the corridors stay locked, and somewhere in the dark behind the glass, something is always waiting for the next order.
-
-> *"REMINDER TO NIGHT PERSONNEL: Report all unauthorized correspondence immediately. Maintain full output. Morale is mandatory."* — **Sector 84 Shift Directorate**
+> *"Maintain full output. Report all unauthorized correspondence. Morale is mandatory."* — **Sector 84 Directorate**
 
 ---
 
