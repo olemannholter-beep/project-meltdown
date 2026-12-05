@@ -18,6 +18,18 @@ Keep the halls lit, keep the needles out of the red, and watch what you trust be
 
 ---
 
+### Inside Sector 84
+
+![The Machine Hall — Sector 84](docs/screenshots/turbine_hall_cinematic.jpg)
+
+*Past the pressure bulkhead, the machine hall stretches into shadow—dying sodium lamps fighting cold light from the high windows while pressurized steam bleeds into the dark.*
+
+![The Central Hall — Sector 84](docs/screenshots/reactor_hall_cinematic.jpg)
+
+*Further inside, beneath the gantry and the quiet blue glow beside the catwalk, the floor seals shut over something that never truly sleeps.*
+
+---
+
 ### What to Expect
 
 - **Zero HUD. All Hardware.** Every switch, valve wheel, dial, lever, and sheet of paper exists physically in the world around you.
