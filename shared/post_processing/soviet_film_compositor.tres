@@ -1,0 +1,15 @@
+[gd_resource type="Compositor" format=3]
+
+[ext_resource type="Script" path="res://shared/post_processing/soviet_film_compositor_effect.gd" id="1_wvc88"]
+
+[sub_resource type="CompositorEffect" id="CompositorEffect_vw32m"]
+resource_local_to_scene = false
+resource_name = ""
+enabled = true
+effect_callback_type = 4
+needs_motion_vectors = false
+needs_normal_roughness = false
+script = ExtResource("1_wvc88")
+
+[resource]
+compositor_effects = Array[CompositorEffect]([SubResource("CompositorEffect_vw32m")])

@@ -1,0 +1,28 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://modules/turbine_hall/shaders/blast_door_armor_steel.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_diff_2k.png" id="2_albedo_tex"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png" id="3_normal_tex"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png" id="4_arm_tex"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_tex = ExtResource("2_albedo_tex")
+shader_parameter/normal_tex = ExtResource("3_normal_tex")
+shader_parameter/arm_tex = ExtResource("4_arm_tex")
+shader_parameter/paint_color = Color(0.175, 0.188, 0.196, 1)
+shader_parameter/primer_color = Color(0.26, 0.112, 0.072, 1)
+shader_parameter/rust_color = Color(0.24, 0.105, 0.058, 1)
+shader_parameter/bare_steel_color = Color(0.50, 0.535, 0.565, 1)
+shader_parameter/grease_color = Color(0.026, 0.030, 0.031, 1)
+shader_parameter/uv_scale = 1.30
+shader_parameter/fine_scale_mult = 2.85
+shader_parameter/normal_strength = 1.25
+shader_parameter/base_roughness = 0.46
+shader_parameter/base_metallic = 0.78
+shader_parameter/paint_wear = 0.55
+shader_parameter/rust_amount = 0.48
+shader_parameter/scratch_amount = 0.85
+shader_parameter/grime_strength = 0.82
+shader_parameter/use_world_space = 0.0

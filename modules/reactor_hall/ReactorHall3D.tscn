@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/reactor_hall/reactor_hall_3d.gd" id="1_reactor_hall"]
+
+[node name="ReactorHall3D" type="Node3D"]
+script = ExtResource("1_reactor_hall")

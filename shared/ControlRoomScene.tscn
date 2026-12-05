@@ -1,0 +1,105 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://shared/control_room_scene.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://modules/reactor/ReactorStation3D.tscn" id="2_reactor"]
+[ext_resource type="PackedScene" path="res://modules/terminal/TerminalStation3D.tscn" id="3_terminal"]
+[ext_resource type="PackedScene" path="res://modules/inspector/InspectorDesk3D.tscn" id="4_inspector"]
+[ext_resource type="Material" path="res://assets/materials/polyhaven/rusty_metal_04/rusty_metal_04.tres" id="5_bunker_mat"]
+
+[sub_resource type="Environment" id="Environment_sector84"]
+background_mode = 1
+background_color = Color(0.0784314, 0.0784314, 0.0784314, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.137255, 0.2, 0.168627, 1)
+ambient_light_energy = 0.25
+tonemap_mode = 3
+glow_enabled = true
+glow_bloom = 0.05
+glow_hdr_threshold = 1.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(10, 0.2, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(10, 0.2, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+size = Vector3(10, 4.2, 0.25)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(10, 4.2, 0.25)
+
+[node name="ControlRoomScene" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sector84")
+
+[node name="OperatorCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 1.55, 1.8)
+current = true
+fov = 65.0
+
+[node name="BunkerTestShell" type="StaticBody3D" parent="."]
+
+[node name="FloorSlabMesh" type="MeshInstance3D" parent="BunkerTestShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -1.5)
+material_override = ExtResource("5_bunker_mat")
+mesh = SubResource("BoxMesh_floor")
+
+[node name="FloorSlabCollision" type="CollisionShape3D" parent="BunkerTestShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, -1.5)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="RearBulkheadMesh" type="MeshInstance3D" parent="BunkerTestShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -3.4)
+material_override = ExtResource("5_bunker_mat")
+mesh = SubResource("BoxMesh_wall")
+
+[node name="RearBulkheadCollision" type="CollisionShape3D" parent="BunkerTestShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -3.4)
+shape = SubResource("BoxShape3D_wall")
+
+[node name="OverheadFluorescentAreaLight" type="AreaLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 2.9, -0.8)
+light_color = Color(0.811765, 0.878431, 0.784314, 1)
+light_energy = 6.0
+light_cull_mask = 1048573
+area_size = Vector2(2.4, 0.35)
+area_range = 10.0
+area_attenuation = 1.2
+area_normalize_energy = true
+
+[node name="TerminalCrtAreaLight" type="AreaLight3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 0.939693, 0.34202, 0, 0.34202, -0.939693, 0, 1.15, -2.1)
+light_color = Color(0.2, 1, 0.4, 1)
+light_energy = 2.2
+light_cull_mask = 1048573
+area_size = Vector2(0.5, 0.36)
+area_range = 3.5
+area_attenuation = 1.4
+area_normalize_energy = true
+
+[node name="DeskTungstenLight" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.258819, 0.965926, 0, -0.965926, 0.258819, 2, 2.2, -1.5)
+light_color = Color(1, 0.819608, 0.560784, 1)
+light_energy = 2.4
+shadow_enabled = true
+shadow_caster_mask = 1048573
+spot_range = 6.0
+spot_angle = 48.0
+
+[node name="KlaxonAlarmLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -1.5)
+light_color = Color(1, 0.164706, 0.164706, 1)
+light_energy = 0.0
+omni_range = 10.0
+
+[node name="ReactorStation3D" parent="." instance=ExtResource("2_reactor")]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -2.2, 0, -1.8)
+
+[node name="TerminalStation3D" parent="." instance=ExtResource("3_terminal")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
+
+[node name="InspectorDesk3D" parent="." instance=ExtResource("4_inspector")]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 2.2, 0, -1.6)

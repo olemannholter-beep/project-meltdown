@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://modules/turbine_hall/shaders/armored_viewport_glass.gdshader" id="1_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/glass_deep_color = Color(0.035, 0.078, 0.062, 1)
+shader_parameter/glass_rim_tint = Color(0.078, 0.165, 0.135, 1)
+shader_parameter/wire_color = Color(0.022, 0.025, 0.026, 1)
+shader_parameter/grime_color = Color(0.042, 0.046, 0.044, 1)
+shader_parameter/base_roughness = 0.095
+shader_parameter/wire_spacing_m = 0.034
+shader_parameter/wire_thickness = 0.088
+shader_parameter/grime_strength = 0.34
+shader_parameter/depth_glow = 0.026

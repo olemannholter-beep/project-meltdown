@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://modules/turbine_hall/shaders/industrial_concrete_grime.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_diff_2k.png" id="2_diff"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_nor_gl_2k.png" id="3_nor"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_arm_2k.png" id="4_arm"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_tex = ExtResource("2_diff")
+shader_parameter/normal_tex = ExtResource("3_nor")
+shader_parameter/arm_tex = ExtResource("4_arm")
+shader_parameter/concrete_tint = Color(0.15, 0.158, 0.156, 1)
+shader_parameter/oil_grime_tint = Color(0.056, 0.062, 0.06, 1)
+shader_parameter/desaturate_amount = 0.90
+shader_parameter/uv_scale = 0.68
+shader_parameter/normal_strength = 0.88
+shader_parameter/dry_roughness = 0.86
+shader_parameter/oil_roughness = 0.4
+shader_parameter/base_grime_height = 0.6
+shader_parameter/base_grime_strength = 0.72
+shader_parameter/top_oil_strength = 0.0
+shader_parameter/top_deck_y = 1.35
+shader_parameter/streak_strength = 0.9
+shader_parameter/sill_y = 7.2
+shader_parameter/ceiling_y = 13.8

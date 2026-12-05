@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_nor_gl_2k.png" id="1_nor"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_arm_2k.png" id="2_arm"]
+
+[resource]
+resource_name = "industrial_brass_aged"
+albedo_color = Color(0.56, 0.42, 0.18, 1)
+metallic = 0.82
+roughness = 0.46
+roughness_texture = ExtResource("2_arm")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 1.10
+normal_texture = ExtResource("1_nor")
+ao_enabled = true
+ao_texture = ExtResource("2_arm")
+ao_texture_channel = 0
+uv1_scale = Vector3(1.5, 1.5, 1.5)
+uv1_triplanar = true
+uv1_world_triplanar = false

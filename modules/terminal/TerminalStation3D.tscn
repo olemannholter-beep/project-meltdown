@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/terminal/terminal_station_3d.gd" id="1_terminal"]
+
+[node name="TerminalStation3D" type="Node3D"]
+script = ExtResource("1_terminal")
+
+[node name="CrtChassisAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 1.2, -0.1)
+
+[node name="KeyboardAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.88, 0.32)
+
+[node name="CameraFocusPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 1.25, 1.15)

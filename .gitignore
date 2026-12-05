@@ -1,0 +1,17 @@
+.godot/
+.qa_shots/
+.env
+.env.*
+__pycache__/
+*.pyc
+*.pyo
+builds/
+export/
+dist/
+*.exe
+*.pck
+*.zip
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

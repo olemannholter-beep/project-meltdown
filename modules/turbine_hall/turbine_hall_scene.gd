@@ -1,0 +1,1417 @@
+class_name TurbineHallScene
+extends Node3D
+
+## Sector 84 Subterranean RBMK-1000 Basement Turbine Hall (Машинный зал) Master Scene.
+## Integrates:
+##   - Godot 4.7 Forward+ Atmosphere (ACES, Dual Clustered ReflectionProbes, SSR wet-floor mirrors,
+##     VolumetricFog + angled cold-blue clerestory daylight god-ray shafts, warm sodium ceiling lamps,
+##     and rectangular AreaLight3D bounce fills — ZERO neon bloom blowouts!)
+##   - 3 Pressurized GPUParticles3D Vertical Steam Relief Plumes (SteamPlumeRig3D)
+##   - Wall-Mounted 6kV High-Voltage Switchgear Cabinet + Glowing Red Caged "ВЫХОД" Exit Sign (HVSwitchgear6kV3D)
+##   - Layered Spatial 3D Industrial Audio (TurbineHallAudioRig3D, pitch-linked to GameState MW load)
+##   - First-Person Walk + Mouse-Look Inspection Controller (OperatorPlayer) + Multi-Angle --qa-smoke Tour
+
+const PATH_GODRAY_SHADER: String = "res://modules/turbine_hall/shaders/clerestory_godray_shaft.gdshader"
+
+@onready var hall_shell: TurbineHallShell = $TurbineHallShell
+@onready var k500_turbine: K500MainTurbine3D = $K500MainTurbine3D
+@onready var aux_ptn1: AuxTurbineSkid3D = $AuxTurbine_PTN1
+@onready var aux_ptn2: AuxTurbineSkid3D = $AuxTurbine_PTN2
+@onready var aux_tgsn: AuxTurbineSkid3D = $AuxTurbine_TGSN
+@onready var steam_gallery: SteamPipeGallery3D = $SteamPipeGallery3D
+@onready var hv_switchgear: HVSwitchgear6kV3D = $HVSwitchgear6kV3D
+@onready var steam_plumes: SteamPlumeRig3D = $SteamPlumeRig3D
+@onready var tripod_lamp: TripodWorkLamp3D = $TripodWorkLamp3D
+@onready var approach_hallway: ApproachHallway3D = get_node_or_null("ApproachHallway3D") as ApproachHallway3D
+@onready var reactor_hall: ReactorHall3D = get_node_or_null("ReactorHall3D") as ReactorHall3D
+@onready var audio_rig: TurbineHallAudioRig3D = $TurbineHallAudioRig3D
+@onready var operator_player: TurbineHallPlayerController = $OperatorPlayer
+@onready var entry_camera: Camera3D = $EntryDoorwayCamera
+@onready var world_env: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
+@onready var clerestory_sun: DirectionalLight3D = $ClerestoryDaylightSun
+@onready var dynamic_lights_root: Node3D = $DynamicLights
+@onready var vestibule_light: OmniLight3D = $VestibuleCageLight
+@onready var bulkhead_rim_spot: SpotLight3D = $BulkheadRimSpot
+@onready var valve_accent_spot: SpotLight3D = $ValveAccentSpot
+
+var _facility_lights: Array[Dictionary] = []
+var _corridor_flicker_rig: Dictionary = {}
+var _beacon_lights: Array[OmniLight3D] = []
+var _stanchion_rotors: Array[Node3D] = []
+var _catwalk_fl_rigs: Array[Dictionary] = []
+var _flickering_highbay_spot: SpotLight3D = null
+var _flickering_highbay_halo: OmniLight3D = null
+var _flickering_lamp_bulb: MeshInstance3D = null
+var _flickering_bulb_base_emission: float = 1.15
+var _facility_flicker_intensity: float = 1.0
+var _time_acc: float = 0.0
+
+var _film_fx: SovietFilmCompositorEffect = null
+var _godray_materials: Array[ShaderMaterial] = []
+var _fog_materials: Array[Material] = []
+var _sump_fog_materials: Array[ShaderMaterial] = []
+var _last_sump_em_scale: float = -1.0
+var _qa_rad_test: bool = false
+var _qa_rad_override: float = -1.0
+var _entry_cam_attrs: CameraAttributesPractical = null
+
+var _qa_mode: bool = false
+var _qa_vol_only: bool = false
+var _qa_stage: int = 0
+var _qa_warmup: int = 0
+var _qa_delay_acc: float = 0.0
+var _qa_saved_facility_mw: float = -1.0
+var _qa_done: bool = false
+var _qa_shots: Array[Dictionary] = []
+var _steady_fps_sampled: bool = false
+var _steady_fps: float = 0.0
+var _steady_frames: int = 0
+var _steady_time_acc: float = 0.0
+
+
+func _ready() -> void:
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	var sys_args: PackedStringArray = OS.get_cmdline_args()
+	_qa_mode = GameState.qa_smoke_mode or user_args.has("--qa-smoke") or sys_args.has("--qa-smoke")
+	_qa_vol_only = user_args.has("--qa-vol-only") or sys_args.has("--qa-vol-only")
+	_qa_rad_test = user_args.has("--qa-rad-test") or sys_args.has("--qa-rad-test")
+	if _qa_mode:
+		GameState.qa_smoke_mode = true
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	_film_fx = SovietFilmPostPack.get_film_effect(world_env)
+	if _film_fx != null:
+		_film_fx.time_sec = 0.0
+		_film_fx.radiation_level = 0.85 if _qa_rad_test else 0.0
+
+	_orient_clerestory_sun()
+	_build_hall_lighting_rig()
+	_connect_power_signals()
+
+	if audio_rig != null and steam_plumes != null:
+		audio_rig.setup_hall_audio(k500_turbine, steam_plumes.get_plume_positions(), steam_plumes)
+		audio_rig.setup_extended_facility_audio()
+
+	if _qa_mode:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		if entry_camera != null:
+			_entry_cam_attrs = SovietFilmPostPack.create_camera_attributes(false, 0.0)
+			entry_camera.attributes = _entry_cam_attrs
+			entry_camera.current = true
+		_configure_qa_camera_shots()
+	else:
+		if operator_player != null:
+			operator_player.set_controls_enabled(true)
+			operator_player.orient_toward(TurbineHallPlayerController.SPAWN_LOOK_TARGET)
+			operator_player.activate_as_current_camera()
+		elif entry_camera != null:
+			entry_camera.current = true
+			entry_camera.look_at(Vector3(0.8, 2.45, 3.0), Vector3.UP)
+
+
+func _process(delta: float) -> void:
+	_time_acc += delta
+	_update_dynamic_facility_lighting(delta)
+	_update_soviet_film_post_fx(delta)
+
+	if not _qa_mode or _qa_done:
+		return
+
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	# First measure clean steady-state FPS (before any synchronous PNG disk saves!)
+	if not _steady_fps_sampled:
+		_qa_warmup += 1
+		if _qa_warmup > 24:
+			_steady_frames += 1
+			_steady_time_acc += delta
+			if _steady_frames >= 60:
+				_steady_fps = float(_steady_frames) / maxf(_steady_time_acc, 0.0001)
+				_steady_fps_sampled = true
+				_qa_warmup = 0
+				print("[QA-TURBINE-HALL] steady_state_fps=%.1f" % _steady_fps)
+		return
+
+	if _qa_stage < _qa_shots.size():
+		var shot: Dictionary = _qa_shots[_qa_stage]
+		var target_delay: float = float(shot.get("delay_sec", 0.0))
+		if target_delay > 0.0:
+			_qa_delay_acc += delta
+			if _qa_delay_acc < target_delay:
+				return
+		else:
+			_qa_warmup += 1
+			if _qa_warmup < 14:
+				return
+		_capture_shot(str(shot["file"]))
+		_qa_stage += 1
+		_qa_warmup = 0
+		_qa_delay_acc = 0.0
+		if _qa_stage < _qa_shots.size():
+			_apply_shot_camera(_qa_shots[_qa_stage])
+		else:
+			if _qa_saved_facility_mw >= 0.0:
+				GameState.facility_mw = _qa_saved_facility_mw
+				_qa_saved_facility_mw = -1.0
+			if reactor_hall != null and reactor_hall.has_method("qa_set_pool_boil_preview"):
+				reactor_hall.call("qa_set_pool_boil_preview", false)
+			_qa_done = true
+			_print_final_qa_summary()
+			call_deferred("_finish_qa_cleanly")
+
+
+func _print_final_qa_summary() -> void:
+	var k500_proxies: int = k500_turbine.get_collision_proxy_count() if k500_turbine != null else 0
+	var k500_bolts: int = k500_turbine.get_bolt_instance_count() if k500_turbine != null else 0
+	var aux_proxies: int = (
+		(aux_ptn1.get_collision_proxy_count() if aux_ptn1 != null else 0)
+		+ (aux_ptn2.get_collision_proxy_count() if aux_ptn2 != null else 0)
+		+ (aux_tgsn.get_collision_proxy_count() if aux_tgsn != null else 0)
+	)
+	var aux_bolts: int = (
+		(aux_ptn1.get_bolt_instance_count() if aux_ptn1 != null else 0)
+		+ (aux_ptn2.get_bolt_instance_count() if aux_ptn2 != null else 0)
+		+ (aux_tgsn.get_bolt_instance_count() if aux_tgsn != null else 0)
+	)
+	var gal_proxies: int = steam_gallery.get_collision_proxy_count() if steam_gallery != null else 0
+	var gal_bolts: int = steam_gallery.get_bolt_instance_count() if steam_gallery != null else 0
+	var hv_proxies: int = hv_switchgear.get_collision_proxy_count() if hv_switchgear != null else 0
+	var hv_bolts: int = hv_switchgear.get_bolt_instance_count() if hv_switchgear != null else 0
+	var tripod_node: Node = get_node_or_null("TripodWorkLamp3D")
+	var tripod_proxies: int = int(tripod_node.call("get_collision_proxy_count")) if (tripod_node != null and tripod_node.has_method("get_collision_proxy_count")) else 0
+	var tripod_bolts: int = int(tripod_node.call("get_bolt_instance_count")) if (tripod_node != null and tripod_node.has_method("get_bolt_instance_count")) else 0
+	var dressing_node: Node = get_node_or_null("TurbineHallSetDressing3D")
+	var dressing_proxies: int = int(dressing_node.call("get_collision_proxy_count")) if (dressing_node != null and dressing_node.has_method("get_collision_proxy_count")) else 0
+	var dressing_bolts: int = int(dressing_node.call("get_bolt_instance_count")) if (dressing_node != null and dressing_node.has_method("get_bolt_instance_count")) else 0
+	var vfx_node: Node = get_node_or_null("TurbineHallMicroVFX3D")
+	var vfx_cnt: int = 0
+	if vfx_node != null:
+		if vfx_node.has_method("get_vfx_count"):
+			vfx_cnt = int(vfx_node.call("get_vfx_count"))
+		elif vfx_node.has_method("get_emitter_count"):
+			vfx_cnt = int(vfx_node.call("get_emitter_count"))
+		elif vfx_node.has_method("get_effect_count"):
+			vfx_cnt = int(vfx_node.call("get_effect_count"))
+		elif vfx_node.has_method("get_vfx_emitter_count"):
+			vfx_cnt = int(vfx_node.call("get_vfx_emitter_count"))
+	var plume_cnt: int = steam_plumes.get_plume_count() if steam_plumes != null else 0
+	var plume_overlap_ok: bool = plume_cnt > 0
+	if steam_plumes != null:
+		var wisp_life: float = steam_plumes.get_wisp_lifetime_sec()
+		for pi: int in range(plume_cnt):
+			var pinfo: Dictionary = steam_plumes.get_stack_cycle_info(pi)
+			var p_pause: float = float(pinfo.get("pause_sec", 999.0))
+			var p_burst: float = float(pinfo.get("burst_sec", 0.0))
+			if p_burst <= 0.0 or p_pause <= 0.0 or p_pause >= wisp_life:
+				plume_overlap_ok = false
+	var audio_cnt: int = audio_rig.get_emitter_count() if audio_rig != null else 0
+	var audio_playing_cnt: int = audio_rig.get_active_emitter_count() if audio_rig != null else 0
+	var decals_node: Node = get_node_or_null("TurbineHallDecals3D")
+	var decal_cnt: int = int(decals_node.call("get_decal_count")) if (decals_node != null and decals_node.has_method("get_decal_count")) else 0
+	var hw_proxies: int = approach_hallway.get_collision_proxy_count() if approach_hallway != null else 0
+	var hw_bolts: int = approach_hallway.get_bolt_instance_count() if approach_hallway != null else 0
+	var hw_decals: int = approach_hallway.get_decal_count() if approach_hallway != null else 0
+	var rh_proxies: int = reactor_hall.get_collision_proxy_count() if reactor_hall != null else 0
+	var rh_bolts: int = reactor_hall.get_bolt_instance_count() if reactor_hall != null else 0
+	var rh_decals: int = reactor_hall.get_decal_count() if reactor_hall != null else 0
+	var rh_caps: int = reactor_hall.get_channel_cap_count() if reactor_hall != null else 0
+	print(
+		"[QA-TURBINE-HALL] complete shots=", _qa_shots.size(),
+		" shell_proxies=", hall_shell.get_collision_proxy_count(),
+		" hw_proxies=", hw_proxies,
+		" rh_proxies=", rh_proxies,
+		" k500_proxies=", k500_proxies,
+		" aux_proxies=", aux_proxies,
+		" gallery_proxies=", gal_proxies,
+		" hv_proxies=", hv_proxies,
+		" tripod_proxies=", tripod_proxies,
+		" dressing_proxies=", dressing_proxies,
+		" total_bolts=", k500_bolts + aux_bolts + gal_bolts + hv_bolts + tripod_bolts + dressing_bolts + hw_bolts + rh_bolts,
+		" decals=", decal_cnt + hw_decals + rh_decals,
+		" rbmk_caps=", rh_caps,
+		" micro_vfx=", vfx_cnt,
+		" steam_plumes=", plume_cnt,
+		" plume_overlap_ok=", plume_overlap_ok,
+		" audio_emitters=", audio_cnt,
+		" audio_playing=", audio_playing_cnt,
+		" trimesh=0",
+		" steady_fps=", snappedf(_steady_fps, 0.1),
+		" mouse_visible=", Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE
+	)
+
+
+func _finish_qa_cleanly() -> void:
+	if _film_fx != null:
+		_film_fx.radiation_level = 0.0
+	if _entry_cam_attrs != null:
+		_entry_cam_attrs.dof_blur_far_enabled = false
+		_entry_cam_attrs.dof_blur_amount = 0.0
+	if operator_player != null and operator_player.has_method("set_zoom_dof_preview"):
+		operator_player.call("set_zoom_dof_preview", false, 1.6)
+	await get_tree().process_frame
+	get_tree().quit(0)
+
+
+func _orient_clerestory_sun() -> void:
+	if clerestory_sun == null:
+		return
+	# Cold-blue overcast daylight slicing diagonally down-left through upper-right East clerestory windows!
+	clerestory_sun.look_at_from_position(Vector3(18.0, 15.0, 6.0), Vector3(-2.0, 1.8, -2.0), Vector3.UP)
+
+
+func _exit_tree() -> void:
+	if SignalBus.facility_flicker_changed.is_connected(_on_facility_flicker_changed):
+		SignalBus.facility_flicker_changed.disconnect(_on_facility_flicker_changed)
+	if is_instance_valid(entry_camera):
+		entry_camera.attributes = null
+	_entry_cam_attrs = null
+	if _film_fx != null:
+		_film_fx.radiation_level = 0.0
+		_film_fx.free_rd_resources()
+		_film_fx = null
+	_godray_materials.clear()
+	_fog_materials.clear()
+	_sump_fog_materials.clear()
+
+
+func _update_soviet_film_post_fx(delta: float) -> void:
+	if _film_fx == null:
+		return
+	_film_fx.time_sec += delta
+	if _qa_rad_test:
+		_film_fx.radiation_level = 0.85
+		return
+	if _qa_mode:
+		_film_fx.radiation_level = clampf(_qa_rad_override, 0.0, 1.0) if _qa_rad_override >= 0.0 else 0.0
+		return
+
+	# Dynamic radiation proximity strictly from active nuclear sources (0.0 in clean Hallway/Vestibule/Turbine Hall!)
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var probe_pos: Vector3 = cam.global_position if cam != null else (operator_player.global_position if operator_player != null else Vector3.ZERO)
+	var rad_channel: float = 0.0
+	if reactor_hall != null and reactor_hall.has_method("get_open_channel_radiation_sources"):
+		var sources: Array[Vector3] = reactor_hall.get_open_channel_radiation_sources()
+		for src_pos: Vector3 in sources:
+			var dist_ch: float = probe_pos.distance_to(src_pos)
+			rad_channel = maxf(rad_channel, clampf((10.0 - dist_ch) / 8.0, 0.0, 1.0) * 0.72)
+	var dist_pool: float = probe_pos.distance_to(Vector3(10.00, 0.50, -54.50))
+	var rad_pool: float = clampf((8.5 - dist_pool) / 6.7, 0.0, 1.0) * 0.58
+	var rad_core: float = clampf((GameState.core_temp - 850.0) / 350.0, 0.0, 0.90) if GameState.core_temp > 850.0 else 0.0
+	var rad_total: float = clampf(maxf(maxf(rad_channel, rad_pool), rad_core), 0.0, 1.0)
+	_film_fx.radiation_level = rad_total if rad_total > 0.005 else 0.0
+
+
+func _connect_power_signals() -> void:
+	if not SignalBus.facility_flicker_changed.is_connected(_on_facility_flicker_changed):
+		SignalBus.facility_flicker_changed.connect(_on_facility_flicker_changed)
+
+
+func _on_facility_flicker_changed(intensity: float) -> void:
+	_facility_flicker_intensity = clampf(intensity, 0.0, 1.5)
+
+
+func _update_dynamic_facility_lighting(delta: float) -> void:
+	var flicker: float = 1.0
+	if GameState.facility_mw <= 0.5:
+		flicker = 0.04
+	elif GameState.facility_mw < 25.0:
+		var brownout: float = 1.0 - (GameState.facility_mw / 25.0)
+		var wave: float = 0.5 + 0.5 * sin(_time_acc * 34.0) * cos(_time_acc * 17.5)
+		flicker = lerpf(1.0, 0.20 + 0.80 * wave, brownout)
+
+	var sodium_scale: float = _facility_flicker_intensity * flicker
+	for entry: Dictionary in _facility_lights:
+		var light_node: Light3D = entry["light"] as Light3D
+		if is_instance_valid(light_node):
+			light_node.light_energy = float(entry["base"]) * sodium_scale
+		if entry.has("mat"):
+			var f_mat: StandardMaterial3D = entry["mat"] as StandardMaterial3D
+			if f_mat != null:
+				f_mat.emission_energy_multiplier = float(entry.get("base_em", 2.4)) * sodium_scale
+
+	if not _corridor_flicker_rig.is_empty():
+		var c_spot: SpotLight3D = _corridor_flicker_rig.get("spot") as SpotLight3D
+		var c_bounce: OmniLight3D = _corridor_flicker_rig.get("bounce") as OmniLight3D
+		var c_mat: StandardMaterial3D = _corridor_flicker_rig.get("mat") as StandardMaterial3D
+		var c_bal: float = _compute_failing_ballast_factor(_time_acc + float(_corridor_flicker_rig.get("phase", 1.73)))
+		if is_instance_valid(c_spot):
+			c_spot.light_energy = float(_corridor_flicker_rig.get("base", 24.0)) * sodium_scale * c_bal
+		if is_instance_valid(c_bounce):
+			c_bounce.light_energy = float(_corridor_flicker_rig.get("bounce_base", 0.72)) * sodium_scale * c_bal
+		if c_mat != null:
+			c_mat.emission_energy_multiplier = float(_corridor_flicker_rig.get("base_em", 2.4)) * sodium_scale * c_bal
+
+	if is_instance_valid(tripod_lamp):
+		tripod_lamp.set_power_scale(sodium_scale * 1.95)
+
+	# Keep subtle sump-drain cool ambient lift tied to facility power so blackouts drop to true darkness
+	var sump_em_scale: float = clampf(sodium_scale, 0.06, 1.0)
+	if absf(sump_em_scale - _last_sump_em_scale) > 0.005:
+		_last_sump_em_scale = sump_em_scale
+		var sump_em_col: Color = Color(0.011 * sump_em_scale, 0.016 * sump_em_scale, 0.021 * sump_em_scale, 1.0)
+		for smat: ShaderMaterial in _sump_fog_materials:
+			if smat != null:
+				smat.set_shader_parameter("fog_emission", sump_em_col)
+
+	# Subtle 50Hz failing-ballast flicker on rear РСП high-bay fixture index 7 (Z = -16.0, X = +4.8)
+	var ballast_mult: float = _compute_failing_ballast_factor(_time_acc)
+	if is_instance_valid(_flickering_highbay_spot):
+		_flickering_highbay_spot.light_energy *= ballast_mult
+	if is_instance_valid(_flickering_highbay_halo):
+		_flickering_highbay_halo.light_energy *= ballast_mult
+	if is_instance_valid(_flickering_lamp_bulb):
+		var bulb_mat: StandardMaterial3D = _flickering_lamp_bulb.material_override as StandardMaterial3D
+		if bulb_mat != null:
+			bulb_mat.emission_energy_multiplier = _flickering_bulb_base_emission * sodium_scale * ballast_mult
+
+	# Sickly mercury-green caged catwalk fluorescents (with realistic dying-starter flicker on marked tubes!)
+	for fl_rig: Dictionary in _catwalk_fl_rigs:
+		var fl_spot: SpotLight3D = fl_rig["spot"] as SpotLight3D
+		var fl_mat: StandardMaterial3D = fl_rig["mat"] as StandardMaterial3D
+		var fl_mult: float = 1.0
+		if bool(fl_rig["flickers"]):
+			fl_mult = _compute_failing_ballast_factor(_time_acc + float(fl_rig["phase"]))
+		if is_instance_valid(fl_spot):
+			fl_spot.light_energy = float(fl_rig["base"]) * sodium_scale * fl_mult
+		if fl_mat != null:
+			fl_mat.emission_energy_multiplier = 1.45 * sodium_scale * fl_mult
+
+	# Surgical crimson beacon omni lights + physical rotating parabolic reflector sweep!
+	var redline_boost: float = 1.38 if GameState.is_redline() else 1.0
+	var rotor_speed: float = 6.2 if GameState.is_redline() else 3.4
+	for r_idx: int in range(_stanchion_rotors.size()):
+		var r_node: Node3D = _stanchion_rotors[r_idx]
+		if is_instance_valid(r_node):
+			r_node.rotation.y += delta * rotor_speed * (1.0 if (r_idx % 2 == 0) else -0.88)
+
+	for idx: int in range(_beacon_lights.size()):
+		var b: OmniLight3D = _beacon_lights[idx]
+		if not is_instance_valid(b):
+			continue
+		var base_e: float = 3.1
+		if b.name.begins_with("AirlockBeacon"):
+			base_e = 1.85
+		elif b.name == "TurbineBeaconLight_0" or b.name == "TurbineBeaconLight_1":
+			base_e = 3.8
+		var pulse: float = 0.88 + 0.12 * sin(_time_acc * 4.8 + float(idx) * 1.4)
+		b.light_energy = base_e * redline_boost * pulse
+
+	if reactor_hall != null:
+		var chatter: float = 0.85 if GameState.is_redline() else clampf((GameState.core_temp - 550.0) / 400.0, 0.0, 1.0)
+		reactor_hall.set_redline_chatter(chatter)
+
+
+func _compute_failing_ballast_factor(t: float) -> float:
+	# Deterministic 50Hz AC ripple + irregular damped sputter dips via sine/sawtooth harmonics
+	var buzz_50hz: float = 0.5 + 0.5 * sin(t * TAU * 50.0)
+	var saw_a: float = fmod(t * 0.37, 1.0)
+	var saw_b: float = fmod(t * 0.23 + 0.41, 1.0)
+	var dip_a: float = smoothstep(0.0, 0.04, saw_a) * (1.0 - smoothstep(0.04, 0.14, saw_a))
+	var dip_b: float = smoothstep(0.0, 0.03, saw_b) * (1.0 - smoothstep(0.03, 0.10, saw_b))
+	var harmonic: float = 0.5 + 0.5 * sin(t * 87.0) * cos(t * 53.0)
+	var dip_depth: float = clampf(dip_a * 0.62 + dip_b * 0.48, 0.0, 0.72) * (0.55 + 0.45 * harmonic)
+	return clampf((1.0 - 0.05 * buzz_50hz) * (1.0 - dip_depth), 0.22, 1.0)
+
+
+func _register_facility_light(light_node: Light3D, base_energy: float) -> void:
+	if light_node == null:
+		return
+	_facility_lights.append({"light": light_node, "base": base_energy})
+
+
+func _build_hall_lighting_rig() -> void:
+	if hall_shell == null or dynamic_lights_root == null:
+		return
+
+	_facility_lights.clear()
+	_corridor_flicker_rig.clear()
+	_beacon_lights.clear()
+	_stanchion_rotors.clear()
+	_catwalk_fl_rigs.clear()
+	if vestibule_light != null:
+		vestibule_light.light_color = Color("#eda962")
+		vestibule_light.light_energy = 3.6
+		vestibule_light.omni_range = 6.5
+		vestibule_light.omni_attenuation = 1.75
+	_register_facility_light(vestibule_light, 3.6)
+	if bulkhead_rim_spot != null:
+		bulkhead_rim_spot.light_color = Color("#eda962")
+		bulkhead_rim_spot.spot_range = 8.5
+		bulkhead_rim_spot.spot_angle = 36.0
+		bulkhead_rim_spot.spot_attenuation = 1.85
+		bulkhead_rim_spot.light_energy = 14.0
+	_register_facility_light(bulkhead_rim_spot, 14.0)
+	if valve_accent_spot != null:
+		valve_accent_spot.visible = false
+		valve_accent_spot.light_energy = 0.0
+	if approach_hallway != null:
+		# Goldilocks localized pool balance (2.60x) keeps unified #eda962 dim warm pools & CAD props identical under ambient=0.095
+		const HALLWAY_DARK_COMP: float = 2.60
+		for cl_entry: Dictionary in approach_hallway.get_facility_lights():
+			var comp_entry: Dictionary = cl_entry.duplicate()
+			comp_entry["base"] = float(comp_entry.get("base", 0.0)) * HALLWAY_DARK_COMP
+			_facility_lights.append(comp_entry)
+		var raw_flicker: Dictionary = approach_hallway.get_flicker_rig()
+		if not raw_flicker.is_empty():
+			_corridor_flicker_rig = raw_flicker.duplicate()
+			_corridor_flicker_rig["base"] = float(_corridor_flicker_rig.get("base", 15.0)) * HALLWAY_DARK_COMP
+			_corridor_flicker_rig["bounce_base"] = float(_corridor_flicker_rig.get("bounce_base", 0.45)) * HALLWAY_DARK_COMP
+	if reactor_hall != null:
+		for rl_entry: Dictionary in reactor_hall.get_facility_lights():
+			_facility_lights.append(rl_entry)
+		for rb: OmniLight3D in reactor_hall.get_beacon_lights():
+			_beacon_lights.append(rb)
+
+	# 1. Surgical Crimson Turbine Safety Beacons (tighter omni falloff + physical rotating volumetric sweep beams!)
+	var beacons: Array[Vector3] = hall_shell.get_beacon_positions()
+	for i: int in range(beacons.size()):
+		var b_light: OmniLight3D = OmniLight3D.new()
+		b_light.name = "TurbineBeaconLight_%d" % i
+		b_light.position = beacons[i]
+		b_light.light_color = Sector84Types.COLOR_ALARM_RED
+		b_light.light_energy = 3.8 if i < 2 else 3.1
+		b_light.omni_range = 5.4
+		b_light.omni_attenuation = 2.10
+		b_light.light_specular = 2.8
+		b_light.light_volumetric_fog_energy = 0.0 if i == 2 else 0.72
+		b_light.shadow_enabled = false
+		_apply_light_distance_fade(b_light, 42.0, 10.0)
+		dynamic_lights_root.add_child(b_light)
+		_beacon_lights.append(b_light)
+
+	# Attach sweeping volumetric crimson beams to front & mid-hall rotating beacon stanchion reflectors!
+	# Rotor 3 (3.48, 2.73, -3.50) sweeps directly across K-500 HP Relief steam plume; rotor 1 sweeps PTN-1!
+	_stanchion_rotors = hall_shell.get_stanchion_beacon_rotors()
+	for r_idx: int in [0, 1, 3]:
+		if r_idx >= _stanchion_rotors.size():
+			continue
+		var rotor: Node3D = _stanchion_rotors[r_idx]
+		if not is_instance_valid(rotor):
+			continue
+		var sweep: SpotLight3D = SpotLight3D.new()
+		sweep.name = "StanchionBeaconSweep_%d" % r_idx
+		sweep.light_color = Sector84Types.COLOR_ALARM_RED
+		sweep.light_energy = 28.0 if r_idx == 3 else 18.0
+		sweep.spot_range = 16.5
+		sweep.spot_angle = 32.0 if r_idx == 3 else 24.0
+		sweep.spot_attenuation = 1.40
+		sweep.light_specular = 2.4
+		sweep.light_volumetric_fog_energy = 0.85
+		sweep.shadow_enabled = false
+		sweep.rotation_degrees = Vector3(18.0 if r_idx == 3 else 9.0, 0.0, 0.0)
+		_apply_light_distance_fade(sweep, 42.0, 10.0)
+		rotor.add_child(sweep)
+
+	# 2. Upgraded East Clerestory Window-Mullion Gobo Shadow-Sliced Volumetric Shafts!
+	# Bays [2, 4, 6] align directly with PTN-1, K-500 HP Crossover, and TG-SN intermittent steam stacks.
+	# Real gobo-projected shadow-sliced 3D-noise FogVolumes take lead while old additive mesh cones drop ~75%!
+	_godray_materials.clear()
+	_fog_materials.clear()
+	_sump_fog_materials.clear()
+	var clerestories: Array[Vector3] = hall_shell.get_clerestory_centers()
+	var godray_sh: Shader = load(PATH_GODRAY_SHADER) as Shader
+	var gobo_tex: Texture2D = Sector84Volumetrics.load_clerestory_gobo()
+	var shared_shaft_mesh: ArrayMesh = _build_godray_frustum_mesh(2.45, 1.55, 4.20, 2.75, 18.0, 28)
+	var twilight_specs: Array[Array] = [
+		[2, Vector3(1.8, 3.2, 6.4), 104.0, 9.2, true, 0.048],
+		[4, Vector3(-0.6, 3.0, -3.8), 110.0, 9.6, true, 0.048],
+		[6, Vector3(0.4, 3.2, -20.2), 84.0, 7.6, false, 0.042],
+	]
+	for tspec: Array in twilight_specs:
+		var bay_i: int = int(tspec[0])
+		if bay_i < 0 or bay_i >= clerestories.size():
+			continue
+		var cpos: Vector3 = clerestories[bay_i]
+		var ray_origin: Vector3 = cpos + Vector3(0.35, 0.45, 0.0)
+		var ray_target: Vector3 = tspec[1] as Vector3
+
+		var ray_spot: SpotLight3D = SpotLight3D.new()
+		ray_spot.name = "ClerestoryGodRaySpot_%d" % bay_i
+		ray_spot.look_at_from_position(ray_origin, ray_target, Vector3.UP)
+		ray_spot.light_color = Color("#72a4cc")
+		ray_spot.light_energy = float(tspec[2])
+		ray_spot.spot_range = 24.0
+		ray_spot.spot_angle = 34.0
+		ray_spot.spot_attenuation = 1.55
+		ray_spot.light_specular = 1.25
+		ray_spot.light_volumetric_fog_energy = float(tspec[3])
+		if gobo_tex != null:
+			ray_spot.light_projector = gobo_tex
+		ray_spot.shadow_enabled = bool(tspec[4])
+		if ray_spot.shadow_enabled:
+			ray_spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
+		ray_spot.shadow_bias = 0.05
+		_apply_light_distance_fade(ray_spot, 58.0, 12.0, 48.0 if bool(tspec[4]) else -1.0)
+		dynamic_lights_root.add_child(ray_spot)
+
+		# 2-octave counter-drifting 3D-noise shaft FogVolume with smooth UVW edge/ellipsoid falloff (zero seams!)
+		var shaft_dir: Vector3 = (ray_target - ray_origin).normalized()
+		var fog_vol: FogVolume = FogVolume.new()
+		fog_vol.name = "ClerestoryShaftHaze_%d" % bay_i
+		fog_vol.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		fog_vol.size = Vector3(6.2, 4.8, 16.5)
+		var fog_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
+			Color("#6f9ec4"),
+			0.036,
+			Vector3(0.11, 0.11, 0.11),
+			Vector3(0.24, 0.22, 0.24),
+			Vector3(-0.032, 0.068, -0.024),
+			Vector3(0.044, 0.098, 0.036),
+			Vector3(0.24, 0.22, 0.20),
+			0.14,
+			0.62,
+			1.10,
+			0.78,
+			0.24,
+			1.72
+		)
+		fog_mat.set_shader_parameter("noise_low", 0.24)
+		fog_mat.set_shader_parameter("noise_high", 0.80)
+		fog_vol.material = fog_mat
+		fog_vol.look_at_from_position(ray_origin + shaft_dir * 10.2, ray_origin + shaft_dir * 18.4, Vector3.UP)
+		dynamic_lights_root.add_child(fog_vol)
+		_fog_materials.append(fog_mat)
+
+		# Whisper-soft crepuscular window halo (~75% reduced so real shadow-sliced volumetric beams lead!)
+		if godray_sh != null:
+			var ray_mat: ShaderMaterial = ShaderMaterial.new()
+			ray_mat.shader = godray_sh
+			ray_mat.set_shader_parameter("ray_color", Color("#6b9ec8"))
+			ray_mat.set_shader_parameter("ray_core_color", Color("#a8cce6"))
+			ray_mat.set_shader_parameter("ray_intensity", float(tspec[5]))
+			ray_mat.set_shader_parameter("edge_falloff", 2.05)
+			ray_mat.set_shader_parameter("entry_fade_end", 0.24)
+			ray_mat.set_shader_parameter("length_falloff", 1.24)
+			ray_mat.set_shader_parameter("depth_fade_distance", 1.90)
+			ray_mat.set_shader_parameter("near_fade_start", 1.20)
+			ray_mat.set_shader_parameter("near_fade_end", 4.20)
+			ray_mat.set_shader_parameter("mullion_count", 5.0)
+			ray_mat.set_shader_parameter("mullion_contrast", 0.64)
+			ray_mat.set_shader_parameter("haze_drift_speed", 0.032)
+			ray_mat.set_shader_parameter("shaft_seed", float(bay_i) * 3.7 + 1.1)
+			_godray_materials.append(ray_mat)
+
+			var shaft_mi: MeshInstance3D = MeshInstance3D.new()
+			shaft_mi.name = "ClerestoryCrepuscularShaft_%d" % bay_i
+			shaft_mi.mesh = shared_shaft_mesh
+			shaft_mi.material_override = ray_mat
+			shaft_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shaft_mi.look_at_from_position(cpos + Vector3(0.40, 0.0, 0.0), ray_target, Vector3.UP)
+			dynamic_lights_root.add_child(shaft_mi)
+
+	# 2A. Low 0.0-0.85m Floor-Drain Sump FogVolume Pockets hugging the wet turbine trenches (zero seams!)
+	var sump_specs: Array[Array] = [
+		["SumpTrenchFog_EastAisle", Vector3(5.80, 0.425, 2.50), Vector3(2.80, 0.85, 36.0), Vector3(0.24, 0.12, 0.12)],
+		["SumpTrenchFog_WestAisle", Vector3(-5.80, 0.425, 2.50), Vector3(2.80, 0.85, 36.0), Vector3(0.24, 0.12, 0.12)],
+		["SumpTrenchFog_EntryCross", Vector3(0.0, 0.425, 22.40), Vector3(11.4, 0.85, 2.60), Vector3(0.20, 0.12, 0.26)],
+	]
+	for sspec: Array in sump_specs:
+		var s_fog: FogVolume = FogVolume.new()
+		s_fog.name = str(sspec[0])
+		s_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+		s_fog.position = sspec[1] as Vector3
+		s_fog.size = sspec[2] as Vector3
+		var s_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
+			Color("#94b8c8"),
+			0.240,
+			Vector3(0.26, 0.42, 0.22),
+			Vector3(0.52, 0.76, 0.44),
+			Vector3(-0.180, 0.105, -0.260),
+			Vector3(0.145, 0.072, 0.220),
+			sspec[3] as Vector3,
+			0.08,
+			0.48,
+			1.35,
+			0.0,
+			0.06,
+			2.35,
+			Color(0.011, 0.016, 0.021, 1.0)
+		)
+		s_mat.set_shader_parameter("noise_low", 0.28)
+		s_mat.set_shader_parameter("noise_high", 0.78)
+		s_fog.material = s_mat
+		dynamic_lights_root.add_child(s_fog)
+		_fog_materials.append(s_mat)
+		_sump_fog_materials.append(s_mat)
+
+	# 2B. Restrained High-Altitude Moonlight Rim so crane girders & cathedral trusses separate dramatically from #050709 roof darkness!
+	var rim_specs: Array[Array] = [
+		["MoonlightCraneUndersideRim", Vector3(10.8, 7.35, 11.5), Vector3(-2.0, 10.6, 3.2), 22.0],
+		["MoonlightTrussUndersideRim", Vector3(10.8, 7.65, -2.5), Vector3(-3.0, 12.2, -10.5), 20.0],
+	]
+	for rspec: Array in rim_specs:
+		var rim_spot: SpotLight3D = SpotLight3D.new()
+		rim_spot.name = str(rspec[0])
+		rim_spot.position = rspec[1] as Vector3
+		rim_spot.look_at_from_position(rim_spot.position, rspec[2] as Vector3, Vector3.UP)
+		rim_spot.light_color = Color("#6f9ec4")
+		rim_spot.light_energy = float(rspec[3])
+		rim_spot.spot_range = 32.0
+		rim_spot.spot_angle = 48.0
+		rim_spot.spot_attenuation = 1.45
+		rim_spot.light_specular = 1.6
+		rim_spot.light_volumetric_fog_energy = 0.0
+		rim_spot.shadow_enabled = false
+		_apply_light_distance_fade(rim_spot, 58.0, 12.0)
+		dynamic_lights_root.add_child(rim_spot)
+
+	# 2C. Tight Subdued Side-Catwalk Fluorescents (foreground left bay dead so left pipe wall drops into deep shadow!)
+	var fl_fixtures: Array[Dictionary] = hall_shell.get_catwalk_fluorescent_fixtures()
+	for fi: int in range(fl_fixtures.size()):
+		var fdata: Dictionary = fl_fixtures[fi]
+		var fl_mat_ref: StandardMaterial3D = fdata["mat"] as StandardMaterial3D
+		if fi == 0:
+			if fl_mat_ref != null:
+				fl_mat_ref.emission_enabled = false
+				fl_mat_ref.albedo_color = Color("#1c2220")
+			continue
+		var fl_spot: SpotLight3D = SpotLight3D.new()
+		fl_spot.name = "CatwalkMercuryFluorescent_%d" % fi
+		fl_spot.position = fdata["pos"] as Vector3
+		fl_spot.look_at_from_position(fl_spot.position, fdata["target"] as Vector3, Vector3.UP)
+		fl_spot.light_color = Color("#92c2a8")
+		fl_spot.light_energy = 10.0
+		fl_spot.spot_range = 8.5
+		fl_spot.spot_angle = 36.0
+		fl_spot.spot_attenuation = 1.75
+		fl_spot.light_specular = 1.3
+		fl_spot.light_volumetric_fog_energy = 0.0
+		fl_spot.shadow_enabled = false
+		_apply_light_distance_fade(fl_spot, 42.0, 10.0)
+		dynamic_lights_root.add_child(fl_spot)
+		_catwalk_fl_rigs.append({
+			"spot": fl_spot,
+			"base": 10.0,
+			"flickers": bool(fdata["flickers"]),
+			"mat": fl_mat_ref,
+			"phase": float(fdata["phase"]),
+		})
+
+	# 2D. Warm Dim Overhead Catwalk Sconces (soft 2200K tungsten pools illuminating railings, grating & upper bays)
+	var catwalk_sconces: Array[Dictionary] = hall_shell.get_catwalk_overhead_sconces()
+	var registered_sconce_mat: bool = false
+	for si: int in range(catwalk_sconces.size()):
+		var sc_data: Dictionary = catwalk_sconces[si]
+		if not bool(sc_data.get("lit", false)):
+			continue
+		var sc_spot: SpotLight3D = SpotLight3D.new()
+		sc_spot.name = "CatwalkWarmSconceSpot_%02d" % si
+		sc_spot.position = sc_data["pos"] as Vector3
+		sc_spot.look_at_from_position(sc_spot.position, sc_data["target"] as Vector3, Vector3.UP)
+		sc_spot.light_color = Color("#ffaa50")
+		sc_spot.light_energy = 38.0
+		sc_spot.spot_range = 10.6
+		sc_spot.spot_angle = 76.0
+		sc_spot.spot_attenuation = 1.25
+		sc_spot.light_specular = 1.15
+		sc_spot.light_volumetric_fog_energy = 0.0
+		sc_spot.distance_fade_enabled = true
+		sc_spot.distance_fade_begin = 44.0
+		sc_spot.distance_fade_length = 10.0
+		sc_spot.shadow_enabled = false
+		dynamic_lights_root.add_child(sc_spot)
+
+		var sc_entry: Dictionary = {"light": sc_spot, "base": 38.0}
+		if not registered_sconce_mat:
+			var sc_mat: StandardMaterial3D = sc_data.get("mat") as StandardMaterial3D
+			if sc_mat != null:
+				sc_entry["mat"] = sc_mat
+				sc_entry["base_em"] = 2.65
+				registered_sconce_mat = true
+		_facility_lights.append(sc_entry)
+
+	# 3. 10 Soviet РСП High-Bay Bell Fixtures: Staggered dead ([0, 3, 9]) + 7 lit w/ warm dim ceiling halos (#ffaa50) & sodium cones!
+	_flickering_highbay_spot = null
+	_flickering_highbay_halo = null
+	_flickering_lamp_bulb = hall_shell.get_flickering_lamp_bulb()
+	if is_instance_valid(_flickering_lamp_bulb):
+		var flicker_mat: StandardMaterial3D = _flickering_lamp_bulb.material_override as StandardMaterial3D
+		if flicker_mat != null:
+			_flickering_bulb_base_emission = flicker_mat.emission_energy_multiplier
+
+	var dead_globe_mat: StandardMaterial3D = StandardMaterial3D.new()
+	dead_globe_mat.albedo_color = Color("#15181a")
+	dead_globe_mat.emission_enabled = false
+	dead_globe_mat.roughness = 0.56
+
+	var dead_indices: Array[int] = [0, 3, 9]
+	var dim_indices: Array[int] = [2, 6]
+	var lamps: Array[Vector3] = hall_shell.get_highbay_lamp_positions()
+	for i: int in range(lamps.size()):
+		if i in dead_indices:
+			var dead_globe: MeshInstance3D = hall_shell.get_node_or_null("HighBayCagedLamps/RSPHighBay_%02d/FrostedGlobe" % i) as MeshInstance3D
+			if dead_globe != null:
+				dead_globe.material_override = dead_globe_mat
+			continue
+
+		var is_dim_bell: bool = (i in dim_indices)
+		var spot: SpotLight3D = SpotLight3D.new()
+		spot.name = "HighBaySodiumSpot_%d" % i
+		spot.position = lamps[i] - Vector3(0.0, 0.16, 0.0)
+		spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		spot.light_color = Color("#ffaa50") if is_dim_bell else Color("#ff9836")
+		var spot_energy: float = 38.0 if is_dim_bell else 175.0
+		spot.light_energy = spot_energy
+		spot.spot_range = 16.5 if is_dim_bell else 19.5
+		spot.spot_angle = 48.0 if is_dim_bell else (50.0 if i == 7 else 38.0)
+		spot.spot_attenuation = 1.65 if is_dim_bell else 1.90
+		spot.light_specular = 1.25 if is_dim_bell else 2.0
+		spot.light_volumetric_fog_energy = 0.0 if (is_dim_bell or i == 8) else (0.65 if i == 7 else 2.2)
+		spot.shadow_enabled = (i == 1 or i == 5)
+		if spot.shadow_enabled:
+			spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
+		spot.shadow_bias = 0.06
+		_apply_light_distance_fade(spot, 58.0, 12.0, 54.0 if spot.shadow_enabled else -1.0)
+		dynamic_lights_root.add_child(spot)
+		_register_facility_light(spot, spot_energy)
+		if i == 7:
+			_flickering_highbay_spot = spot
+
+		var halo: OmniLight3D = OmniLight3D.new()
+		halo.name = "HighBayWarmHalo_%d" % i
+		halo.position = lamps[i] + Vector3(0.0, 0.16, 0.0)
+		halo.light_color = Color("#ffaa50")
+		halo.light_energy = 4.8
+		halo.omni_range = 8.8
+		halo.omni_attenuation = 1.55
+		halo.light_specular = 1.20
+		halo.light_volumetric_fog_energy = 0.0
+		halo.shadow_enabled = false
+		_apply_light_distance_fade(halo, 58.0, 12.0)
+		dynamic_lights_root.add_child(halo)
+		_register_facility_light(halo, 4.8)
+		if i == 7:
+			_flickering_highbay_halo = halo
+
+	# 4. Tight Warm Sodium (#ff9836) Work-Zone Pool over PTN-1 Skid & Mechanic's Cart
+	var ptn1_work_spot: SpotLight3D = SpotLight3D.new()
+	ptn1_work_spot.name = "PTN1WorkZoneSodiumSpot"
+	ptn1_work_spot.position = Vector3(6.65, 5.35, 11.95)
+	ptn1_work_spot.look_at_from_position(ptn1_work_spot.position, Vector3(7.95, 1.05, 9.80), Vector3.UP)
+	ptn1_work_spot.light_color = Color("#ff9836")
+	ptn1_work_spot.light_energy = 65.0
+	ptn1_work_spot.spot_range = 11.5
+	ptn1_work_spot.spot_angle = 38.0
+	ptn1_work_spot.spot_attenuation = 1.80
+	ptn1_work_spot.light_specular = 1.85
+	ptn1_work_spot.light_volumetric_fog_energy = 1.8
+	ptn1_work_spot.shadow_enabled = false
+	_apply_light_distance_fade(ptn1_work_spot, 42.0, 10.0)
+	dynamic_lights_root.add_child(ptn1_work_spot)
+	_register_facility_light(ptn1_work_spot, 65.0)
+
+	# 4B. Tight Steep Warm Sodium (#ff9836) Hero Cone strictly on K-500 Front Exciter Dome, Brass Nameplate & Upper Stairs (zero apron spill!)
+	var exciter_spot: SpotLight3D = SpotLight3D.new()
+	exciter_spot.name = "K500ExciterHeroSpot"
+	exciter_spot.position = Vector3(-0.6, 8.2, 13.8)
+	exciter_spot.look_at_from_position(exciter_spot.position, Vector3(0.0, 2.35, 11.4), Vector3.UP)
+	exciter_spot.light_color = Color("#ff9836")
+	exciter_spot.light_energy = 88.0
+	exciter_spot.spot_range = 13.5
+	exciter_spot.spot_angle = 26.0
+	exciter_spot.spot_attenuation = 1.95
+	exciter_spot.light_specular = 1.90
+	exciter_spot.light_volumetric_fog_energy = 1.6
+	exciter_spot.shadow_enabled = false
+	_apply_light_distance_fade(exciter_spot, 42.0, 10.0)
+	dynamic_lights_root.add_child(exciter_spot)
+	_register_facility_light(exciter_spot, 88.0)
+
+	# 5. Rectangular Godot 4.7 AreaLight3D Wall Bounce Fill over the 6kV HV Switchgear Bay (tightly dimmed)
+	var hv_area: AreaLight3D = AreaLight3D.new()
+	hv_area.name = "HVSwitchgearBayAreaLight"
+	hv_area.position = Vector3(9.6, 3.05, 16.65)
+	hv_area.look_at_from_position(hv_area.position, Vector3(11.8, 1.55, 16.65), Vector3.UP)
+	hv_area.light_color = Color("#f0b46e")
+	hv_area.light_energy = 1.45
+	hv_area.area_size = Vector2(2.6, 1.2)
+	hv_area.area_range = 4.4
+	hv_area.area_attenuation = 1.50
+	hv_area.area_normalize_energy = true
+	hv_area.light_volumetric_fog_energy = 0.0
+	hv_area.light_cull_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
+	hv_area.shadow_enabled = false
+	_apply_light_distance_fade(hv_area, 42.0, 10.0)
+	dynamic_lights_root.add_child(hv_area)
+	_register_facility_light(hv_area, 1.45)
+
+	# 6. Gentle AreaLight3D Fill on the 128-Part Fire Station Board Bay (Z = 19.0)
+	var fs_area: AreaLight3D = AreaLight3D.new()
+	fs_area.name = "FireStationBoardAreaLight"
+	fs_area.position = Vector3(9.45, 2.75, 19.00)
+	fs_area.look_at_from_position(fs_area.position, Vector3(10.94, 1.65, 19.00), Vector3.UP)
+	fs_area.light_color = Color("#f0b46e")
+	fs_area.light_energy = 1.95
+	fs_area.area_size = Vector2(1.4, 0.8)
+	fs_area.area_range = 3.8
+	fs_area.area_attenuation = 1.50
+	fs_area.area_normalize_energy = true
+	fs_area.light_volumetric_fog_energy = 0.0
+	fs_area.light_cull_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
+	fs_area.shadow_enabled = false
+	_apply_light_distance_fade(fs_area, 42.0, 10.0)
+	dynamic_lights_root.add_child(fs_area)
+	_register_facility_light(fs_area, 1.95)
+
+
+static func _apply_light_distance_fade(light: Light3D, begin_m: float, length_m: float, shadow_m: float = -1.0) -> void:
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = begin_m
+	light.distance_fade_length = length_m
+	if shadow_m > 0.0:
+		light.distance_fade_shadow = shadow_m
+
+
+static func _build_godray_frustum_mesh(
+	rx0: float,
+	ry0: float,
+	rx1: float,
+	ry1: float,
+	length: float,
+	segs: int = 24
+) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step_ang: float = TAU / float(segs)
+	for i: int in range(segs):
+		var a0: float = float(i) * step_ang
+		var a1: float = float(i + 1) * step_ang
+		var u0: float = float(i) / float(segs)
+		var u1: float = float(i + 1) / float(segs)
+
+		var c0: float = cos(a0)
+		var s0: float = sin(a0)
+		var c1: float = cos(a1)
+		var s1: float = sin(a1)
+
+		var p00: Vector3 = Vector3(c0 * rx0, s0 * ry0, 0.0)
+		var p10: Vector3 = Vector3(c1 * rx0, s1 * ry0, 0.0)
+		var p11: Vector3 = Vector3(c1 * rx1, s1 * ry1, -length)
+		var p01: Vector3 = Vector3(c0 * rx1, s0 * ry1, -length)
+
+		var slope_x: float = (rx1 - rx0) / maxf(length, 0.001)
+		var slope_y: float = (ry1 - ry0) / maxf(length, 0.001)
+		var rx_mid: float = maxf((rx0 + rx1) * 0.5, 0.01)
+		var ry_mid: float = maxf((ry0 + ry1) * 0.5, 0.01)
+		var n0: Vector3 = Vector3(c0 / rx_mid, s0 / ry_mid, (c0 * c0 * slope_x / rx_mid) + (s0 * s0 * slope_y / ry_mid)).normalized()
+		var n1: Vector3 = Vector3(c1 / rx_mid, s1 / ry_mid, (c1 * c1 * slope_x / rx_mid) + (s1 * s1 * slope_y / ry_mid)).normalized()
+		var ref_n: Vector3 = (n0 + n1).normalized()
+
+		# Ensure clockwise front-face winding (outward faces visible under cull_back!)
+		var cross_test: Vector3 = (p10 - p00).cross(p11 - p00)
+		if cross_test.dot(ref_n) > 0.0:
+			st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p00)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p11)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 0.0)); st.add_vertex(p10)
+
+			st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p00)
+			st.set_normal(n0); st.set_uv(Vector2(u0, 1.0)); st.add_vertex(p01)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p11)
+		else:
+			st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p00)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 0.0)); st.add_vertex(p10)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p11)
+
+			st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p00)
+			st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p11)
+			st.set_normal(n0); st.set_uv(Vector2(u0, 1.0)); st.add_vertex(p01)
+	return st.commit()
+
+
+func _configure_qa_camera_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_01_bulkhead_doorway_hero.png",
+			"pos": Vector3(0.05, 1.66, 26.28),
+			"target": Vector3(0.65, 2.75, 4.0),
+			"fov": 72.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_02_exciter_tripod_closeup.png",
+			"pos": Vector3(3.05, 2.85, 13.75),
+			"target": Vector3(0.35, 2.55, 9.60),
+			"fov": 58.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_03_wet_aisle_reflections.png",
+			"pos": Vector3(5.35, 1.48, 17.50),
+			"target": Vector3(4.10, 1.65, -8.50),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_04_dark_truss_steam_overview.png",
+			"pos": Vector3(-9.10, 6.20, 15.20),
+			"target": Vector3(3.60, 4.60, -5.50),
+			"fov": 68.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_05_hv_switchgear_drums_closeup.png",
+			"pos": Vector3(8.15, 1.85, 19.35),
+			"target": Vector3(11.96, 1.65, 16.55),
+			"fov": 58.0,
+			"hv_open": 0.65,
+			"hv_sparks": true,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_06_ptn1_cart_pipe_gallery_closeup.png",
+			"pos": Vector3(4.55, 2.35, 13.40),
+			"target": Vector3(8.10, 1.55, 8.20),
+			"fov": 58.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_07_approach_hallway_hero.png",
+			"pos": Vector3(0.0, 1.66, 48.0),
+			"target": Vector3(0.0, 1.70, 25.0),
+			"fov": 72.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_08_dosimetry_vestibule.png",
+			"pos": Vector3(-0.75, 1.60, 37.8),
+			"target": Vector3(0.20, 1.55, 26.2),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_09_north_radiation_airlock.png",
+			"pos": Vector3(0.65, 1.68, -26.80),
+			"target": Vector3(-0.15, 1.55, -45.0),
+			"fov": 66.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_10_reactor_hall_elena_wide.png",
+			"pos": Vector3(5.40, 2.40, -39.40),
+			"target": Vector3(-0.90, 2.50, -55.80),
+			"fov": 72.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_11_elena_tiles_open_channel.png",
+			"pos": Vector3(4.65, 1.75, -48.10),
+			"target": Vector3(2.38, 0.22, -50.85),
+			"fov": 52.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_12_spent_fuel_pool_cask.png",
+			"pos": Vector3(4.60, 2.55, -45.40),
+			"target": Vector3(6.40, 1.10, -53.50),
+			"fov": 66.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_13_fire_station_switchgear_qc.png",
+			"pos": Vector3(7.60, 1.68, 19.25),
+			"target": Vector3(10.94, 1.52, 18.80),
+			"fov": 52.0,
+			"hv_open": 0.65,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_chiaroscuro_14_decon_cart_pool_stand_qc.png",
+			"pos": Vector3(3.20, 1.68, -45.20),
+			"target": Vector3(9.40, 1.45, -41.40),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_fix_15_bulkhead_door_open_qc.png",
+			"pos": Vector3(-1.35, 1.66, 28.85),
+			"target": Vector3(0.05, 1.55, 25.40),
+			"fov": 66.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_fix_16_bulkhead_door_closed_qc.png",
+			"pos": Vector3(1.55, 1.66, 23.10),
+			"target": Vector3(-0.15, 1.52, 25.90),
+			"fov": 64.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.0,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_fix_17_dado_wall_rust_qc.png",
+			"pos": Vector3(-0.65, 1.48, 30.85),
+			"target": Vector3(-2.65, 1.18, 28.40),
+			"fov": 58.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_fix_18_overhead_steam_pipes_crane_qc.png",
+			"pos": Vector3(4.80, 3.20, 11.40),
+			"target": Vector3(8.45, 7.60, 6.20),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_19_airlock_doors_closed_north.png",
+			"pos": Vector3(0.0, 1.58, -32.15),
+			"target": Vector3(0.0, 1.62, -35.62),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"airlock_0": 1.0,
+			"airlock_1": 0.0,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_20_airlock_doors_closed_turbine_side.png",
+			"pos": Vector3(0.0, 1.66, -26.40),
+			"target": Vector3(0.0, 1.68, -30.40),
+			"fov": 64.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"airlock_0": 0.0,
+			"airlock_1": 0.0,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_21_airlock_interior_spawn.png",
+			"pos": Vector3(-0.92, 1.62, -30.80),
+			"target": Vector3(0.35, 1.52, -35.80),
+			"fov": 72.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"airlock_0": 0.9756,
+			"airlock_1": 1.0,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_22_vestibule_looking_south_hallway.png",
+			"pos": Vector3(0.0, 1.66, 26.85),
+			"target": Vector3(0.0, 1.56, 48.50),
+			"fov": 72.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_23_hallway_side_doors_closeup.png",
+			"pos": Vector3(-0.95, 1.58, 36.60),
+			"target": Vector3(1.65, 1.48, 41.20),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_24_south_entry_door_closeup.png",
+			"pos": Vector3(0.0, 1.60, 46.60),
+			"target": Vector3(0.0, 1.52, 50.25),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_overhaul_25_druckschott_vestibule_closed.png",
+			"pos": Vector3(0.25, 1.64, 29.40),
+			"target": Vector3(0.0, 1.60, 25.95),
+			"fov": 64.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.0,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_post_26_normal_agx_lut_cas.png",
+			"pos": Vector3(4.80, 1.85, 16.50),
+			"target": Vector3(0.50, 2.25, -4.50),
+			"fov": 64.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_post_27_rmb_zoom_dof_k500_gauges.png",
+			"pos": Vector3(4.55, 2.95, 5.75),
+			"target": Vector3(3.10, 2.95, 4.86),
+			"fov": 38.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": true,
+			"dof_dist": 1.70,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_post_28_radiation_film_snow_elena.png",
+			"pos": Vector3(4.40, 1.55, -48.60),
+			"target": Vector3(1.10, 0.45, -53.80),
+			"fov": 58.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.85,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_29_dispatcher_phone_closeup.png",
+			"pos": Vector3(-1.58, 1.56, 29.22),
+			"target": Vector3(-2.56, 1.46, 28.60),
+			"fov": 52.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_30_dp6_dosimeter_closeup.png",
+			"pos": Vector3(-1.62, 1.58, 27.82),
+			"target": Vector3(-2.56, 1.50, 27.22),
+			"fov": 52.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_catwalk_31_warm_dim_lights_qc.png",
+			"pos": Vector3(-3.80, 2.75, 16.50),
+			"target": Vector3(-9.20, 4.75, 1.50),
+			"fov": 68.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_31_operator_booth_stairs_closeup.png",
+			"pos": Vector3(-3.20, 3.20, -47.20),
+			"target": Vector3(-12.20, 4.40, -56.50),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_32_spent_fuel_pool_water_closeup.png",
+			"pos": Vector3(7.10, 2.35, -49.20),
+			"target": Vector3(10.80, -0.85, -55.20),
+			"fov": 58.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_33_corridor_clutter_bench_bucket_sho4.png",
+			"pos": Vector3(-0.15, 1.24, 38.45),
+			"target": Vector3(1.78, 0.65, 36.65),
+			"fov": 62.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+		{
+			"file": "res://.qa_shots/turbine_hall_cad_34_aptechka_medical_cabinet_closeup.png",
+			"pos": Vector3(-0.35, 1.44, 40.60),
+			"target": Vector3(-2.07, 1.42, 40.60),
+			"fov": 54.0,
+			"hv_open": 0.0,
+			"hv_sparks": false,
+			"bh_open": 0.915,
+			"rad": 0.0,
+			"dof_enabled": false,
+		},
+	]
+	var vol_burst_shots: Array[Dictionary] = [
+		# Burst 1 (t=0.0s, 0.4s, 0.8s): Locked-camera Window-Mullion Shadow-Sliced Shafts + K-500 Steam catching Red Beacon Sweep!
+		{
+			"file": "res://.qa_shots/vol_burst1_shaft_beacon_t00.png",
+			"pos": Vector3(5.65, 4.15, 5.10),
+			"target": Vector3(1.85, 5.35, -4.50),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"rotor_3_deg": 182.0,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst1_shaft_beacon_t04.png",
+			"pos": Vector3(5.65, 4.15, 5.10),
+			"target": Vector3(1.85, 5.35, -4.50),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst1_shaft_beacon_t08.png",
+			"pos": Vector3(5.65, 4.15, 5.10),
+			"target": Vector3(1.85, 5.35, -4.50),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+		# Brownout reaction check (facility_mw = 0.0 -> sodium lights drop, clerestory shafts & red beacon remain on steam!)
+		{
+			"file": "res://.qa_shots/vol_burst4_brownout_reaction.png",
+			"pos": Vector3(5.65, 4.15, 5.10),
+			"target": Vector3(1.85, 5.35, -4.50),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"facility_mw": 0.0,
+			"delay_sec": 0.25,
+		},
+		# Burst 2 (t=0.0s, 0.4s, 0.8s): Locked-camera Low 0.0-0.85m Sump-Drain FogVolume Drift along Wet Turbine Trench!
+		{
+			"file": "res://.qa_shots/vol_burst2_sump_trench_t00.png",
+			"pos": Vector3(5.55, 0.68, 16.40),
+			"target": Vector3(5.80, 0.34, -4.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"facility_mw": 35.0,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst2_sump_trench_t04.png",
+			"pos": Vector3(5.55, 0.68, 16.40),
+			"target": Vector3(5.80, 0.34, -4.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst2_sump_trench_t08.png",
+			"pos": Vector3(5.55, 0.68, 16.40),
+			"target": Vector3(5.80, 0.34, -4.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+		# Burst 3 (t=0.0s, 0.4s, 0.8s): Locked-camera Boiling FogVolume + Cherenkov-Lit Steam Quench over Spent Fuel Pool!
+		{
+			"file": "res://.qa_shots/vol_burst3_pool_cherenkov_t00.png",
+			"pos": Vector3(4.85, 2.55, -47.40),
+			"target": Vector3(9.45, 0.95, -54.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"pool_boil": true,
+			"delay_sec": 2.40,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst3_pool_cherenkov_t04.png",
+			"pos": Vector3(4.85, 2.55, -47.40),
+			"target": Vector3(9.45, 0.95, -54.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/vol_burst3_pool_cherenkov_t08.png",
+			"pos": Vector3(4.85, 2.55, -47.40),
+			"target": Vector3(9.45, 0.95, -54.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.40,
+		},
+	]
+	if _qa_vol_only:
+		# Fast volumetric & before/after comparison pack
+		var key_indices: Array[int] = [0, 2, 3, 6, 8, 9, 11]
+		var filtered: Array[Dictionary] = []
+		for ki: int in key_indices:
+			if ki < _qa_shots.size():
+				filtered.append(_qa_shots[ki])
+		filtered.append_array(vol_burst_shots)
+		_qa_shots = filtered
+	else:
+		_qa_shots.append_array(vol_burst_shots)
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _apply_shot_camera(shot: Dictionary) -> void:
+	if entry_camera == null:
+		return
+	entry_camera.fov = float(shot["fov"])
+	var pos: Vector3 = shot["pos"] as Vector3
+	var target: Vector3 = shot["target"] as Vector3
+	entry_camera.look_at_from_position(pos, target, Vector3.UP)
+
+	if shot.has("rotor_3_deg") and _stanchion_rotors.size() > 3 and is_instance_valid(_stanchion_rotors[3]):
+		_stanchion_rotors[3].rotation.y = deg_to_rad(float(shot["rotor_3_deg"]))
+	if shot.has("facility_mw"):
+		if _qa_saved_facility_mw < 0.0:
+			_qa_saved_facility_mw = GameState.facility_mw
+		GameState.facility_mw = float(shot["facility_mw"])
+	if shot.has("pool_boil") and reactor_hall != null and reactor_hall.has_method("qa_set_pool_boil_preview"):
+		reactor_hall.call("qa_set_pool_boil_preview", bool(shot["pool_boil"]))
+
+	if hv_switchgear != null:
+		hv_switchgear.set_door_open_immediate(float(shot.get("hv_open", 0.0)))
+		hv_switchgear.set_arc_showcase_mode(bool(shot.get("hv_sparks", false)))
+	if hall_shell != null:
+		hall_shell.set_bulkhead_door_open_immediate(float(shot.get("bh_open", 0.915)))
+	if reactor_hall != null:
+		reactor_hall.set_airlock_door_open_immediate(0, float(shot.get("airlock_0", 80.0 / 82.0)))
+		reactor_hall.set_airlock_door_open_immediate(1, float(shot.get("airlock_1", 1.0)))
+
+	_qa_rad_override = float(shot.get("rad", 0.0))
+	if _film_fx != null and not _qa_rad_test:
+		_film_fx.radiation_level = clampf(_qa_rad_override, 0.0, 1.0)
+
+	var dof_on: bool = bool(shot.get("dof_enabled", false))
+	var dof_dist: float = float(shot.get("dof_dist", 1.70))
+	if _entry_cam_attrs != null:
+		_entry_cam_attrs.dof_blur_far_enabled = dof_on
+		_entry_cam_attrs.dof_blur_far_distance = dof_dist
+		_entry_cam_attrs.dof_blur_far_transition = SovietFilmPostPack.DEFAULT_ZOOM_DOF_TRANSITION
+		_entry_cam_attrs.dof_blur_amount = SovietFilmPostPack.DEFAULT_ZOOM_DOF_AMOUNT if dof_on else 0.0
+	if operator_player != null and operator_player.has_method("set_zoom_dof_preview"):
+		operator_player.call("set_zoom_dof_preview", dof_on, dof_dist)
+
+
+func _capture_shot(res_out_path: String) -> void:
+	var shots_dir: String = ProjectSettings.globalize_path("res://.qa_shots")
+	DirAccess.make_dir_recursive_absolute(shots_dir)
+	var abs_out: String = ProjectSettings.globalize_path(res_out_path)
+	var vp_tex: ViewportTexture = get_viewport().get_texture()
+	if vp_tex == null:
+		push_error("[QA-TURBINE-HALL] ViewportTexture unavailable for %s" % res_out_path)
+		return
+	var img: Image = vp_tex.get_image()
+	if img == null or img.is_empty():
+		push_error("[QA-TURBINE-HALL] Empty image for %s" % res_out_path)
+		return
+	var err: Error = img.save_png(abs_out)
+	print(
+		"[QA-TURBINE-HALL] captured=", res_out_path,
+		" err=", err,
+		" size=", img.get_width(), "x", img.get_height(),
+		" fps=", Engine.get_frames_per_second()
+	)
