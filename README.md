@@ -4,7 +4,7 @@
 
 > *"A Soviet reactor cannot fail. Any anomaly is Western disinformation."*
 
-![Sector 84 — Night Shift](docs/screenshots/turbine_hall_entry.jpg)
+![Sector 84 — Night Shift](docs/screenshots/approach_hallway.jpg)
 
 ---
 
@@ -15,13 +15,6 @@ Deep beneath **People's Automated Nuclear Plant No. 4**, the blast doors seal be
 Nothing here is automated for your comfort. When a pump falters down the corridor or a warning lamp begins to sweep in the dark, nobody is coming to relieve you. Even the facility terminal refuses to acknowledge trouble—and not every order sliding off the printer belongs to Moscow.
 
 Keep the halls lit, keep the needles out of the red, and watch what you trust before morning.
-
----
-
-| | |
-| :---: | :---: |
-| ![Long Shift Ahead](docs/screenshots/approach_hallway.jpg)<br>*Long corridors and flickering ballasts* | ![Subterranean Iron](docs/screenshots/k500_exciter.jpg)<br>*Heavy machinery waiting in the dark* |
-| ![Beneath the Surface](docs/screenshots/spent_fuel_pool.jpg)<br>*Quiet water glowing far below floor level* | ![Waiting for Orders](docs/screenshots/dispatcher_phone_cad.jpg)<br>*Unanswered lines and old shift logs* |
 
 ---
 
