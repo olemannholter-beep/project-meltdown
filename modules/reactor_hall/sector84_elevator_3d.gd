@@ -51,6 +51,11 @@ const CAB_JERK_MPS3: float = 12.0
 const INTERACT_RANGE_M: float = 4.20
 
 const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
+const PATH_ELEV_LANDING_PORTAL_GLB: String = "res://assets/models/shared/soviet_elevator_landing_portal.glb"
+const PATH_ELEV_DOOR_LEAF_GLB: String = "res://assets/models/shared/soviet_elevator_sliding_door_leaf.glb"
+const PATH_ELEV_CAB_INTERIOR_GLB: String = "res://assets/models/shared/soviet_elevator_cab_interior.glb"
+const PATH_ELEV_CAB_CONSOLE_GLB: String = "res://assets/models/shared/soviet_elevator_cab_console.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
 const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
@@ -735,6 +740,59 @@ func _add_body_box_proxy(body: CollisionObject3D, p_name: String, sz: Vector3, p
 	_proxy_count += 1
 
 
+func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						break
+	for ch: Node in node.get_children():
+		_apply_cad_material_slots(ch, slot_map)
+
+
+func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.name.to_lower().contains(slot_substr):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadow_on_slot(ch, slot_substr)
+
+
+func _spawn_bulkhead_cage_lamp(
+	parent: Node3D,
+	l_name: String,
+	pos: Vector3,
+	rot_deg: Vector3,
+	sc: Vector3,
+	iron_mat: Material,
+	globe_mat: Material
+) -> Node3D:
+	var lamp_scene: PackedScene = load(PATH_CAGE_LAMP_GLB) as PackedScene
+	if lamp_scene == null:
+		return null
+	var inst: Node3D = lamp_scene.instantiate() as Node3D
+	inst.name = l_name
+	inst.position = pos
+	inst.rotation_degrees = rot_deg
+	inst.scale = sc
+	parent.add_child(inst)
+	_apply_cad_material_slots(inst, {
+		"cast_iron": iron_mat,
+		"chrome": _mat_stainless,
+		"brass": _mat_brass,
+		"glass_globe": globe_mat,
+	})
+	_disable_shadow_on_slot(inst, "glass_globe")
+	return inst
+
+
 func _add_mesh_box(
 	parent: Node3D,
 	m_name: String,
@@ -1000,7 +1058,6 @@ func _build_shaft_and_mechanics() -> void:
 
 
 func _build_landings_and_test_rooms() -> void:
-	var rot_y_neg90: Basis = Basis(Vector3.UP, -PI * 0.5)
 	for fi: int in range(FLOOR_DEFS.size()):
 		var fdef: Dictionary = FLOOR_DEFS[fi]
 		var fy: float = float(fdef["y"])
@@ -1008,25 +1065,24 @@ func _build_landings_and_test_rooms() -> void:
 		landing.name = "Landing_Floor_%d" % fi
 		add_child(landing)
 
-		# Walkable landing threshold sill strictly X = 2.21..2.91 at Y = fy (zero floor-slab Z-fighting!)
-		_add_chamfered_panel(landing, "ThresholdSill", Vector3(0.70, 0.028, PORTAL_WIDTH + 0.06), Vector3(2.56, fy - 0.010, PORTAL_Z_CENTER), _mat_cab_floor, 0.008)
+		# Walkable landing threshold proxy at Y = fy (zero floor-slab Z-fighting!)
 		_add_static_box_proxy("ThresholdProxy_%d" % fi, Vector3(0.72, 0.18, PORTAL_WIDTH + 0.08), Vector3(2.56, fy - 0.09, PORTAL_Z_CENTER))
 
-		# Deep steel portal throat jambs & header (X = 2.21..2.65)
-		var throat_cx: float = 2.43
-		var throat_dx: float = 0.44
-		_add_mesh_box(landing, "JambNorth", Vector3(throat_dx, PORTAL_HEIGHT - 0.004, 0.09), Vector3(throat_cx, fy + PORTAL_HEIGHT * 0.5, PORTAL_Z_MIN - 0.045), _mat_cast_iron)
-		_add_mesh_box(landing, "JambSouth", Vector3(throat_dx, PORTAL_HEIGHT - 0.004, 0.09), Vector3(throat_cx, fy + PORTAL_HEIGHT * 0.5, PORTAL_Z_MAX + 0.045), _mat_cast_iron)
-		_add_mesh_box(landing, "PortalHeader", Vector3(throat_dx, 0.16, PORTAL_WIDTH + 0.18), Vector3(throat_cx, fy + PORTAL_HEIGHT + 0.08, PORTAL_Z_CENTER), _mat_cast_iron)
-		# Front Airlock/Room-facing chamfered trim frame (X = 2.18)
-		_add_chamfered_panel(landing, "FrontTrimN", Vector3(0.06, PORTAL_HEIGHT + 0.34, 0.14), Vector3(2.18, fy + (PORTAL_HEIGHT + 0.34) * 0.5, PORTAL_Z_MIN - 0.07), _mat_door_trim, 0.010)
-		_add_chamfered_panel(landing, "FrontTrimS", Vector3(0.06, PORTAL_HEIGHT + 0.34, 0.14), Vector3(2.18, fy + (PORTAL_HEIGHT + 0.34) * 0.5, PORTAL_Z_MAX + 0.07), _mat_door_trim, 0.010)
-		_add_chamfered_panel(landing, "FrontHeader", Vector3(0.08, 0.36, PORTAL_WIDTH + 0.28), Vector3(2.17, fy + PORTAL_HEIGHT + 0.18, PORTAL_Z_CENTER), _mat_cast_iron, 0.012)
-		_add_mesh_box(landing, "HazardBrow", Vector3(0.03, 0.07, PORTAL_WIDTH + 0.04), Vector3(2.13, fy + PORTAL_HEIGHT + 0.03, PORTAL_Z_CENTER), _mat_chevron)
-
-		for by_off: float in [0.35, 0.95, 1.55, 2.15]:
-			_iron_bolts.append(Transform3D(rot_y_neg90, Vector3(2.14, fy + by_off, PORTAL_Z_MIN - 0.07)))
-			_iron_bolts.append(Transform3D(rot_y_neg90, Vector3(2.14, fy + by_off, PORTAL_Z_MAX + 0.07)))
+		# 84-Part Beveled CAD Landing Portal (threshold sill, guide tracks, steel throat, front architrave, Ind housing & Call box)
+		var portal_scene: PackedScene = load(PATH_ELEV_LANDING_PORTAL_GLB) as PackedScene
+		if portal_scene != null:
+			var portal_cad: Node3D = portal_scene.instantiate() as Node3D
+			portal_cad.name = "ElevatorLandingPortalCAD_%d" % fi
+			portal_cad.position = Vector3(2.43, fy, PORTAL_Z_CENTER)
+			landing.add_child(portal_cad)
+			_apply_cad_material_slots(portal_cad, {
+				"tread_plate": _mat_cab_floor,
+				"cast_iron": _mat_cast_iron,
+				"forged_steel": _mat_door_trim,
+				"hazard_yellow": _mat_chevron,
+				"brass": _mat_brass,
+				"bakelite": _mat_bakelite,
+			})
 
 		# Overhead Landing Floor Transceiver Indicator (X = 2.12, Y = fy + 2.57, Z = PORTAL_Z_CENTER, facing -X)
 		var ind_root: Node3D = Node3D.new()
@@ -1034,7 +1090,6 @@ func _build_landings_and_test_rooms() -> void:
 		ind_root.position = Vector3(2.12, fy + 2.57, PORTAL_Z_CENTER)
 		ind_root.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 		landing.add_child(ind_root)
-		_add_chamfered_panel(ind_root, "IndHousing", Vector3(0.54, 0.18, 0.05), Vector3.ZERO, _mat_bakelite, 0.008)
 		_add_mesh_box(ind_root, "IndWindow", Vector3(0.46, 0.12, 0.012), Vector3(0.0, 0.0, 0.024), _mat_plaque)
 
 		var floor_lbl: Label3D = Label3D.new()
@@ -1069,26 +1124,24 @@ func _build_landings_and_test_rooms() -> void:
 		)
 		_landing_doors.append(door_pair)
 
-		# Flush Hall Call Box mounted on South Jamb (X = 2.16, Y = fy + 1.24, Z = PORTAL_Z_MAX + 0.07, facing -X)
+		# Flush Hall Call Station mounted onto CAD South-Jamb CallBox (X = 2.14, Y = fy + 1.24, Z = PORTAL_Z_MAX + 0.07, facing -X)
 		var call_root: Node3D = Node3D.new()
 		call_root.name = "HallCallStation_%d" % fi
 		call_root.position = Vector3(2.14, fy + 1.24, PORTAL_Z_MAX + 0.07)
 		call_root.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 		landing.add_child(call_root)
-		_add_chamfered_panel(call_root, "CallBoxHousing", Vector3(0.14, 0.26, 0.045), Vector3(0.0, 0.0, 0.022), _mat_cast_iron, 0.008)
-		_add_mesh_box(call_root, "CallFacePlate", Vector3(0.11, 0.21, 0.010), Vector3(0.0, 0.0, 0.046), _mat_plaque)
-		_add_plaque(call_root, "CallSign", Vector3(0.0, 0.078, 0.046), Vector3.ZERO, 0.10, 0.042, "CALL", str(fdef["code"]), Color("#ffb000"), false, false)
+		_add_plaque(call_root, "CallSign", Vector3(0.0, 0.078, 0.055), Vector3.ZERO, 0.088, 0.040, "CALL", str(fdef["code"]), Color("#ffb000"), false, false)
 		_create_tactile_button(
 			call_root,
 			"call_%d" % fi,
-			Vector3(0.0, -0.025, 0.056),
+			Vector3(0.0, -0.025, 0.060),
 			Vector3(0.068, 0.068, 0.024),
 			Color("#23332b"),
 			Color("#33ff66"),
 			"CALL",
 			Color("#e6dec3"),
 			18,
-			Vector3(0.0, -0.088, 0.056)
+			Vector3(0.0, -0.088, 0.060)
 		)
 
 		# Simple Empty Concrete Test Rooms on Floors 1, 2, 3 (no extra furniture/props)
@@ -1164,10 +1217,8 @@ func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:
 		false
 	)
 
-	# Single caged warm industrial ceiling luminaire + OmniLight3D
-	_add_mesh_box(room, "RoomLampHousing", Vector3(0.42, 0.08, 0.64), Vector3(r_cx, fy + ROOM_HEIGHT - 0.04, r_cz), _mat_cast_iron)
-	var bulb: MeshInstance3D = _add_mesh_box(room, "RoomLampBulb", Vector3(0.28, 0.05, 0.50), Vector3(r_cx, fy + ROOM_HEIGHT - 0.095, r_cz), _mat_lamp_bulb)
-	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Single 90-part CAD НББ vapor-tight ceiling cage lamp + OmniLight3D
+	_spawn_bulkhead_cage_lamp(room, "RoomCeilingCageLamp", Vector3(r_cx, fy + ROOM_HEIGHT + 0.004, r_cz), Vector3(90.0, 0.0, 0.0), Vector3(1.45, 1.45, 1.45), _mat_cast_iron, _mat_lamp_bulb)
 
 	var rlight: OmniLight3D = OmniLight3D.new()
 	rlight.name = "TestRoomLight_%d" % floor_idx
@@ -1197,54 +1248,43 @@ func _build_moving_cab() -> void:
 	var cab_w_z: float = CAB_Z_MAX - CAB_Z_MIN  # 1.94m
 	var cab_cz: float = (CAB_Z_MIN + CAB_Z_MAX) * 0.5  # -33.95m
 
-	# Cab floor (clean object-space metal_plate_02 diamond tread), ceiling & walls strictly inset at seams (ZERO Z-fighting & ZERO texture swim!)
-	_add_mesh_box(_cab_body, "CabFloorDeck", Vector3(cab_w_x, 0.18, cab_w_z), Vector3(cab_cx, -0.09, cab_cz), _mat_cab_floor)
-	_add_body_box_proxy(_cab_body, "CabFloorProxy", Vector3(cab_w_x, 0.18, cab_w_z), Vector3(cab_cx, -0.09, cab_cz))
+	# 99-Part Beveled CAD Cab Interior Shell + Object-Space Materials + All 7 Analytical Jolt Proxies
+	var cab_scene: PackedScene = load(PATH_ELEV_CAB_INTERIOR_GLB) as PackedScene
+	if cab_scene != null:
+		var cab_cad: Node3D = cab_scene.instantiate() as Node3D
+		cab_cad.name = "ElevatorCabInteriorCAD"
+		cab_cad.position = Vector3(cab_cx, 0.0, cab_cz)
+		_cab_body.add_child(cab_cad)
+		_apply_cad_material_slots(cab_cad, {
+			"tread_plate": _mat_cab_floor,
+			"cast_iron": _mat_cab_iron,
+			"forged_steel": _mat_cab_trim,
+			"armor_door": _mat_cab_armor,
+			"brass": _mat_brass,
+			"chrome_bezel": _mat_stainless,
+			"hazard_yellow": _mat_chevron,
+		})
 
-	_add_mesh_box(_cab_body, "CabCeilingDeck", Vector3(cab_w_x, 0.16, cab_w_z), Vector3(cab_cx, CAB_HEIGHT + 0.08, cab_cz), _mat_cab_trim)
+	_add_body_box_proxy(_cab_body, "CabFloorProxy", Vector3(cab_w_x, 0.18, cab_w_z), Vector3(cab_cx, -0.09, cab_cz))
 	_add_body_box_proxy(_cab_body, "CabCeilingProxy", Vector3(cab_w_x, 0.16, cab_w_z), Vector3(cab_cx, CAB_HEIGHT + 0.08, cab_cz))
 
 	var cab_h_in: float = CAB_HEIGHT - 0.008
-	_add_mesh_box(_cab_body, "CabBackWall", Vector3(0.08, cab_h_in, cab_w_z - 0.164), Vector3(CAB_X_MAX - 0.04, CAB_HEIGHT * 0.5, cab_cz), _mat_cab_armor)
 	_add_body_box_proxy(_cab_body, "CabBackProxy", Vector3(0.08, cab_h_in, cab_w_z - 0.164), Vector3(CAB_X_MAX - 0.04, CAB_HEIGHT * 0.5, cab_cz))
-
-	_add_mesh_box(_cab_body, "CabNorthWall", Vector3(cab_w_x - 0.004, cab_h_in, 0.08), Vector3(cab_cx, CAB_HEIGHT * 0.5, CAB_Z_MIN + 0.04), _mat_cab_armor)
 	_add_body_box_proxy(_cab_body, "CabNorthProxy", Vector3(cab_w_x - 0.004, cab_h_in, 0.08), Vector3(cab_cx, CAB_HEIGHT * 0.5, CAB_Z_MIN + 0.04))
-
-	_add_mesh_box(_cab_body, "CabSouthWall", Vector3(cab_w_x - 0.004, cab_h_in, 0.08), Vector3(cab_cx, CAB_HEIGHT * 0.5, CAB_Z_MAX - 0.04), _mat_cab_armor)
 	_add_body_box_proxy(_cab_body, "CabSouthProxy", Vector3(cab_w_x - 0.004, cab_h_in, 0.08), Vector3(cab_cx, CAB_HEIGHT * 0.5, CAB_Z_MAX - 0.04))
 
 	# Front West return wall (South of doorway) & Doorway header strictly clear of side walls
 	var ret_len: float = (CAB_Z_MAX - 0.082) - PORTAL_Z_MAX
 	var ret_cz: float = (PORTAL_Z_MAX + CAB_Z_MAX - 0.082) * 0.5
-	_add_mesh_box(_cab_body, "CabFrontReturn", Vector3(0.10, cab_h_in, ret_len), Vector3(CAB_X_MIN + 0.05, CAB_HEIGHT * 0.5, ret_cz), _mat_cab_trim)
 	_add_body_box_proxy(_cab_body, "CabFrontReturnProxy", Vector3(0.10, cab_h_in, ret_len), Vector3(CAB_X_MIN + 0.05, CAB_HEIGHT * 0.5, ret_cz))
 
 	var hdr_h: float = CAB_HEIGHT - PORTAL_HEIGHT - 0.006
 	var hdr_len: float = PORTAL_Z_MAX - (CAB_Z_MIN + 0.082)
 	var hdr_cz: float = (CAB_Z_MIN + 0.082 + PORTAL_Z_MAX) * 0.5
-	_add_mesh_box(_cab_body, "CabFrontHeader", Vector3(0.10, hdr_h, hdr_len), Vector3(CAB_X_MIN + 0.05, PORTAL_HEIGHT + hdr_h * 0.5, hdr_cz), _mat_cab_trim)
 	_add_body_box_proxy(_cab_body, "CabFrontHeaderProxy", Vector3(0.10, hdr_h, hdr_len), Vector3(CAB_X_MIN + 0.05, PORTAL_HEIGHT + hdr_h * 0.5, hdr_cz))
 
-	# Industrial coffered interior ribs, handrails, ceiling luminaire & safety hatch (all object-space!)
-	for rx_rib: float in [3.34, 4.04, 4.74]:
-		_add_mesh_box(_cab_body, "CabWallRibN_%d" % int(rx_rib * 100.0), Vector3(0.04, CAB_HEIGHT - 0.10, 0.024), Vector3(rx_rib, CAB_HEIGHT * 0.5, CAB_Z_MIN + 0.094), _mat_cab_trim)
-		_add_mesh_box(_cab_body, "CabWallRibS_%d" % int(rx_rib * 100.0), Vector3(0.04, CAB_HEIGHT - 0.10, 0.024), Vector3(rx_rib, CAB_HEIGHT * 0.5, CAB_Z_MAX - 0.094), _mat_cab_trim)
-		_add_mesh_box(_cab_body, "CabCeilRib_%d" % int(rx_rib * 100.0), Vector3(0.05, 0.04, cab_w_z - 0.18), Vector3(rx_rib, CAB_HEIGHT - 0.022, cab_cz), _mat_cab_iron)
-
-	# Stainless steel handrails on East & North walls
-	_add_mesh_cyl(_cab_body, "HandrailEast", 0.018, cab_w_z - 0.36, Vector3(CAB_X_MAX - 0.14, 0.96, cab_cz), _mat_stainless, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cyl(_cab_body, "HandrailNorth", 0.018, cab_w_x - 0.36, Vector3(cab_cx, 0.96, CAB_Z_MIN + 0.14), _mat_stainless, Vector3(0.0, 0.0, 90.0), 12)
-	for hz_b: float in [CAB_Z_MIN + 0.28, CAB_Z_MAX - 0.28]:
-		_add_mesh_box(_cab_body, "HandrailBrkE_%d" % int(-hz_b * 100.0), Vector3(0.08, 0.032, 0.032), Vector3(CAB_X_MAX - 0.10, 0.96, hz_b), _mat_cab_iron)
-	for hx_b: float in [CAB_X_MIN + 0.32, CAB_X_MAX - 0.32]:
-		_add_mesh_box(_cab_body, "HandrailBrkN_%d" % int(hx_b * 100.0), Vector3(0.032, 0.032, 0.08), Vector3(hx_b, 0.96, CAB_Z_MIN + 0.10), _mat_cab_iron)
-
-	# Cab ceiling caged light + emergency escape hatch + OmniLight3D
-	_add_mesh_box(_cab_body, "CabHatchFrame", Vector3(0.62, 0.03, 0.62), Vector3(4.24, CAB_HEIGHT - 0.018, cab_cz), _mat_cab_iron)
-	_add_mesh_box(_cab_body, "CabLampHousing", Vector3(0.32, 0.06, 0.56), Vector3(3.64, CAB_HEIGHT - 0.032, cab_cz), _mat_cab_iron)
-	var cab_bulb: MeshInstance3D = _add_mesh_box(_cab_body, "CabLampBulb", Vector3(0.22, 0.04, 0.44), Vector3(3.64, CAB_HEIGHT - 0.07, cab_cz), _mat_lamp_bulb)
-	cab_bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Cab ceiling 90-part CAD НББ cage light (object-space _mat_cab_iron) + OmniLight3D
+	_spawn_bulkhead_cage_lamp(_cab_body, "CabCeilingCageLamp", Vector3(3.64, CAB_HEIGHT + 0.004, cab_cz), Vector3(90.0, 0.0, 0.0), Vector3(1.15, 1.15, 1.15), _mat_cab_iron, _mat_lamp_bulb)
 
 	var cab_light: OmniLight3D = OmniLight3D.new()
 	cab_light.name = "CabInteriorLight"
@@ -1308,18 +1348,25 @@ func _build_cab_button_console() -> void:
 	console.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	_cab_body.add_child(console)
 
-	_add_chamfered_panel(console, "ConsoleCabinet", Vector3(1.12, 1.08, 0.11), Vector3(0.0, 0.0, 0.055), _mat_cab_iron, 0.016)
-	_add_mesh_box(console, "ConsoleRecessFace", Vector3(1.02, 0.98, 0.016), Vector3(0.0, 0.0, 0.112), _mat_cab_console_face)
-
-	# Vertical steel conduits running from console cabinet to cab ceiling
-	for cx_c: float in [-0.28, 0.28]:
-		_add_mesh_cyl(console, "ConsoleConduit_%d" % int(cx_c * 100.0), 0.015, 0.72, Vector3(cx_c, 0.90, 0.045), _mat_stainless, Vector3.ZERO, 10)
+	# 92-Part Beveled CAD Cab Console (cabinet, conduits, hollow CRT shroud, intercom grilles, button guards, key housing)
+	var con_scene: PackedScene = load(PATH_ELEV_CAB_CONSOLE_GLB) as PackedScene
+	if con_scene != null:
+		var con_cad: Node3D = con_scene.instantiate() as Node3D
+		con_cad.name = "ElevatorCabConsoleCAD"
+		console.add_child(con_cad)
+		_apply_cad_material_slots(con_cad, {
+			"cast_iron": _mat_cab_iron,
+			"console_face": _mat_cab_console_face,
+			"brass": _mat_brass,
+			"chrome_bezel": _mat_stainless,
+			"bakelite": _mat_bakelite,
+			"forged_steel": _mat_cab_trim,
+		})
 
 	# Top header nameplate
 	_add_plaque(console, "ConsoleHeaderPlaque", Vector3(0.0, 0.435, 0.116), Vector3.ZERO, 0.88, 0.082, "SECTOR 84  •  LIFT CONTROL", "", Color("#ffb000"), true, true)
 
 	# Phosphor SubViewport CRT status display
-	_add_chamfered_panel(console, "CRTBezel", Vector3(0.68, 0.22, 0.030), Vector3(0.0, 0.265, 0.118), _mat_bakelite, 0.008)
 	_crt_vp = SubViewport.new()
 	_crt_vp.name = "ElevatorCRTViewport"
 	_crt_vp.size = Vector2i(480, 160)
@@ -1405,7 +1452,6 @@ func _build_cab_button_console() -> void:
 	key_base.name = "ClearanceKeyStation"
 	key_base.position = Vector3(0.24, -0.405, 0.122)
 	console.add_child(key_base)
-	_add_mesh_cyl(key_base, "KeyCollar", 0.034, 0.018, Vector3(-0.12, 0.0, 0.004), _mat_brass, Vector3(90.0, 0.0, 0.0), 16)
 
 	_key_pivot = Node3D.new()
 	_key_pivot.name = "ClearanceKeyPivot"
@@ -1576,41 +1622,26 @@ func _build_sliding_door_pair(
 
 
 func _build_single_door_leaf(leaf_body: AnimatableBody3D, pw: float, ph: float, is_lead: bool) -> void:
-	# Build true cut-out panels around eye-level vision slit so you can see the shaft & landings through translucent glass!
-	# Leaf Y range in local space: [-ph*0.5 .. +ph*0.5]; window cutout: Y = [0.22..0.62], Z = [-0.06..+0.06]
-	var win_y0: float = 0.22
-	var win_y1: float = 0.62
-	var win_w: float = 0.12
-	var top_trim_h: float = 0.09
-	var kick_h: float = 0.32
-	var y_bot: float = -ph * 0.5
-	var y_top: float = ph * 0.5
-	var stile_w: float = (pw - win_w) * 0.5
+	# 90-Part Beveled CAD Telescoping Sliding Door Leaf with hollow vision slit, recessed pull pockets & overhead rollers
+	var leaf_scene: PackedScene = load(PATH_ELEV_DOOR_LEAF_GLB) as PackedScene
+	if leaf_scene != null:
+		var leaf_cad: Node3D = leaf_scene.instantiate() as Node3D
+		leaf_cad.name = "ElevatorSlidingDoorLeafCAD"
+		leaf_cad.rotation_degrees = Vector3(0.0, 0.0 if is_lead else 180.0, 0.0)
+		leaf_body.add_child(leaf_cad)
+		_apply_cad_material_slots(leaf_cad, {
+			"tread_plate": _mat_cab_floor,
+			"armor_door": _mat_cab_armor,
+			"forged_steel": _mat_cab_trim,
+			"brass": _mat_brass,
+			"cast_iron": _mat_cab_iron,
+			"glass_window": _mat_cab_vision_glass,
+			"bakelite": _mat_bakelite,
+			"rubber_black": _mat_rubber,
+			"chrome_bezel": _mat_stainless,
+		})
+		_disable_shadow_on_slot(leaf_cad, "glass")
 
-	# Lower kickplate (object-space floor plate) + main armor mid-section below window
-	_add_mesh_box(leaf_body, "LeafKickplate", Vector3(0.042, kick_h, pw), Vector3(0.0, y_bot + kick_h * 0.5, 0.0), _mat_cab_floor)
-	var mid_h: float = win_y0 - (y_bot + kick_h)
-	_add_mesh_box(leaf_body, "LeafCoreLow", Vector3(0.036, mid_h, pw), Vector3(0.0, y_bot + kick_h + mid_h * 0.5, 0.0), _mat_cab_armor)
-
-	# Upper armor header below top trim cap
-	var up_h: float = (y_top - top_trim_h) - win_y1
-	_add_mesh_box(leaf_body, "LeafCoreHigh", Vector3(0.036, up_h, pw), Vector3(0.0, win_y1 + up_h * 0.5, 0.0), _mat_cab_armor)
-	_add_mesh_box(leaf_body, "LeafTrimTop", Vector3(0.042, top_trim_h, pw), Vector3(0.0, y_top - top_trim_h * 0.5, 0.0), _mat_cab_trim)
-
-	# Flanking stiles beside the cut-out window
-	var win_h: float = win_y1 - win_y0
-	var win_cy: float = (win_y0 + win_y1) * 0.5
-	_add_mesh_box(leaf_body, "LeafStileN", Vector3(0.036, win_h, stile_w), Vector3(0.0, win_cy, -(win_w * 0.5 + stile_w * 0.5)), _mat_cab_armor)
-	_add_mesh_box(leaf_body, "LeafStileS", Vector3(0.036, win_h, stile_w), Vector3(0.0, win_cy, win_w * 0.5 + stile_w * 0.5), _mat_cab_armor)
-
-	# Hollow 4-piece cast-iron vision bezel around real cutout + translucent tinted glass
-	_add_mesh_box(leaf_body, "VisionBezelT", Vector3(0.046, 0.022, win_w + 0.044), Vector3(0.0, win_y1 - 0.011, 0.0), _mat_cab_iron)
-	_add_mesh_box(leaf_body, "VisionBezelB", Vector3(0.046, 0.022, win_w + 0.044), Vector3(0.0, win_y0 + 0.011, 0.0), _mat_cab_iron)
-	_add_mesh_box(leaf_body, "VisionBezelN", Vector3(0.046, win_h - 0.044, 0.022), Vector3(0.0, win_cy, -(win_w * 0.5 + 0.011)), _mat_cab_iron)
-	_add_mesh_box(leaf_body, "VisionBezelS", Vector3(0.046, win_h - 0.044, 0.022), Vector3(0.0, win_cy, win_w * 0.5 + 0.011), _mat_cab_iron)
-	_add_mesh_box(leaf_body, "VisionGlass", Vector3(0.010, win_h - 0.044, win_w - 0.004), Vector3(0.0, win_cy, 0.0), _mat_cab_vision_glass)
-
-	_add_mesh_box(leaf_body, "LeafMeetingGasket", Vector3(0.038, ph - 0.004, 0.022), Vector3(0.0, 0.0, (pw * 0.5) if is_lead else (-pw * 0.5)), _mat_rubber)
 	_add_body_box_proxy(leaf_body, "DoorLeafProxy", Vector3(0.048, ph, pw), Vector3.ZERO)
 
 

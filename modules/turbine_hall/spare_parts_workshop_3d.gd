@@ -56,6 +56,18 @@ const PATH_FIRST_AID_GLB: String = "res://assets/models/shared/soviet_first_aid_
 const PATH_BREAKER_SHO4_GLB: String = "res://assets/models/shared/soviet_breaker_cabinet_sho4.glb"
 const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
 const PATH_LEAD_CRATES_GLB: String = "res://assets/models/shared/soviet_lead_sample_crates.glb"
+const PATH_WORKBENCH_GLB: String = "res://assets/models/shared/soviet_workbench_verstak.glb"
+const PATH_PEGBOARD_GLB: String = "res://assets/models/shared/soviet_tool_pegboard_shchit.glb"
+const PATH_FUSE_RACK_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_rack.glb"
+const PATH_FUSE_STD_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_standard.glb"
+const PATH_FUSE_K500_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_k500.glb"
+const PATH_SCRAP_BIN_GLB: String = "res://assets/models/shared/soviet_burnt_fuse_scrap_bin.glb"
+const PATH_VALVE_SHELVING_GLB: String = "res://assets/models/shared/soviet_spare_valve_shelving.glb"
+const PATH_OIL_DRUM_PALLET_GLB: String = "res://assets/models/shared/soviet_oil_drum_pallet.glb"
+const PATH_OP5_RACK_GLB: String = "res://assets/models/shared/soviet_op5_cylinder_rack.glb"
+const PATH_ZIP_CABINET_GLB: String = "res://assets/models/shared/soviet_zip_parts_cabinet.glb"
+const PATH_SCHEDULE_BOARD_GLB: String = "res://assets/models/shared/soviet_maintenance_schedule_board.glb"
+const PATH_LSP_LAMP_GLB: String = "res://assets/models/shared/soviet_lsp_fluorescent_lamp.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
 var _mat_wet_floor: Material
@@ -768,75 +780,33 @@ func _build_overhead_utilities() -> void:
 
 
 func _build_workbench_and_pegboard() -> void:
-	# 1. Hero Soviet Heavy Workbench (ВЕРСТАК) centered on South Wall facing the doorway!
+	# 1. Hero 130-Part Blender 5.3 CAD Soviet Heavy Workbench (ВЕРСТАК) + Vise + Lamp + Tabletop Props
 	var wb: Node3D = Node3D.new()
 	wb.name = "SovietWorkbench"
 	wb.position = Vector3(-0.10, 0.0, 56.78)
 	add_child(wb)
 
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	# Heavy welded angle-iron legs & cross-stretchers (2.40m W x 0.84m D x 0.90m H)
-	for lx: float in [-1.14, 0.0, 1.14]:
-		for lz: float in [-0.36, 0.36]:
-			_add_mesh_box(wb, "BenchLeg_%d_%d" % [int(lx * 100.0), int(lz * 100.0)], Vector3(0.065, 0.84, 0.065), Vector3(lx, 0.42, lz), _mat_olive_door)
-			_add_mesh_box(wb, "BenchFoot_%d_%d" % [int(lx * 100.0), int(lz * 100.0)], Vector3(0.11, 0.022, 0.11), Vector3(lx, 0.011, lz), _mat_cast_iron)
-	# Lower steel storage deck & side rails
-	_add_mesh_box(wb, "BenchLowerDeck", Vector3(2.32, 0.032, 0.72), Vector3(0.0, 0.22, 0.0), _mat_armor_door)
-	_add_mesh_box(wb, "BenchFrontRail", Vector3(2.34, 0.14, 0.028), Vector3(0.0, 0.75, -0.37), _mat_olive_door)
-	_add_mesh_box(wb, "BenchBackApron", Vector3(2.34, 0.18, 0.026), Vector3(0.0, 0.76, 0.38), _mat_olive_door)
-	# Under-bench steel tool drawer bank (3 drawers w/ brass pulls on left-center bay)
-	_add_mesh_box(wb, "DrawerCabinetBox", Vector3(0.96, 0.44, 0.68), Vector3(-0.62, 0.62, 0.02), _mat_armor_door)
-	for di: int in range(3):
-		var dy: float = 0.48 + float(di) * 0.14
-		_add_mesh_box(wb, "DrawerFace_%d" % di, Vector3(0.88, 0.115, 0.024), Vector3(-0.62, dy, -0.33), _mat_olive_door)
-		_add_mesh_box(wb, "DrawerPull_%d" % di, Vector3(0.16, 0.022, 0.032), Vector3(-0.62, dy, -0.356), _mat_brass)
-
-	# Heavy timber plank benchtop with bolted dark-steel edge trim & rear lip
-	_add_mesh_box(wb, "BenchTopWood", Vector3(2.44, 0.064, 0.86), Vector3(0.0, 0.872, 0.0), _mat_wood_bench)
-	_add_mesh_box(wb, "BenchEdgeTrimF", Vector3(2.46, 0.072, 0.024), Vector3(0.0, 0.872, -0.44), _mat_door_frame)
-	_add_mesh_box(wb, "BenchEdgeTrimL", Vector3(0.024, 0.072, 0.88), Vector3(-1.23, 0.872, 0.0), _mat_door_frame)
-	_add_mesh_box(wb, "BenchEdgeTrimR", Vector3(0.024, 0.072, 0.88), Vector3(1.23, 0.872, 0.0), _mat_door_frame)
-	_add_mesh_box(wb, "BenchBackLip", Vector3(2.46, 0.13, 0.028), Vector3(0.0, 0.94, 0.43), _mat_door_frame)
-	for bx_t: float in [-1.05, -0.52, 0.0, 0.52, 1.05]:
-		_bolt_xf.append(Transform3D(rot_x90, Vector3(wb.position.x + bx_t, 0.872, wb.position.z - 0.455)))
-
-	# Multi-part Cast-Iron Bench Vise (ТИСКИ) bolted to front-right corner
-	var vise: Node3D = Node3D.new()
-	vise.name = "BenchVise"
-	vise.position = Vector3(0.92, 0.904, -0.30)
-	wb.add_child(vise)
-	_add_mesh_cyl(vise, "ViseSwivelBase", 0.085, 0.032, Vector3(0.0, 0.016, 0.0), _mat_cast_iron, Vector3.ZERO, 16)
-	_add_mesh_box(vise, "ViseBody", Vector3(0.11, 0.12, 0.24), Vector3(0.0, 0.085, 0.02), _mat_olive_door)
-	_add_mesh_box(vise, "ViseFixedJaw", Vector3(0.13, 0.08, 0.05), Vector3(0.0, 0.16, 0.06), _mat_cast_iron)
-	_add_mesh_box(vise, "ViseSlidingJaw", Vector3(0.13, 0.08, 0.05), Vector3(0.0, 0.16, -0.04), _mat_cast_iron)
-	_add_mesh_box(vise, "ViseJawPlateA", Vector3(0.125, 0.035, 0.012), Vector3(0.0, 0.18, 0.03), _mat_stainless)
-	_add_mesh_box(vise, "ViseJawPlateB", Vector3(0.125, 0.035, 0.012), Vector3(0.0, 0.18, -0.01), _mat_stainless)
-	_add_mesh_cyl(vise, "ViseScrew", 0.016, 0.22, Vector3(0.0, 0.09, -0.10), _mat_stainless, Vector3(90.0, 0.0, 0.0), 10)
-	_add_mesh_cyl(vise, "ViseHandleBar", 0.009, 0.26, Vector3(0.0, 0.09, -0.19), _mat_brass, Vector3(0.0, 0.0, 62.0), 8)
-
-	# Articulated Gooseneck Tungsten Desk Lamp clamped to back-left corner
-	var glamp: Node3D = Node3D.new()
-	glamp.name = "WorkbenchGooseneckLamp"
-	glamp.position = Vector3(-0.96, 0.904, 0.28)
-	wb.add_child(glamp)
-	_add_mesh_cyl(glamp, "LampBaseClamp", 0.065, 0.042, Vector3(0.0, 0.021, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
-	_add_mesh_cyl(glamp, "LampStemLower", 0.014, 0.38, Vector3(0.0, 0.21, 0.0), _mat_dark_steel, Vector3(0.0, 0.0, -8.0), 10)
-	_add_mesh_sphere(glamp, "LampElbow", 0.024, Vector3(0.03, 0.39, 0.0), _mat_brass, 10)
-	_add_mesh_cyl(glamp, "LampArmUpper", 0.012, 0.34, Vector3(0.11, 0.50, -0.10), _mat_dark_steel, Vector3(-35.0, 0.0, -32.0), 10)
-	_add_mesh_cyl(glamp, "LampShadeOuter", 0.115, 0.15, Vector3(0.20, 0.56, -0.22), _mat_olive_door, Vector3(-28.0, 0.0, -18.0), 18)
-	_add_mesh_sphere(glamp, "LampTungstenBulb", 0.042, Vector3(0.19, 0.52, -0.23), _mat_warm_bulb, 12)
-
-	# Workbench surface props: rolled K-500 blueprint, steel oil can (Маслёнка), tin gasket trays & lower tool crate
-	_add_mesh_box(wb, "BlueprintSheet", Vector3(0.68, 0.004, 0.48), Vector3(-0.20, 0.906, -0.02), _mat_blueprint, Vector3(0.0, 6.0, 0.0))
-	_add_mesh_cyl(wb, "BlueprintRoll", 0.026, 0.48, Vector3(-0.56, 0.930, 0.02), _mat_blueprint, Vector3(90.0, 12.0, 0.0), 12)
-	# Oil can (Маслёнка)
-	_add_mesh_cyl(wb, "OilCanBody", 0.055, 0.11, Vector3(0.42, 0.959, -0.06), _mat_copper, Vector3.ZERO, 14)
-	_add_mesh_cyl(wb, "OilCanSpout", 0.007, 0.18, Vector3(0.48, 1.05, -0.10), _mat_brass, Vector3(-34.0, 0.0, -32.0), 8)
-	# Spare parts metal trays on top & lower shelf
-	_add_mesh_box(wb, "PartsTrayTop", Vector3(0.28, 0.045, 0.20), Vector3(0.38, 0.926, 0.22), _mat_galvanized)
-	_add_mesh_box(wb, "LowerToolboxA", Vector3(0.56, 0.22, 0.30), Vector3(0.45, 0.34, 0.02), _mat_olive_door)
-	_add_mesh_box(wb, "LowerToolboxB", Vector3(0.48, 0.18, 0.28), Vector3(-0.58, 0.32, 0.02), _mat_alarm_red)
-	_add_plaque_with_text(wb, "WorkbenchPlaque", Vector3(0.28, 0.75, -0.385), Vector3(0.0, 180.0, 0.0), 0.72, 0.12, "ВЕРСТАК  №1  •  СЕКТОР 84", "ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ", Color("#ffb000"), false)
+	var wb_scene: PackedScene = load(PATH_WORKBENCH_GLB) as PackedScene
+	if wb_scene != null:
+		var wb_inst: Node3D = wb_scene.instantiate() as Node3D
+		wb_inst.name = "SovietWorkbenchVerstakGLB"
+		wb_inst.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		wb.add_child(wb_inst)
+		_apply_cad_material_slots(wb_inst, {
+			"olive_enamel": _mat_olive_door,
+			"armor_slate": _mat_armor_door,
+			"cast_iron": _mat_cast_iron,
+			"dark_steel": _mat_door_frame,
+			"wood_bench": _mat_wood_bench,
+			"brass": _mat_brass,
+			"copper": _mat_copper,
+			"stainless": _mat_stainless,
+			"alarm_red": _mat_alarm_red,
+			"galvanized": _mat_galvanized,
+			"blueprint": _mat_blueprint,
+			"lamp_bulb": _mat_warm_bulb,
+		})
+	_add_plaque_with_text(wb, "WorkbenchPlaque", Vector3(0.28, 0.75, -0.386), Vector3(0.0, 180.0, 0.0), 0.72, 0.12, "ВЕРСТАК  №1  •  СЕКТОР 84", "ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ", Color("#ffb000"), false)
 
 	# Anti-fatigue ribbed rubber floor mat in front of workbench + analytical proxy
 	var mat_node: MeshInstance3D = _add_mesh_box(self, "WorkbenchRubberMat", Vector3(2.10, 0.014, 0.76), Vector3(-0.10, 0.007, 55.90), _mat_rubber)
@@ -844,52 +814,49 @@ func _build_workbench_and_pegboard() -> void:
 	_add_box_proxy("WorkbenchRubberMatProxy", Vector3(2.10, 0.016, 0.76), Vector3(-0.10, 0.008, 55.90), Vector3.ZERO, "RUBBER_MAT")
 	_add_box_proxy("SovietWorkbenchProxy", Vector3(2.48, 0.92, 0.90), Vector3(-0.10, 0.46, 56.78))
 
-	# 2. Wall-Mounted Perforated Steel Tool Pegboard (ИНСТРУМЕНТАЛЬНЫЙ ЩИТ) above workbench
+	# 2. 98-Part Blender 5.3 CAD Perforated Steel Tool Pegboard (ИНСТРУМЕНТАЛЬНЫЙ ЩИТ) above workbench
 	var pb: Node3D = Node3D.new()
 	pb.name = "ToolPegboard"
 	pb.position = Vector3(-0.10, 1.82, ROOM_Z_MAX - 0.03)
 	add_child(pb)
-	_add_mesh_box(pb, "PegboardFrame", Vector3(2.26, 1.00, 0.036), Vector3(0.0, 0.0, 0.0), _mat_door_frame)
-	_add_mesh_box(pb, "PegboardPanel", Vector3(2.16, 0.90, 0.016), Vector3(0.0, 0.0, -0.018), _mat_pegboard_backing)
+	var pb_scene: PackedScene = load(PATH_PEGBOARD_GLB) as PackedScene
+	if pb_scene != null:
+		var pb_inst: Node3D = pb_scene.instantiate() as Node3D
+		pb_inst.name = "SovietToolPegboardGLB"
+		pb_inst.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		pb.add_child(pb_inst)
+		_apply_cad_material_slots(pb_inst, {
+			"dark_steel": _mat_door_frame,
+			"pegboard_backing": _mat_pegboard_backing,
+			"cast_iron": _mat_cast_iron,
+			"stainless": _mat_stainless,
+			"alarm_red": _mat_alarm_red,
+			"wood_bench": _mat_wood_bench,
+			"bakelite": _mat_bakelite,
+			"brass": _mat_brass,
+		})
 	_add_plaque_with_text(pb, "PegboardPlaque", Vector3(0.0, 0.56, -0.01), Vector3(0.0, 180.0, 0.0), 0.94, 0.14, "ИНСТРУМЕНТ СМЕНЫ", "ВЕРНУТЬ НА МЕСТО ПОСЛЕ РАБОТ", Color("#ffb000"), false)
 
-	# Visual-only 1984 Soviet hand tools on steel peg hooks (heavy valve wrench, 3 spanners, hammer, crowbar)
-	# Heavy Valve/Pipe Wrench (left)
-	_add_mesh_box(pb, "PipeWrenchShaft", Vector3(0.042, 0.54, 0.022), Vector3(-0.78, -0.04, -0.048), _mat_cast_iron)
-	_add_mesh_box(pb, "PipeWrenchHead", Vector3(0.11, 0.10, 0.032), Vector3(-0.75, 0.21, -0.048), _mat_alarm_red)
-	_add_mesh_box(pb, "PipeWrenchJaw", Vector3(0.09, 0.045, 0.030), Vector3(-0.73, 0.29, -0.048), _mat_stainless)
-	# 3 Graduated Open-End Spanners (center-left)
-	for si: int in range(3):
-		var sx: float = -0.38 + float(si) * 0.16
-		var slen: float = 0.42 - float(si) * 0.06
-		_add_mesh_box(pb, "SpannerShaft_%d" % si, Vector3(0.026, slen, 0.014), Vector3(sx, 0.04, -0.042), _mat_stainless)
-		_add_mesh_cyl(pb, "SpannerHeadT_%d" % si, 0.034 - float(si) * 0.004, 0.016, Vector3(sx, 0.04 + slen * 0.5, -0.042), _mat_stainless, Vector3(90.0, 0.0, 0.0), 10)
-		_add_mesh_cyl(pb, "SpannerHeadB_%d" % si, 0.030 - float(si) * 0.004, 0.016, Vector3(sx, 0.04 - slen * 0.5, -0.042), _mat_stainless, Vector3(90.0, 0.0, 0.0), 10)
-	# Machinist Ball-Peen Hammer (center-right)
-	_add_mesh_cyl(pb, "HammerHandle", 0.016, 0.40, Vector3(0.18, -0.04, -0.045), _mat_wood_bench, Vector3.ZERO, 10)
-	_add_mesh_box(pb, "HammerHead", Vector3(0.14, 0.048, 0.044), Vector3(0.18, 0.16, -0.045), _mat_cast_iron)
-	# 2 Heavy Screwdrivers
-	for sdi: int in range(2):
-		var sdx: float = 0.42 + float(sdi) * 0.13
-		_add_mesh_cyl(pb, "ScrewdriverHandle_%d" % sdi, 0.018, 0.12, Vector3(sdx, 0.18, -0.042), _mat_bakelite, Vector3.ZERO, 10)
-		_add_mesh_cyl(pb, "ScrewdriverBlade_%d" % sdi, 0.005, 0.24, Vector3(sdx, 0.0, -0.042), _mat_stainless, Vector3.ZERO, 8)
-	# Steel Prybar / Crowbar (right)
-	_add_mesh_cyl(pb, "CrowbarShaft", 0.015, 0.62, Vector3(0.80, -0.02, -0.045), _mat_alarm_red, Vector3.ZERO, 8)
-	_add_mesh_box(pb, "CrowbarHook", Vector3(0.08, 0.032, 0.032), Vector3(0.77, 0.28, -0.045), _mat_cast_iron, Vector3(0.0, 0.0, 26.0))
-
-	# 3. Burnt-Fuse Steel Scrap Bin (ОТРАБОТАННЫЕ ПК-6) directly East of workbench
+	# 3. 92-Part Blender 5.3 CAD Burnt-Fuse Steel Scrap Bin (ОТРАБОТАННЫЕ ПК-6) directly East of workbench
 	var bin: Node3D = Node3D.new()
 	bin.name = "BurntFuseScrapBin"
 	bin.position = Vector3(1.54, 0.0, 56.85)
 	add_child(bin)
 	_scrap_bin_root = bin
-	_add_mesh_box(bin, "BinBase", Vector3(0.46, 0.04, 0.46), Vector3(0.0, 0.02, 0.0), _mat_cast_iron)
-	_add_mesh_box(bin, "BinWallN", Vector3(0.46, 0.62, 0.028), Vector3(0.0, 0.35, -0.216), _mat_armor_door)
-	_add_mesh_box(bin, "BinWallS", Vector3(0.46, 0.62, 0.028), Vector3(0.0, 0.35, 0.216), _mat_armor_door)
-	_add_mesh_box(bin, "BinWallW", Vector3(0.028, 0.62, 0.41), Vector3(-0.216, 0.35, 0.0), _mat_armor_door)
-	_add_mesh_box(bin, "BinWallE", Vector3(0.028, 0.62, 0.41), Vector3(0.216, 0.35, 0.0), _mat_armor_door)
-	_add_mesh_box(bin, "BinRimHazardN", Vector3(0.48, 0.055, 0.036), Vector3(0.0, 0.66, -0.216), _mat_hazard_yellow)
-	_add_plaque_with_text(bin, "ScrapBinPlaque", Vector3(0.0, 0.42, -0.232), Vector3(0.0, 180.0, 0.0), 0.38, 0.12, "БРАК  •  ПК-6", "УТИЛИЗАЦИЯ", Color("#ffb000"), false)
+	var bin_scene: PackedScene = load(PATH_SCRAP_BIN_GLB) as PackedScene
+	if bin_scene != null:
+		var bin_inst: Node3D = bin_scene.instantiate() as Node3D
+		bin_inst.name = "SovietBurntFuseScrapBinGLB"
+		bin_inst.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		bin.add_child(bin_inst)
+		_apply_cad_material_slots(bin_inst, {
+			"armor_slate": _mat_armor_door,
+			"cast_iron": _mat_cast_iron,
+			"dark_steel": _mat_door_frame,
+			"hazard_yellow": _mat_hazard_yellow,
+			"brass": _mat_brass,
+		})
+	_add_plaque_with_text(bin, "ScrapBinPlaque", Vector3(0.0, 0.44, -0.238), Vector3(0.0, 180.0, 0.0), 0.38, 0.11, "БРАК  •  ПК-6", "УТИЛИЗАЦИЯ", Color("#ffb000"), false)
 	_add_box_proxy("BurntFuseScrapBinProxy", Vector3(0.48, 0.68, 0.48), Vector3(1.54, 0.34, 56.85))
 
 	var scrap_body: StaticBody3D = StaticBody3D.new()
@@ -909,33 +876,27 @@ func _build_workbench_and_pegboard() -> void:
 
 
 func _spawn_pk6_porcelain_fuse(parent: Node3D, fuse_name: String, is_big: bool = false, is_blown: bool = false) -> Node3D:
-	## Builds a physical 1984 Soviet ПК-6 6kV Porcelain HV Fuse (Standard or BIG K-500 Main Turbine size).
+	## Instantiates a 83/91-Part Blender 5.3 CAD 1984 Soviet ПК-6 6kV Porcelain HV Fuse (Standard or BIG K-500).
 	var fuse: Node3D = Node3D.new()
 	fuse.name = fuse_name
 	parent.add_child(fuse)
 
 	var r: float = 0.048 if is_big else 0.028
-	var barrel_len: float = 0.28 if is_big else 0.24
-	var cap_h: float = 0.056 if is_big else 0.042
 	var barrel_mat: Material = _mat_porcelain_blown if is_blown else _mat_porcelain
-
-	_add_mesh_cyl(fuse, "PorcelainBarrel", r, barrel_len, Vector3.ZERO, barrel_mat, Vector3.ZERO, 18)
-	var rib_ys: Array[float] = [-0.065, 0.0, 0.065]
-	if is_big:
-		rib_ys = [-0.075, 0.0, 0.075]
-	for sy: float in rib_ys:
-		_add_mesh_cyl(fuse, "PorcelainRib_%d" % int((sy + 0.2) * 100.0), r + 0.005, 0.016, Vector3(0.0, sy, 0.0), barrel_mat, Vector3.ZERO, 18)
-
-	_add_mesh_cyl(fuse, "VoltageBandRed", r + 0.002, 0.022 if is_big else 0.016, Vector3(0.0, barrel_len * 0.40, 0.0), _mat_alarm_red, Vector3.ZERO, 16)
-	if is_big:
-		_add_mesh_cyl(fuse, "VoltageBandHazard", r + 0.002, 0.022, Vector3(0.0, -barrel_len * 0.40, 0.0), _mat_hazard_yellow, Vector3.ZERO, 16)
-	else:
-		_add_mesh_cyl(fuse, "VoltageBandBlack", r + 0.002, 0.012, Vector3(0.0, -barrel_len * 0.40, 0.0), _mat_bakelite, Vector3.ZERO, 16)
-
-	for end_s: float in [-1.0, 1.0]:
-		var etag: String = "Bot" if end_s < 0.0 else "Top"
-		_add_mesh_cyl(fuse, "BrassFerrule_%s" % etag, r + 0.0035, cap_h, Vector3(0.0, end_s * (barrel_len * 0.5 + cap_h * 0.42), 0.0), _mat_brass, Vector3.ZERO, 18)
-		_add_mesh_box(fuse, "CopperBlade_%s" % etag, Vector3(0.040 if is_big else 0.026, 0.044, 0.010 if is_big else 0.008), Vector3(0.0, end_s * (barrel_len * 0.5 + cap_h + 0.014), 0.0), _mat_copper)
+	var fuse_path: String = PATH_FUSE_K500_GLB if is_big else PATH_FUSE_STD_GLB
+	var fuse_scene: PackedScene = load(fuse_path) as PackedScene
+	if fuse_scene != null:
+		var finst: Node3D = fuse_scene.instantiate() as Node3D
+		finst.name = "PK6FuseCAD_GLB"
+		fuse.add_child(finst)
+		_apply_cad_material_slots(finst, {
+			"porcelain_body": barrel_mat,
+			"brass_ferrule": _mat_brass,
+			"copper_blade": _mat_copper,
+			"band_red": _mat_alarm_red,
+			"band_accent": _mat_hazard_yellow if is_big else _mat_bakelite,
+			"cast_iron": _mat_cast_iron,
+		})
 
 	var lbl: Label3D = Label3D.new()
 	lbl.name = "FuseRatingStamp"
@@ -945,35 +906,35 @@ func _spawn_pk6_porcelain_fuse(parent: Node3D, fuse_name: String, is_big: bool =
 	lbl.pixel_size = 0.00058 if is_big else 0.00052
 	lbl.modulate = Color("#e6dec3") if is_blown else Color("#141414")
 	lbl.shaded = true
-	lbl.position = Vector3(0.0, 0.020, r + 0.003)
+	lbl.position = Vector3(0.0, 0.020, r + (0.008 if is_big else 0.006))
 	fuse.add_child(lbl)
 	return fuse
 
 
 func _build_fuse_storage_rack() -> void:
-	# Hero Dedicated ПК-6 6kV Porcelain Fuse Storage Rack on North Wall of East L-Wing (X = +5.10, Z = 53.20)
+	# Hero 107-Part Blender 5.3 CAD ПК-6 6kV Porcelain Fuse Storage Rack on North Wall of East L-Wing (X = +5.10, Z = 53.20)
 	var rack: Node3D = Node3D.new()
 	rack.name = "PK6FuseStorageRack"
 	rack.position = Vector3(5.10, 0.0, 53.20)
 	add_child(rack)
 
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	for rx: float in [-1.06, 1.06]:
-		for rz: float in [-0.28, 0.28]:
-			_add_mesh_box(rack, "RackPost_%d_%d" % [int(rx * 100.0), int(rz * 100.0)], Vector3(0.06, 2.06, 0.06), Vector3(rx, 1.03, rz), _mat_olive_door)
-			_add_mesh_box(rack, "RackFoot_%d_%d" % [int(rx * 100.0), int(rz * 100.0)], Vector3(0.11, 0.02, 0.11), Vector3(rx, 0.01, rz), _mat_cast_iron)
-		_add_mesh_box(rack, "SideBrace_%d" % int(rx * 100.0), Vector3(0.032, 0.04, 0.54), Vector3(rx, 0.85, 0.0), _mat_door_frame)
-		_add_mesh_box(rack, "SideBraceTop_%d" % int(rx * 100.0), Vector3(0.032, 0.04, 0.54), Vector3(rx, 1.88, 0.0), _mat_door_frame)
-	_add_mesh_box(rack, "RackRearPanel", Vector3(2.12, 1.38, 0.022), Vector3(0.0, 1.24, -0.27), _mat_armor_door)
-	_add_mesh_box(rack, "RackTopCanopy", Vector3(2.22, 0.045, 0.68), Vector3(0.0, 2.06, 0.03), _mat_olive_door)
-	_add_mesh_box(rack, "RackTopHazardTrim", Vector3(2.22, 0.055, 0.026), Vector3(0.0, 2.04, 0.36), _mat_hazard_yellow)
+	var rack_scene: PackedScene = load(PATH_FUSE_RACK_GLB) as PackedScene
+	if rack_scene != null:
+		var rack_inst: Node3D = rack_scene.instantiate() as Node3D
+		rack_inst.name = "SovietPK6FuseRackGLB"
+		rack.add_child(rack_inst)
+		_apply_cad_material_slots(rack_inst, {
+			"olive_enamel": _mat_olive_door,
+			"armor_slate": _mat_armor_door,
+			"dark_steel": _mat_door_frame,
+			"cast_iron": _mat_cast_iron,
+			"hazard_yellow": _mat_hazard_yellow,
+			"wood_bench": _mat_wood_bench,
+			"brass": _mat_brass,
+			"stainless": _mat_stainless,
+		})
 
-	_add_mesh_box(rack, "LowerShelf", Vector3(2.12, 0.036, 0.58), Vector3(0.0, 0.34, 0.0), _mat_door_frame)
-	_add_mesh_box(rack, "LowerWoodCrateA", Vector3(0.76, 0.28, 0.44), Vector3(-0.56, 0.50, 0.0), _mat_wood_bench)
-	_add_mesh_box(rack, "LowerWoodCrateB", Vector3(0.76, 0.24, 0.44), Vector3(0.52, 0.48, 0.0), _mat_wood_bench)
-
-	_add_mesh_box(rack, "FuseRackHeaderBeam", Vector3(2.12, 0.25, 0.045), Vector3(0.0, 1.92, 0.295), _mat_olive_door)
-	_add_plaque_with_text(rack, "FuseRackHeaderPlaque", Vector3(0.0, 1.92, 0.318), Vector3.ZERO, 1.62, 0.22, "HV FUSES  •  PK-6  6KV", "СТАНДАРТНЫЕ (ПК-6) И ГЛАВНЫЕ (К-500)", Color("#ffb000"), true)
+	_add_plaque_with_text(rack, "FuseRackHeaderPlaque", Vector3(0.0, 1.92, 0.320), Vector3.ZERO, 1.62, 0.22, "HV FUSES  •  PK-6  6KV", "СТАНДАРТНЫЕ (ПК-6) И ГЛАВНЫЕ (К-500)", Color("#ffb000"), true)
 
 	# Top Tray (Y = 1.44): 4 Standard ПК-6 Spare Fuses (ПТН-1 / ПТН-2 / ТГ-СН / РЗМ-488)
 	# Bot Tray (Y = 1.00): 3 BIG ПК-6-К500 Main Turbine Spare Fuses
@@ -995,16 +956,10 @@ func _build_fuse_storage_rack() -> void:
 		tray.position = Vector3(0.0, ty, 0.02)
 		tray.rotation_degrees = Vector3(24.0, 0.0, 0.0)
 		rack.add_child(tray)
-		_add_mesh_box(tray, "TrayPlate", Vector3(2.08, 0.032, 0.46), Vector3.ZERO, _mat_door_frame)
-		_add_mesh_box(tray, "TrayWoodCradle", Vector3(2.02, 0.024, 0.40), Vector3(0.0, 0.026, 0.0), _mat_wood_bench)
-		_add_mesh_box(tray, "TrayFrontLip", Vector3(2.08, 0.065, 0.024), Vector3(0.0, 0.045, 0.22), _mat_olive_door)
 		_add_plaque_with_text(tray, "TrayClassPlaque", Vector3(-0.62, 0.046, 0.233), Vector3.ZERO, 0.72, 0.052, tray_title, "", Sector84Types.COLOR_HAZARD_YELLOW if is_big else Sector84Types.COLOR_TRACTOR_PAPER, false)
 
 		for fi: int in range(x_list.size()):
 			var fx: float = float(x_list[fi])
-			var clip_w: float = 0.088 if is_big else 0.060
-			for cz: float in [-0.15, 0.15]:
-				_add_mesh_box(tray, "ClipBase_%d_%d" % [slot_idx, int(cz * 100.0)], Vector3(clip_w, 0.052 if is_big else 0.042, 0.030), Vector3(fx, 0.056, cz), _mat_brass)
 			var tag_plate: Node3D = Node3D.new()
 			tag_plate.name = "SlotTag_%d" % slot_idx
 			tag_plate.position = Vector3(fx, 0.048, 0.236)
@@ -1056,9 +1011,6 @@ func _build_fuse_storage_rack() -> void:
 			})
 			slot_idx += 1
 
-	for rbx: float in [-1.06, -0.53, 0.0, 0.53, 1.06]:
-		_bolt_xf.append(Transform3D(rot_x90, Vector3(rack.position.x + rbx, 2.06, rack.position.z + 0.37)))
-
 	# Hollow 5-piece analytical rack frame so front fuse tray openings remain unobstructed for Layer-2 raycasting
 	_add_box_proxy("PK6FuseRackBaseProxy", Vector3(2.24, 0.72, 0.66), Vector3(5.10, 0.36, 53.20))
 	_add_box_proxy("PK6FuseRackBackProxy", Vector3(2.24, 1.38, 0.08), Vector3(5.10, 1.39, 52.92))
@@ -1068,42 +1020,27 @@ func _build_fuse_storage_rack() -> void:
 
 
 func _build_heavy_storage_wing() -> void:
-	# 1. Heavy 3-Tier Warehouse Shelving along East L-Wing South Wall (X = +4.65, Z = 57.05)
+	# 1. Heavy 3-Tier Warehouse Shelving along East L-Wing South Wall (118-part Blender 5.3 CAD at X = +4.65, Z = 57.05)
 	var shelf: Node3D = Node3D.new()
 	shelf.name = "SpareValveShelving"
 	shelf.position = Vector3(4.65, 0.0, 57.05)
 	add_child(shelf)
 
-	for sx: float in [-1.25, 0.0, 1.25]:
-		for sz: float in [-0.30, 0.30]:
-			_add_mesh_box(shelf, "Post_%d_%d" % [int(sx * 100.0), int(sz * 100.0)], Vector3(0.055, 2.04, 0.055), Vector3(sx, 1.02, sz), _mat_armor_door)
-	for sy: float in [0.24, 0.96, 1.68]:
-		_add_mesh_box(shelf, "ShelfDeck_%d" % int(sy * 100.0), Vector3(2.56, 0.036, 0.64), Vector3(0.0, sy, 0.0), _mat_olive_door)
-	_add_plaque_with_text(shelf, "ShelvingPlaque", Vector3(0.0, 1.84, -0.33), Vector3(0.0, 180.0, 0.0), 1.10, 0.16, "СКЛАД АРМАТУРЫ", "ЗАДВИЖКИ • ФЛАНЦЫ • ПОДШИПНИКИ", Color("#e6dec3"), false)
-
-	# Spare spoked crimson cast-iron gate valve handwheels on middle shelf (Y = 0.98)
-	var wheel_tm: TorusMesh = TorusMesh.new()
-	wheel_tm.inner_radius = 0.13
-	wheel_tm.outer_radius = 0.16
-	wheel_tm.rings = 20
-	wheel_tm.ring_segments = 10
-	for wi: int in range(3):
-		var wx: float = -0.85 + float(wi) * 0.42
-		var w_mi: MeshInstance3D = MeshInstance3D.new()
-		w_mi.name = "SpareHandwheel_%d" % wi
-		w_mi.mesh = wheel_tm
-		w_mi.material_override = _mat_alarm_red
-		w_mi.position = Vector3(wx, 1.02 + float(wi % 2) * 0.03, -0.04)
-		shelf.add_child(w_mi)
-		_add_mesh_cyl(shelf, "WheelHub_%d" % wi, 0.036, 0.05, Vector3(wx, 1.02 + float(wi % 2) * 0.03, -0.04), _mat_cast_iron, Vector3.ZERO, 12)
-	# Flanged steel pipe collars & spare brass bearing shells on top/bottom shelves
-	for ci: int in range(3):
-		_add_mesh_cyl(shelf, "SpareFlangeCollar_%d" % ci, 0.16, 0.11, Vector3(0.38 + float(ci) * 0.38, 1.035, 0.0), _mat_cast_iron, Vector3.ZERO, 18)
-	_add_mesh_box(shelf, "BearingCrateTop", Vector3(0.84, 0.24, 0.46), Vector3(-0.55, 1.82, 0.0), _mat_wood_bench)
-	_add_mesh_cyl(shelf, "BearingShellA", 0.12, 0.22, Vector3(0.45, 1.79, 0.0), _mat_brass, Vector3(0.0, 0.0, 90.0), 16)
-	_add_mesh_cyl(shelf, "BearingShellB", 0.12, 0.22, Vector3(0.85, 1.79, 0.0), _mat_brass, Vector3(0.0, 0.0, 90.0), 16)
-	_add_mesh_box(shelf, "LowerSpareBoxA", Vector3(0.92, 0.34, 0.50), Vector3(-0.62, 0.43, 0.0), _mat_wood_bench)
-	_add_mesh_box(shelf, "LowerSpareBoxB", Vector3(0.76, 0.30, 0.48), Vector3(0.55, 0.41, 0.0), _mat_armor_door)
+	var shelf_scene: PackedScene = load(PATH_VALVE_SHELVING_GLB) as PackedScene
+	if shelf_scene != null:
+		var s_inst: Node3D = shelf_scene.instantiate() as Node3D
+		s_inst.name = "SpareValveShelvingGLB"
+		shelf.add_child(s_inst)
+		_apply_cad_material_slots(s_inst, {
+			"armor_slate": _mat_armor_door,
+			"olive_enamel": _mat_olive_door,
+			"cast_iron": _mat_cast_iron,
+			"dark_steel": _mat_dark_steel,
+			"alarm_red": _mat_alarm_red,
+			"brass": _mat_brass,
+			"wood_bench": _mat_wood_bench,
+		})
+	_add_plaque_with_text(shelf, "ShelvingPlaque", Vector3(0.0, 1.84, -0.332), Vector3(0.0, 180.0, 0.0), 1.10, 0.16, "СКЛАД АРМАТУРЫ", "ЗАДВИЖКИ • ФЛАНЦЫ • ПОДШИПНИКИ", Color("#e6dec3"), false)
 	_add_box_proxy("SpareValveShelvingProxy", Vector3(2.60, 2.06, 0.70), Vector3(4.65, 1.03, 57.05))
 
 	# Instanced Lead Sample & Spare Crates next to shelving (X = +6.55, Z = 56.95)
@@ -1127,35 +1064,46 @@ func _build_heavy_storage_wing() -> void:
 		})
 	_add_box_proxy("WorkshopCratesProxy", Vector3(0.86, 0.88, 0.58), Vector3(6.55, 0.44, 56.95))
 
-	# 2. Slatted Timber Pallet w/ 200L Turbine Oil Drums (МАСЛО ТП-22) along East End Wall (X = +7.26, Z = 54.45)
+	# 2. Slatted Timber Pallet w/ 200L Turbine Oil Drums (140-part Blender 5.3 CAD along East End Wall X = +7.26, Z = 54.45)
 	var pallet: Node3D = Node3D.new()
 	pallet.name = "TurbineOilDrumPallet"
 	pallet.position = Vector3(7.26, 0.0, 54.45)
 	add_child(pallet)
-	_add_mesh_box(pallet, "PalletDeck", Vector3(0.84, 0.04, 1.56), Vector3(0.0, 0.08, 0.0), _mat_wood_bench)
-	for pr: float in [-0.66, 0.0, 0.66]:
-		_add_mesh_box(pallet, "PalletRunner_%d" % int((pr + 1.0) * 100.0), Vector3(0.82, 0.06, 0.10), Vector3(0.0, 0.03, pr), _mat_wood_bench)
-	for di: int in range(2):
-		var dz: float = -0.36 + float(di) * 0.72
-		var dmat: Material = _mat_olive_door if di == 0 else _mat_gost_blue
-		_add_mesh_cyl(pallet, "OilDrumBody_%d" % di, 0.285, 0.88, Vector3(0.0, 0.54, dz), dmat, Vector3.ZERO, 20)
-		for rby: float in [0.36, 0.72, 0.97]:
-			_add_mesh_cyl(pallet, "OilDrumRib_%d_%d" % [di, int(rby * 100.0)], 0.296, 0.026, Vector3(0.0, rby, dz), _mat_cast_iron, Vector3.ZERO, 20)
-		_add_mesh_cyl(pallet, "DrumBung_%d" % di, 0.032, 0.025, Vector3(-0.12, 0.99, dz + 0.08), _mat_brass, Vector3.ZERO, 10)
+	var pallet_scene: PackedScene = load(PATH_OIL_DRUM_PALLET_GLB) as PackedScene
+	if pallet_scene != null:
+		var p_inst: Node3D = pallet_scene.instantiate() as Node3D
+		p_inst.name = "TurbineOilDrumPalletGLB"
+		pallet.add_child(p_inst)
+		_apply_cad_material_slots(p_inst, {
+			"wood_bench": _mat_wood_bench,
+			"drum_olive": _mat_olive_door,
+			"drum_blue": _mat_gost_blue,
+			"cast_iron": _mat_cast_iron,
+			"brass": _mat_brass,
+			"stainless": _mat_stainless,
+		})
 	_add_box_proxy("OilDrumPalletProxy", Vector3(0.88, 1.02, 1.60), Vector3(7.26, 0.51, 54.45))
 
-	# 3. Spare ОП-5 CO2 Cylinder Storage Rack (East End South Corner X = +7.42, Z = 55.85)
+	# 3. Spare ОП-5 CO2 Cylinder Storage Rack (87-part Blender 5.3 CAD East End South Corner X = +7.42, Z = 55.85)
 	var op5: Node3D = Node3D.new()
 	op5.name = "SpareOP5CylinderRack"
 	op5.position = Vector3(7.42, 0.0, 55.85)
 	add_child(op5)
-	_add_mesh_box(op5, "RackBase", Vector3(0.42, 0.04, 0.92), Vector3(0.0, 0.02, 0.0), _mat_door_frame)
-	_add_mesh_box(op5, "RackGuardBar", Vector3(0.028, 0.028, 0.90), Vector3(-0.19, 0.44, 0.0), _mat_hazard_yellow)
-	for ci: int in range(3):
-		var cz: float = -0.28 + float(ci) * 0.28
-		_add_mesh_cyl(op5, "OP5Tank_%d" % ci, 0.095, 0.62, Vector3(0.0, 0.35, cz), _mat_alarm_red, Vector3.ZERO, 16)
-		_add_mesh_sphere(op5, "OP5Dome_%d" % ci, 0.095, Vector3(0.0, 0.66, cz), _mat_alarm_red, 14)
-		_add_mesh_cyl(op5, "OP5Valve_%d" % ci, 0.022, 0.09, Vector3(0.0, 0.78, cz), _mat_brass, Vector3.ZERO, 10)
+	var op5_scene: PackedScene = load(PATH_OP5_RACK_GLB) as PackedScene
+	if op5_scene != null:
+		var o_inst: Node3D = op5_scene.instantiate() as Node3D
+		o_inst.name = "SpareOP5CylinderRackGLB"
+		op5.add_child(o_inst)
+		_apply_cad_material_slots(o_inst, {
+			"dark_steel": _mat_dark_steel,
+			"cast_iron": _mat_cast_iron,
+			"hazard_yellow": _mat_hazard_yellow,
+			"alarm_red": _mat_alarm_red,
+			"brass": _mat_brass,
+			"stainless": _mat_stainless,
+			"bakelite": _mat_bakelite,
+			"rubber": _mat_rubber,
+		})
 	_add_box_proxy("SpareOP5RackProxy", Vector3(0.46, 0.85, 0.96), Vector3(7.42, 0.425, 55.85))
 
 
@@ -1164,16 +1112,25 @@ func _build_wall_fixtures() -> void:
 	props.name = "WorkshopWallFixtures"
 	add_child(props)
 
-	# 1. Steel Spare Parts Drawer Cabinet (ШКАФ ЗИП) on West Wall (X = -2.08, Z = 53.15)
+	# 1. Steel Spare Parts Drawer Cabinet (87-part Blender 5.3 CAD "ШКАФ ЗИП" on West Wall X = -2.08, Z = 53.15)
 	var cab: Node3D = Node3D.new()
 	cab.name = "WorkshopPartsCabinet"
 	cab.position = Vector3(LEG1_X_MIN + 0.30, 0.0, 53.15)
 	add_child(cab)
-	_add_mesh_box(cab, "CabBody", Vector3(0.56, 1.72, 1.04), Vector3(0.0, 0.86, 0.0), _mat_armor_door)
-	_add_mesh_box(cab, "CabTopCap", Vector3(0.60, 0.045, 1.08), Vector3(0.0, 1.74, 0.0), _mat_door_frame)
-	for dside: float in [-0.24, 0.24]:
-		_add_mesh_box(cab, "CabDoor_%d" % int(dside * 100.0), Vector3(0.028, 1.56, 0.46), Vector3(0.29, 0.86, dside), _mat_olive_door)
-		_add_mesh_box(cab, "CabHandle_%d" % int(dside * 100.0), Vector3(0.032, 0.14, 0.026), Vector3(0.315, 0.92, dside * 0.25), _mat_brass)
+	var cab_scene: PackedScene = load(PATH_ZIP_CABINET_GLB) as PackedScene
+	if cab_scene != null:
+		var z_inst: Node3D = cab_scene.instantiate() as Node3D
+		z_inst.name = "WorkshopPartsCabinetGLB"
+		cab.add_child(z_inst)
+		_apply_cad_material_slots(z_inst, {
+			"armor_slate": _mat_armor_door,
+			"olive_enamel": _mat_olive_door,
+			"dark_steel": _mat_dark_steel,
+			"cast_iron": _mat_cast_iron,
+			"brass": _mat_brass,
+			"stainless": _mat_stainless,
+			"bakelite": _mat_bakelite,
+		})
 	_add_plaque_with_text(cab, "CabPlaque", Vector3(0.308, 1.52, 0.0), Vector3(0.0, 90.0, 0.0), 0.56, 0.13, "ШКАФ ЗИП  №02", "ПРОКЛАДКИ • КРЕПЁЖ", Color("#ffb000"), false)
 	_add_box_proxy("WorkshopPartsCabinetProxy", Vector3(0.60, 1.76, 1.08), Vector3(LEG1_X_MIN + 0.30, 0.88, 53.15))
 
@@ -1201,15 +1158,35 @@ func _build_wall_fixtures() -> void:
 		})
 	_add_plaque_with_text(props, "WorkshopPhonePlaque", Vector3(LEG1_X_MIN + 0.004, 1.94, 51.65), Vector3(0.0, 90.0, 0.0), 0.44, 0.11, "МАСТЕРСКАЯ", "ВНУТР. СВЯЗЬ  №07", Color("#ffb000"), false)
 
-	# 3. Framed B1 Maintenance Schedule Wall Board (ГРАФИК ППР) on West Wall (X = -2.38, Z = 54.45)
+	# 3. Framed B1 Maintenance Schedule Wall Board (96-part Blender 5.3 CAD "ГРАФИК ППР" flush on West Wall Z = 54.45)
 	var board: Node3D = Node3D.new()
 	board.name = "MaintenanceScheduleBoard"
-	board.position = Vector3(LEG1_X_MIN + 0.015, 1.56, 54.45)
+	board.position = Vector3(LEG1_X_MIN + 0.053, 1.56, 54.45)
 	board.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	props.add_child(board)
-	_add_mesh_box(board, "BoardFrame", Vector3(1.12, 0.82, 0.030), Vector3.ZERO, _mat_door_frame)
-	_add_mesh_box(board, "BoardChart", Vector3(1.02, 0.72, 0.014), Vector3(0.0, 0.0, 0.016), _mat_blueprint)
-	_add_plaque_with_text(board, "BoardTitlePlaque", Vector3(0.0, 0.48, 0.012), Vector3.ZERO, 0.72, 0.12, "ГРАФИК ППР  •  СЕКТОР 84", "НОЧНАЯ СМЕНА", Color("#ffb000"), false)
+	var board_scene: PackedScene = load(PATH_SCHEDULE_BOARD_GLB) as PackedScene
+	if board_scene != null:
+		var b_inst: Node3D = board_scene.instantiate() as Node3D
+		b_inst.name = "MaintenanceScheduleBoardGLB"
+		board.add_child(b_inst)
+		var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
+		mat_paper.albedo_color = Color("#dcd3b8")
+		mat_paper.roughness = 0.86
+		mat_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_procedural_mats.append(mat_paper)
+		_apply_cad_material_slots(b_inst, {
+			"dark_steel": _mat_dark_steel,
+			"cast_iron": _mat_cast_iron,
+			"olive_enamel": _mat_olive_door,
+			"brass": _mat_brass,
+			"stainless": _mat_stainless,
+			"blueprint": _mat_blueprint,
+			"paper_white": mat_paper,
+			"alarm_red": _mat_alarm_red,
+			"hazard_yellow": _mat_hazard_yellow,
+			"wood_bench": _mat_wood_bench,
+		})
+	_add_plaque_with_text(board, "BoardTitlePlaque", Vector3(0.0, 0.48, 0.025), Vector3.ZERO, 0.72, 0.12, "ГРАФИК ППР  •  СЕКТОР 84", "НОЧНАЯ СМЕНА", Color("#ffb000"), false)
 
 	# 4. First-Aid Box (АПТЕЧКА) on West Wall (X = -2.368, Z = 55.65)
 	var fa: Node3D = Node3D.new()
@@ -1261,21 +1238,19 @@ func _build_wall_fixtures() -> void:
 	_add_box_proxy("WorkshopBreakerProxy", Vector3(0.32, 0.88, 0.66), Vector3(LEG1_X_MAX - 0.16, 1.44, 51.65))
 
 
+func _disable_shadows_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
+
+
 func _spawn_lsp_fixture(parent: Node3D, node_name: String, pos: Vector3, yaw_deg: float, light_hex: String, spot_energy: float, bounce_energy: float) -> void:
 	var unit: Node3D = Node3D.new()
 	unit.name = node_name
 	unit.position = pos
 	unit.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	parent.add_child(unit)
-
-	_add_mesh_box(unit, "CeilingJBox", Vector3(0.14, 0.06, 0.18), Vector3(0.0, 0.14, 0.0), _mat_cast_iron)
-	for sz_r: float in [-0.46, 0.46]:
-		_add_mesh_cyl(unit, "DropRod_%d" % int(sz_r * 100.0), 0.009, 0.16, Vector3(0.0, 0.09, sz_r), _mat_door_frame, Vector3.ZERO, 8)
-	_add_mesh_box(unit, "ReflectorTop", Vector3(0.28, 0.05, 1.36), Vector3(0.0, 0.01, 0.0), _mat_olive_door)
-	for sx_w: float in [-1.0, 1.0]:
-		_add_mesh_box(unit, "ReflectorWing_%d" % int(sx_w), Vector3(0.11, 0.018, 1.34), Vector3(sx_w * 0.16, -0.025, 0.0), _mat_olive_door, Vector3(0.0, 0.0, -sx_w * 28.0))
-	for ez: float in [-0.68, 0.68]:
-		_add_mesh_box(unit, "EndCap_%d" % int(ez * 100.0), Vector3(0.32, 0.11, 0.05), Vector3(0.0, -0.02, ez), _mat_cast_iron)
 
 	var tube_mat: StandardMaterial3D = StandardMaterial3D.new()
 	tube_mat.albedo_color = Color("#d8e4dc")
@@ -1284,9 +1259,22 @@ func _spawn_lsp_fixture(parent: Node3D, node_name: String, pos: Vector3, yaw_deg
 	tube_mat.emission = Color(light_hex)
 	tube_mat.emission_energy_multiplier = 1.40
 	_procedural_mats.append(tube_mat)
-	for tx: float in [-0.055, 0.055]:
-		var t_mi: MeshInstance3D = _add_mesh_cyl(unit, "Tube_%d" % int(tx * 1000.0), 0.019, 1.24, Vector3(tx, -0.042, 0.0), tube_mat, Vector3(90.0, 0.0, 0.0), 10)
-		t_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var lsp_scene: PackedScene = load(PATH_LSP_LAMP_GLB) as PackedScene
+	if lsp_scene != null:
+		var lsp_inst: Node3D = lsp_scene.instantiate() as Node3D
+		lsp_inst.name = "SovietLSP2x40GLB"
+		unit.add_child(lsp_inst)
+		_apply_cad_material_slots(lsp_inst, {
+			"cast_iron": _mat_cast_iron,
+			"enamel_olive": _mat_olive_door,
+			"forged_steel": _mat_door_frame,
+			"brass": _mat_brass,
+			"bakelite": _mat_bakelite,
+			"porcelain_white": _mat_porcelain,
+			"fluorescent_tube": tube_mat,
+		})
+		_disable_shadows_recursive(lsp_inst)
 
 	var comp_energy: float = spot_energy * 1.15
 	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
@@ -1387,9 +1375,25 @@ func _build_lighting_fixtures() -> void:
 	lights_root.add_child(rack_spot)
 	_facility_lights.append({"light": rack_spot, "base": 16.2})
 
-	# 3. Cool Industrial Caged Ceiling Fluorescents (Leg 1 Entry + Leg 2 East Storage Alcove)
-	_spawn_lsp_fixture(lights_root, "WorkshopLSP_Leg1", Vector3(0.0, ROOM_H - 0.16, 53.95), 0.0, "#a8c8b6", 24.0, 1.55)
-	_spawn_lsp_fixture(lights_root, "WorkshopLSP_Leg2", Vector3(5.05, ROOM_H - 0.16, 55.15), 90.0, "#8eb2c4", 26.0, 1.75)
+	# 2B. Warm Industrial Storage Fill Spot covering East L-Wing Valve Shelving, Oil Drum Pallet & OP-5 Rack
+	var storage_spot: SpotLight3D = SpotLight3D.new()
+	storage_spot.name = "StorageWingTaskSpot"
+	storage_spot.look_at_from_position(Vector3(5.25, 2.85, 54.45), Vector3(5.85, 1.00, 56.45), Vector3.UP)
+	storage_spot.light_color = Color("#f0b878")
+	storage_spot.light_energy = 20.0
+	storage_spot.spot_range = 7.5
+	storage_spot.spot_angle = 78.0
+	storage_spot.spot_attenuation = 1.35
+	storage_spot.light_specular = 1.05
+	storage_spot.light_volumetric_fog_energy = 0.25
+	storage_spot.shadow_enabled = false
+	_apply_light_distance_fade(storage_spot, 28.0, 8.0)
+	lights_root.add_child(storage_spot)
+	_facility_lights.append({"light": storage_spot, "base": 20.0})
+
+	# 3. Cool Industrial Caged Ceiling Fluorescents (Leg 1 Entry clear of HVAC branch + Leg 2 East Storage Alcove centered between beams)
+	_spawn_lsp_fixture(lights_root, "WorkshopLSP_Leg1", Vector3(0.75, ROOM_H - 0.16, 53.40), 90.0, "#a8c8b6", 24.0, 1.55)
+	_spawn_lsp_fixture(lights_root, "WorkshopLSP_Leg2", Vector3(4.85, ROOM_H - 0.16, 55.15), 90.0, "#8eb2c4", 26.0, 1.75)
 
 	# 4. Crimson Caged Emergency Bulkhead Lamp inside above ГЕРМОДВЕРЬ • ЮГ-84 (stays active in blackouts!)
 	var em_root: Node3D = Node3D.new()

@@ -79,6 +79,16 @@ const PATH_FIRST_AID_GLB: String = "res://assets/models/shared/soviet_first_aid_
 const PATH_BREAKER_SHO4_GLB: String = "res://assets/models/shared/soviet_breaker_cabinet_sho4.glb"
 const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
 const PATH_LEAD_CRATES_GLB: String = "res://assets/models/shared/soviet_lead_sample_crates.glb"
+const PATH_RZB04_PILLAR_GLB: String = "res://assets/models/shared/soviet_rzb04_sensor_pillar.glb"
+const PATH_RZB04_ARCH_GLB: String = "res://assets/models/shared/soviet_rzb04_arch_header.glb"
+const PATH_PK4_HYDRANT_GLB: String = "res://assets/models/shared/soviet_fire_hydrant_pk4.glb"
+const PATH_INTERLOCK_CAB_GLB: String = "res://assets/models/shared/soviet_interlock_cabinet_shlyuz.glb"
+const PATH_FIRE_PULL_GLB: String = "res://assets/models/shared/soviet_fire_pull_station.glb"
+const PATH_LSP_LAMP_GLB: String = "res://assets/models/shared/soviet_lsp_fluorescent_lamp.glb"
+const PATH_TECH_SIDE_DOOR_GLB: String = "res://assets/models/shared/soviet_technical_side_door.glb"
+const PATH_BLAST_DOOR_FRAME_GLB: String = "res://assets/models/shared/soviet_radiation_blast_door_frame.glb"
+const PATH_BLAST_DOOR_LEAF_L_GLB: String = "res://assets/models/shared/soviet_radiation_blast_door_leaf_l.glb"
+const PATH_BLAST_DOOR_LEAF_R_GLB: String = "res://assets/models/shared/soviet_radiation_blast_door_leaf_r.glb"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_DOOR_WHEEL_SPIN: Array[String] = [
@@ -1101,37 +1111,23 @@ func _build_blast_doorframe(parent: Node3D, d_idx: int, door_z: float) -> void:
 	var tz_back: float = -30.74 if d_idx == 0 else -54.06
 	var t_depth: float = tz_front - tz_back
 	var t_cz: float = (tz_front + tz_back) * 0.5
-	var portal_hw: float = 1.55
-	var seal_top_y: float = 2.872
-	var lintel_h: float = 0.36
-	var lintel_cy: float = seal_top_y + lintel_h * 0.5
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var _unused_door_z: float = door_z
 
-	for sx: float in [-1.0, 1.0]:
-		var stag: String = "L" if sx < 0.0 else "R"
-		_add_mesh_box(frame, "JambCore_%s" % stag, Vector3(0.18, seal_top_y + lintel_h, t_depth), Vector3(sx * (portal_hw + 0.09), (seal_top_y + lintel_h) * 0.5, t_cz), _mat_cast_iron)
-		_add_mesh_box(frame, "JambRubberSeal_%s" % stag, Vector3(0.028, seal_top_y, 0.026), Vector3(sx * (portal_hw - 0.014), seal_top_y * 0.5, door_z + 0.096), _mat_rubber)
-		for fz: float in [tz_front + 0.036, tz_back - 0.036]:
-			var ftag: String = "F" if fz > t_cz else "B"
-			var fsign: float = 1.0 if fz > t_cz else -1.0
-			_add_chamfered_panel(frame, "JambFlange_%s_%s" % [stag, ftag], Vector3(0.28, seal_top_y, 0.068), Vector3(sx * (portal_hw + 0.14), seal_top_y * 0.5, fz), _mat_cast_iron, 0.016)
-			_add_chamfered_panel(frame, "CornerGusset_%s_%s" % [stag, ftag], Vector3(0.32, lintel_h, 0.068), Vector3(sx * (portal_hw + 0.14), lintel_cy, fz), _mat_cast_iron, 0.014)
-			var by: float = 0.32
-			while by <= 2.95:
-				_bolt_xf.append(Transform3D(rot_x90, Vector3(sx * (portal_hw + 0.17), by, fz + fsign * 0.040)))
-				by += 0.36
-
-	var lintel_w: float = portal_hw * 2.0
-	_add_mesh_box(frame, "LintelCore", Vector3(lintel_w, lintel_h, t_depth), Vector3(0.0, lintel_cy, t_cz), _mat_cast_iron)
-	_add_mesh_box(frame, "LintelRubberSeal", Vector3(lintel_w + 0.02, 0.028, 0.032), Vector3(0.0, seal_top_y - 0.004, door_z + 0.096), _mat_rubber)
-	for fz: float in [tz_front + 0.036, tz_back - 0.036]:
-		var ftag: String = "F" if fz > t_cz else "B"
-		_add_chamfered_panel(frame, "LintelFace_%s" % ftag, Vector3(lintel_w - 0.02, lintel_h, 0.068), Vector3(0.0, lintel_cy, fz), _mat_cast_iron, 0.016)
-		_add_mesh_box(frame, "LintelBrow_%s" % ftag, Vector3(lintel_w - 0.04, 0.080, 0.026), Vector3(0.0, seal_top_y + 0.044, fz + (0.044 if fz > t_cz else -0.044)), _mat_hazard_yellow)
-
-	# Threshold sill raised 1.2 cm cleanly above floor PlaneMesh
-	_add_chamfered_panel(frame, "ThresholdBeveledSill", Vector3(portal_hw * 2.0 + 0.12, 0.024, t_depth + 0.08), Vector3(0.0, 0.012, t_cz), _mat_tread_plate, 0.010)
-	_add_mesh_box(frame, "ThresholdKeeper", Vector3(0.14, 0.012, 0.12), Vector3(0.0, 0.028, door_z), _mat_brass)
+	var frame_scene: PackedScene = load(PATH_BLAST_DOOR_FRAME_GLB) as PackedScene
+	if frame_scene != null:
+		var frame_cad: Node3D = frame_scene.instantiate() as Node3D
+		frame_cad.name = "RadiationBlastDoorframeCAD_%d" % d_idx
+		frame_cad.position = Vector3(0.0, 0.0, t_cz)
+		frame_cad.scale = Vector3(1.0, 1.0, t_depth / 0.78)
+		frame.add_child(frame_cad)
+		_apply_cad_material_slots(frame_cad, {
+			"cast_iron": _mat_cast_iron,
+			"rubber_black": _mat_rubber,
+			"forged_steel": _mat_dark_steel,
+			"brass": _mat_brass,
+			"hazard_yellow": _mat_hazard_yellow,
+			"tread_plate": _mat_tread_plate,
+		})
 
 
 func _build_blast_door_leaf(parent: Node3D, d_idx: int, leaf_i: int, door_z: float, open_deg: float) -> Dictionary:
@@ -1146,71 +1142,47 @@ func _build_blast_door_leaf(parent: Node3D, d_idx: int, leaf_i: int, door_z: flo
 	door_root.rotation_degrees = Vector3(0.0, open_deg if is_left else -open_deg, 0.0)
 	parent.add_child(door_root)
 
-	var leaf_iron_bolts: Array[Transform3D] = []
+	var wheel_pivot: Node3D = null
+	var leaf_path: String = PATH_BLAST_DOOR_LEAF_L_GLB if is_left else PATH_BLAST_DOOR_LEAF_R_GLB
+	var leaf_scene: PackedScene = load(leaf_path) as PackedScene
+	if leaf_scene != null:
+		var leaf_cad: Node3D = leaf_scene.instantiate() as Node3D
+		leaf_cad.name = ("BlastLeafCAD_%d_L" % d_idx) if is_left else ("BlastLeafCAD_%d_R" % d_idx)
+		door_root.add_child(leaf_cad)
+		_apply_cad_material_slots(leaf_cad, {
+			"armor_door": _mat_armor_door,
+			"rubber_black": _mat_rubber,
+			"forged_steel": _mat_dark_steel,
+			"tread_plate": _mat_tread_plate,
+			"brass": _mat_brass,
+			"glass_window": _mat_wire_glass,
+			"cast_iron": _mat_cast_iron,
+			"chrome_bezel": _mat_stainless,
+			"alarm_red": _mat_alarm_red,
+			"bakelite": _mat_bakelite,
+		})
+		wheel_pivot = leaf_cad.find_child("BlastDoorWheelPivot", true, false) as Node3D
+
+	if wheel_pivot == null:
+		wheel_pivot = Node3D.new()
+		wheel_pivot.position = Vector3(dir_x * 1.16, 1.18, 0.0)
+		door_root.add_child(wheel_pivot)
+	wheel_pivot.name = ("BlastDoorWheelPivot_%d" % d_idx) if is_left else ("BlastDoorWheelPivot_%d_R" % d_idx)
+	wheel_pivot.rotation_degrees.z = 180.0 if is_left else -180.0
+
 	var leaf_brass_bolts: Array[Transform3D] = []
 	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-
-	# Core armor leaf + top/bottom rubber gaskets
-	_add_mesh_box(door_root, "DoorLeaf", Vector3(leaf_w, 2.84, 0.132), Vector3(cx, 1.43, 0.0), _mat_armor_door)
-	_add_mesh_box(door_root, "DoorGasketTop", Vector3(leaf_w, 0.024, 0.155), Vector3(cx, 2.862, 0.0), _mat_rubber)
-	_add_mesh_box(door_root, "DoorGasketBot", Vector3(leaf_w, 0.026, 0.155), Vector3(cx, 0.013, 0.0), _mat_rubber)
-
-	var astragal_z: float = 0.088 if is_left else -0.088
-	_add_chamfered_panel(door_root, "CentralAstragal", Vector3(0.090, 2.82, 0.036), Vector3(dir_x * (leaf_w - 0.012), 1.43, astragal_z), _mat_dark_steel, 0.010)
-
-	# Non-overlapping perimeter stiles, horizontal rails & kickplates on both faces
 	for sz: float in [1.0, -1.0]:
 		var ftag: String = "F" if sz > 0.0 else "B"
-		var fz: float = sz * 0.082
-		_add_chamfered_panel(door_root, "ArmorStileJamb_%s" % ftag, Vector3(0.140, 2.82, 0.030), Vector3(dir_x * 0.072, 1.43, fz), _mat_dark_steel, 0.008)
-		_add_chamfered_panel(door_root, "ArmorStileMeet_%s" % ftag, Vector3(0.140, 2.82, 0.030), Vector3(dir_x * (leaf_w - 0.072), 1.43, fz), _mat_dark_steel, 0.008)
-		var rail_w: float = leaf_w - 0.290
-		_add_chamfered_panel(door_root, "ArmorRailTop_%s" % ftag, Vector3(rail_w, 0.12, 0.030), Vector3(cx, 2.77, fz), _mat_dark_steel, 0.008)
-		_add_chamfered_panel(door_root, "ArmorRailMid_%s" % ftag, Vector3(rail_w, 0.10, 0.030), Vector3(cx, 1.92, fz), _mat_dark_steel, 0.008)
-		_add_chamfered_panel(door_root, "ArmorRailKick_%s" % ftag, Vector3(rail_w, 0.09, 0.030), Vector3(cx, 0.56, fz), _mat_dark_steel, 0.008)
-		_add_chamfered_panel(door_root, "Kickplate_%s" % ftag, Vector3(rail_w, 0.44, 0.022), Vector3(cx, 0.28, sz * 0.077), _mat_tread_plate, 0.006)
-
-		var vp_x: float = dir_x * 0.78
-		var vp_y: float = 1.62
-		_add_mesh_cyl(door_root, "ViewportCollar_%s" % ftag, 0.165, 0.036, Vector3(vp_x, vp_y, sz * 0.084), _mat_dark_steel, Vector3(90.0, 0.0, 0.0), 20)
-		_add_mesh_cyl(door_root, "ViewportBezel_%s" % ftag, 0.125, 0.042, Vector3(vp_x, vp_y, sz * 0.088), _mat_brass, Vector3(90.0, 0.0, 0.0), 20)
-		_add_mesh_cyl(door_root, "ViewportGlass_%s" % ftag, 0.108, 0.012, Vector3(vp_x, vp_y, sz * 0.106), _mat_wire_glass, Vector3(90.0, 0.0, 0.0), 20)
-
-		var gb_x: float = dir_x * 1.16
-		var gb_y: float = 1.18
-		_add_mesh_cyl(door_root, "GearboxHousing_%s" % ftag, 0.118, 0.052, Vector3(gb_x, gb_y, sz * 0.090), _mat_dark_steel, Vector3(90.0, 0.0, 0.0), 16)
-		_add_mesh_cyl(door_root, "DogRodUp_%s" % ftag, 0.014, 1.32, Vector3(gb_x, 1.84, sz * 0.092), _mat_stainless, Vector3.ZERO, 10)
-		_add_mesh_cyl(door_root, "DogRodDn_%s" % ftag, 0.014, 0.84, Vector3(gb_x, 0.74, sz * 0.092), _mat_stainless, Vector3.ZERO, 10)
-
 		var pq_x: float = dir_x * 0.65
 		var pq_rot: Vector3 = Vector3.ZERO if sz > 0.0 else Vector3(0.0, 180.0, 0.0)
 		_add_plaque(door_root, "BlastDoorPlaque_%s" % ftag, Vector3(pq_x, 2.22, sz * 0.072), pq_rot, 0.76, 0.19, "ГЕРМОЗАТВОР ЦЗ", "ДЗ-4М  •  СЕКТОР 84", Color("#d89c28"), false)
-		for by_s: float in [0.24, 0.72, 1.20, 1.68, 2.16, 2.64]:
-			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(dir_x * 0.072, by_s, sz * 0.100)))
-			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(dir_x * (leaf_w - 0.072), by_s, sz * 0.100)))
+		for sx_r: float in [-1.0, 1.0]:
+			for sy_r: float in [-1.0, 1.0]:
+				leaf_brass_bolts.append(Transform3D(rot_x90, Vector3(pq_x + sx_r * 0.362, 2.22 + sy_r * 0.077, sz * 0.088)))
 
-	for hy: float in [0.44, 1.43, 2.42]:
-		var htag: int = int(hy * 10.0)
-		_add_mesh_cyl(door_root, "BarrelHinge_%d" % htag, 0.044, 0.28, Vector3(dir_x * 0.018, hy, 0.095), _mat_dark_steel, Vector3.ZERO, 16)
-		_add_mesh_cyl(door_root, "HingeCapTop_%d" % htag, 0.048, 0.024, Vector3(dir_x * 0.018, hy + 0.15, 0.095), _mat_brass, Vector3.ZERO, 14)
-		_add_chamfered_panel(door_root, "HingeStrap_%d" % htag, Vector3(0.42, 0.11, 0.028), Vector3(dir_x * 0.23, hy, 0.104), _mat_dark_steel, 0.008)
-
-	var wheel_pivot: Node3D = Node3D.new()
-	wheel_pivot.name = ("BlastDoorWheelPivot_%d" % d_idx) if is_left else ("BlastDoorWheelPivot_%d_R" % d_idx)
-	wheel_pivot.position = Vector3(dir_x * 1.16, 1.18, 0.0)
-	wheel_pivot.rotation_degrees.z = 180.0 if is_left else -180.0
-	door_root.add_child(wheel_pivot)
-	for side_z: float in [1.0, -1.0]:
-		var wz: float = side_z * 0.175
-		_add_mesh_cyl(wheel_pivot, "WheelShaft_%d" % int(side_z), 0.042, 0.13, Vector3(0.0, 0.0, side_z * 0.12), _mat_brass, Vector3(90.0, 0.0, 0.0), 14)
-		_add_mesh_torus(wheel_pivot, "WheelRim_%d" % int(side_z), 0.205, 0.240, Vector3(0.0, 0.0, wz), _mat_alarm_red, Vector3(90.0, 0.0, 0.0), 24, 10)
-		for si: int in range(3):
-			_add_mesh_cyl(wheel_pivot, "WheelSpoke_%d_%d" % [int(side_z), si], 0.014, 0.42, Vector3(0.0, 0.0, wz), _mat_alarm_red, Vector3(0.0, 0.0, float(si) * 60.0), 8)
-		_add_mesh_cyl(wheel_pivot, "WheelCrankKnob_%d" % int(side_z), 0.017, 0.078, Vector3(0.18, 0.12, wz + side_z * 0.036), _mat_bakelite, Vector3(90.0, 0.0, 0.0), 10)
-
-	_spawn_mm_cyls(door_root, "LeafIronBoltsMM", 0.015, 0.020, leaf_iron_bolts, _mat_dark_steel, 6, false)
 	_spawn_mm_cyls(door_root, "LeafBrassBoltsMM", 0.013, 0.018, leaf_brass_bolts, _mat_brass, 6, false)
-	_bolt_count += leaf_iron_bolts.size() + leaf_brass_bolts.size()
+	_bolt_count += leaf_brass_bolts.size()
 
 	var door_body: AnimatableBody3D = AnimatableBody3D.new()
 	door_body.name = ("RadiationDoorBody_%d" % d_idx) if is_left else ("RadiationDoorBody_%d_R" % d_idx)
@@ -1248,35 +1220,107 @@ func _build_blast_door_leaf(parent: Node3D, d_idx: int, leaf_i: int, door_z: flo
 	}
 
 
+func _make_rzb_dial_texture() -> ImageTexture:
+	var w: int = 128
+	var h: int = 96
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color("#121c16"))
+	for x: int in range(w):
+		for y: int in range(h):
+			if x < 4 or x >= w - 4 or y < 4 or y >= h - 4:
+				img.set_pixel(x, y, Color("#24332a"))
+			elif y > 18 and y < 74 and x > 14 and x < w - 14:
+				img.set_pixel(x, y, Color("#dfd6ba"))
+	var cx: float = float(w) * 0.5
+	var cy: float = 68.0
+	for i: int in range(36):
+		var a: float = lerpf(-2.35, -0.78, float(i) / 35.0)
+		var r_out: float = 42.0
+		var r_in: float = 34.0 if (i % 7 == 0) else 37.0
+		for step_i: int in range(12):
+			var r: float = lerpf(r_in, r_out, float(step_i) / 11.0)
+			var px: int = clampi(int(roundf(cx + cos(a) * r)), 0, w - 1)
+			var py: int = clampi(int(roundf(cy + sin(a) * r)), 0, h - 1)
+			var col: Color = Color("#b8241e") if i > 26 else Color("#181c18")
+			img.set_pixel(px, py, col)
+	var needle_a: float = -1.78
+	for si: int in range(36):
+		var nr: float = float(si)
+		var nx: int = clampi(int(roundf(cx + cos(needle_a) * nr)), 0, w - 1)
+		var ny: int = clampi(int(roundf(cy + sin(needle_a) * nr)), 0, h - 1)
+		img.set_pixel(nx, ny, Color("#c8261e"))
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_procedural_textures.append(tex)
+	return tex
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
+
+
 func _build_dosimetry_portal_rzb04() -> void:
-	# Walk-through РЗБ-04 portal at Z = -44.00 (framing Drain Trench North; X = ±1.76 -> 3.16m wide center aisle!)
+	# Walk-through CAD РЗБ-04 portal at Z = -44.00 (framing Drain Trench North; X = ±1.76 -> 3.16m wide center aisle!)
 	var rzb: Node3D = Node3D.new()
 	rzb.name = "NorthDosimetryPortalRZB04"
 	rzb.position = Vector3(0.0, 0.0, TRENCH_N_Z)
 	add_child(rzb)
 
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var dial_mat: StandardMaterial3D = StandardMaterial3D.new()
+	dial_mat.albedo_texture = _make_rzb_dial_texture()
+	dial_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	dial_mat.roughness = 0.65
+	dial_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	dial_mat.emission_enabled = true
+	dial_mat.emission_texture = dial_mat.albedo_texture
+	dial_mat.emission_energy_multiplier = 0.45
+	_procedural_mats.append(dial_mat)
+	var cad_glass: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.24))
+	_procedural_mats.append(cad_glass)
+
+	var rzb_slots: Dictionary = {
+		"cast_iron": _mat_cast_iron,
+		"forged_steel": _mat_dark_steel,
+		"chrome_bezel": _mat_stainless,
+		"brass": _mat_brass,
+		"enamel_olive": _mat_dado_green,
+		"galvanized_steel": _mat_galvanized,
+		"hazard_yellow": _mat_hazard_yellow,
+		"bakelite": _mat_bakelite,
+		"rubber_black": _mat_rubber,
+		"glass_window": cad_glass,
+		"jewel_green": _mat_jewel_green,
+		"jewel_amber": _mat_jewel_amber,
+		"meter_dial": dial_mat,
+	}
+
+	var pillar_scene: PackedScene = load(PATH_RZB04_PILLAR_GLB) as PackedScene
+	var arch_scene: PackedScene = load(PATH_RZB04_ARCH_GLB) as PackedScene
 	for side_sign: float in [-1.0, 1.0]:
 		var tag: String = "W" if side_sign < 0.0 else "E"
 		var px: float = side_sign * 1.76
 		var in_dir: float = -side_sign
 		var in_rot_y: float = -90.0 if side_sign > 0.0 else 90.0
-		_add_mesh_box(rzb, "BasePlate_%s" % tag, Vector3(0.40, 0.032, 0.48), Vector3(px, 0.016, 0.0), _mat_cast_iron)
-		_add_mesh_box(rzb, "Column_%s" % tag, Vector3(0.28, 2.24, 0.36), Vector3(px, 1.15, 0.0), _mat_armor_door)
-		_add_mesh_box(rzb, "Hood_%s" % tag, Vector3(0.32, 0.16, 0.40), Vector3(px, 2.34, 0.0), _mat_cast_iron)
-		_add_mesh_cyl(rzb, "GreenLamp_%s" % tag, 0.016, 0.024, Vector3(px + in_dir * 0.145, 1.88, -0.06), _mat_jewel_green, Vector3(0.0, 0.0, 90.0), 12)
-		_add_mesh_cyl(rzb, "AmberLamp_%s" % tag, 0.016, 0.024, Vector3(px + in_dir * 0.145, 1.88, 0.06), _mat_jewel_amber, Vector3(0.0, 0.0, 90.0), 12)
-		_add_plaque(rzb, "RZBPlate_%s" % tag, Vector3(px + in_dir * 0.142, 2.04, 0.0), Vector3(0.0, in_rot_y, 0.0), 0.28, 0.09, "РЗБ-04", "КОНТРОЛЬ", Color("#e0a626"), false)
-		_add_mesh_cyl(rzb, "TopConduit_%s" % tag, 0.020, 1.18, Vector3(px, 3.00, 0.0), _mat_galvanized, Vector3.ZERO, 10)
-		_add_box_proxy("NorthRZBProxy_%s" % tag, Vector3(0.36, 2.40, 0.42), Vector3(px, 1.20, TRENCH_N_Z))
-		for bz_o: float in [-0.19, 0.19]:
-			_bolt_xf.append(Transform3D(Basis.IDENTITY, Vector3(px + in_dir * 0.15, 0.040, TRENCH_N_Z + bz_o)))
+		if pillar_scene != null:
+			var p_inst: Node3D = pillar_scene.instantiate() as Node3D
+			p_inst.name = "NorthRZB04PillarGLB_%s" % tag
+			p_inst.position = Vector3(px, 0.0, 0.0)
+			p_inst.rotation_degrees = Vector3(0.0, 180.0 if side_sign < 0.0 else 0.0, 0.0)
+			rzb.add_child(p_inst)
+			_apply_cad_material_slots(p_inst, rzb_slots)
+		_add_plaque(rzb, "RZBPlate_%s" % tag, Vector3(px + in_dir * 0.175, 2.08, 0.0), Vector3(0.0, in_rot_y, 0.0), 0.28, 0.09, "РЗБ-04", "КОНТРОЛЬ", Color("#e0a626"), false)
+		_add_box_proxy("NorthRZBProxy_%s" % tag, Vector3(0.38, 2.50, 0.54), Vector3(px, 1.25, TRENCH_N_Z))
 
-	_add_mesh_box(rzb, "PortalArchBridge", Vector3(3.60, 0.34, 0.44), Vector3(0.0, 2.58, 0.0), _mat_dado_green)
-	_add_mesh_box(rzb, "PortalArchStripe", Vector3(3.62, 0.065, 0.46), Vector3(0.0, 2.40, 0.0), _mat_hazard_yellow)
-	_add_plaque(rzb, "ArchPlaque_S", Vector3(0.0, 2.58, 0.225), Vector3.ZERO, 1.60, 0.24, "КОНТРОЛЬ РАДИАЦИИ", "РЗБ-04  •  СЕКТОР 84", Color("#ffb000"), false)
-	_add_plaque(rzb, "ArchPlaque_N", Vector3(0.0, 2.58, -0.225), Vector3(0.0, 180.0, 0.0), 1.60, 0.24, "КОНТРОЛЬ РАДИАЦИИ", "РЕАКТОРНЫЙ ЗАЛ  ↑", Color("#ffb000"), false)
-	_bolt_xf.append(Transform3D(rot_x90, Vector3(-1.45, 2.58, TRENCH_N_Z + 0.23)))
+	if arch_scene != null:
+		var arch_inst: Node3D = arch_scene.instantiate() as Node3D
+		arch_inst.name = "NorthRZB04ArchHeaderGLB"
+		arch_inst.scale = Vector3(1.184, 1.0, 1.0)
+		rzb.add_child(arch_inst)
+		_apply_cad_material_slots(arch_inst, rzb_slots)
+	_add_plaque(rzb, "ArchPlaque_S", Vector3(0.0, 2.63, 0.252), Vector3.ZERO, 1.60, 0.24, "КОНТРОЛЬ РАДИАЦИИ", "РЗБ-04  •  СЕКТОР 84", Color("#ffb000"), false)
+	_add_plaque(rzb, "ArchPlaque_N", Vector3(0.0, 2.63, -0.252), Vector3(0.0, 180.0, 0.0), 1.60, 0.24, "КОНТРОЛЬ РАДИАЦИИ", "РЕАКТОРНЫЙ ЗАЛ  ↑", Color("#ffb000"), false)
 
 
 func _build_technical_side_doors() -> void:
@@ -1306,26 +1350,27 @@ func _build_technical_side_doors() -> void:
 		d_node.position = Vector3(wx, 0.0, wz)
 		doors_root.add_child(d_node)
 
-		_add_mesh_box(d_node, "FramePostN", Vector3(0.16, 2.34, 0.14), Vector3(fdir * 0.08, 1.17, -0.60), _mat_cast_iron)
-		_add_mesh_box(d_node, "FramePostS", Vector3(0.16, 2.34, 0.14), Vector3(fdir * 0.08, 1.17, 0.60), _mat_cast_iron)
-		_add_mesh_box(d_node, "FrameHeader", Vector3(0.18, 0.15, 1.36), Vector3(fdir * 0.09, 2.31, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "ThresholdSill", Vector3(0.22, 0.032, 1.34), Vector3(fdir * 0.10, 0.016, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "DoorLeafCore", Vector3(0.065, 2.18, 1.02), Vector3(fdir * 0.045, 1.11, 0.0), _mat_armor_door)
-		_add_mesh_box(d_node, "DoorKickPlate", Vector3(0.022, 0.40, 0.94), Vector3(fdir * 0.090, 0.24, 0.0), _mat_ribbed_steel)
-		_add_mesh_box(d_node, "WindowBezelT", Vector3(0.044, 0.05, 0.36), Vector3(fdir * 0.098, 1.795, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "WindowBezelB", Vector3(0.044, 0.05, 0.36), Vector3(fdir * 0.098, 1.405, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "WindowBezelN", Vector3(0.044, 0.34, 0.05), Vector3(fdir * 0.098, 1.60, -0.155), _mat_cast_iron)
-		_add_mesh_box(d_node, "WindowBezelS", Vector3(0.044, 0.34, 0.05), Vector3(fdir * 0.098, 1.60, 0.155), _mat_cast_iron)
-		_add_mesh_box(d_node, "WindowBack", Vector3(0.012, 0.34, 0.26), Vector3(fdir * 0.086, 1.60, 0.0), _mat_interior_amber)
-		_add_mesh_box(d_node, "WindowGlass", Vector3(0.014, 0.34, 0.26), Vector3(fdir * 0.110, 1.60, 0.0), _mat_wire_glass)
-		_add_mesh_box(d_node, "DoorHandle", Vector3(0.026, 0.026, 0.15), Vector3(fdir * 0.145, 1.00, 0.36), _mat_brass)
-		for hy: float in [0.40, 1.14, 1.88]:
-			_add_mesh_cyl(d_node, "DoorHinge_%d" % int(hy * 100.0), 0.022, 0.12, Vector3(fdir * 0.120, hy, -0.52), _mat_cast_iron, Vector3.ZERO, 10)
-			_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + fdir * 0.165, hy, wz + 0.60)))
+		var door_scene: PackedScene = load(PATH_TECH_SIDE_DOOR_GLB) as PackedScene
+		if door_scene != null:
+			var door_cad: Node3D = door_scene.instantiate() as Node3D
+			door_cad.name = "NorthTechSideDoorCAD_%d" % idx
+			door_cad.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+			d_node.add_child(door_cad)
+			_apply_cad_material_slots(door_cad, {
+				"cast_iron": _mat_cast_iron,
+				"forged_steel": _mat_dark_steel,
+				"tread_plate": _mat_ribbed_steel,
+				"hazard_yellow": _mat_hazard_yellow,
+				"armor_door": _mat_armor_door,
+				"enamel_olive": _mat_olive_door,
+				"brass": _mat_brass,
+				"glass_window": _mat_wire_glass,
+				"interior_amber": _mat_interior_amber,
+			})
 
 		var pilot_mat: StandardMaterial3D = _mat_beacon_red if pilot_red else _mat_jewel_green
 		_spawn_cage_lamp(d_node, "DoorPilotLamp", Vector3(fdir * 0.005, 2.56, 0.0), Vector3(0.0, rot_y, 0.0), Vector3(0.85, 0.85, 0.85), pilot_mat)
-		_add_plaque(doors_root, "NorthSideDoorPlaque_%d" % idx, Vector3(wx + fdir * 0.095, 1.98, wz), Vector3(0.0, rot_y, 0.0), 0.72, 0.18, title_t, sub_t, Color("#ff2a2a") if pilot_red else Color("#ffb000"), false)
+		_add_plaque(doors_root, "NorthSideDoorPlaque_%d" % idx, Vector3(wx + fdir * 0.105, 1.98, wz), Vector3(0.0, rot_y, 0.0), 0.72, 0.18, title_t, sub_t, Color("#ff2a2a") if pilot_red else Color("#ffb000"), false)
 
 
 func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
@@ -1376,35 +1421,62 @@ func _build_corridor_props() -> void:
 	var dp6_scene: PackedScene = load(PATH_DP6_CABINET_GLB) as PackedScene
 	var phone_scene: PackedScene = load(PATH_TASH_PHONE_GLB) as PackedScene
 
-	# 1. Bay 1 (East Wall Z = -32.70): Red Fire Hydrant Cabinet "ПК-4" + Guard Rail
+	# 1. Bay 1 (East Wall Z = -32.70): CAD Red Fire Hydrant Cabinet "ПК-4" + Guard Rail
 	var fhc: Node3D = Node3D.new()
 	fhc.name = "FireHydrantCabinet_PK4"
-	fhc.position = Vector3(CORR_HALF_W - 0.14, 1.42, -32.70)
+	fhc.position = Vector3(CORR_HALF_W - 0.062, 1.42, -32.70)
 	props.add_child(fhc)
-	_add_mesh_box(fhc, "CabBack", Vector3(0.03, 0.78, 0.64), Vector3(0.10, 0.0, 0.0), _mat_cast_iron)
-	_add_mesh_box(fhc, "CabBody", Vector3(0.22, 0.76, 0.62), Vector3.ZERO, _mat_alarm_red)
-	_add_mesh_box(fhc, "CabGlass", Vector3(0.012, 0.36, 0.28), Vector3(-0.115, 0.04, 0.0), _mat_wire_glass)
-	_add_mesh_cyl(props, "PK4_GuardBar", 0.020, 0.84, Vector3(CORR_HALF_W - 0.28, 0.42, -32.70), _mat_hazard_yellow, Vector3(90.0, 0.0, 0.0), 10)
-	_add_plaque(props, "PK4_Plaque", Vector3(CORR_HALF_W - 0.26, 1.15, -32.70), Vector3(0.0, -90.0, 0.0), 0.36, 0.12, "ПК-4", "ПОЖАРНЫЙ КРАН", Color("#efe5cc"), false)
-	_add_box_proxy("FireHydrantProxy", Vector3(0.32, 1.85, 0.86), Vector3(CORR_HALF_W - 0.16, 0.925, -32.70))
+	var pk4_scene: PackedScene = load(PATH_PK4_HYDRANT_GLB) as PackedScene
+	if pk4_scene != null:
+		var pk4_inst: Node3D = pk4_scene.instantiate() as Node3D
+		pk4_inst.name = "NorthFireHydrantPK4GLB"
+		pk4_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		fhc.add_child(pk4_inst)
+		_apply_cad_material_slots(pk4_inst, {
+			"alarm_red": _mat_alarm_red,
+			"brass": _mat_brass,
+			"canvas_hose": _mat_canvas_hose,
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"galvanized_steel": _mat_galvanized,
+			"glass_window": cad_glass,
+		})
+	_add_mesh_cyl(props, "PK4_GuardBar", 0.020, 0.84, Vector3(CORR_HALF_W - 0.37, 0.42, -32.70), _mat_hazard_yellow, Vector3(90.0, 0.0, 0.0), 10)
+	for gbz: float in [-33.10, -32.30]:
+		_add_mesh_cyl(props, "PK4_GuardPost_%d" % int(-gbz * 100.0), 0.020, 0.44, Vector3(CORR_HALF_W - 0.37, 0.22, gbz), _mat_dark_steel, Vector3.ZERO, 10)
+	_add_plaque(fhc, "PK4_Plaque", Vector3(-0.246, -0.265, 0.0), Vector3(0.0, -90.0, 0.0), 0.36, 0.12, "ПК-4", "ПОЖАРНЫЙ КРАН", Color("#efe5cc"), false)
+	_add_box_proxy("FireHydrantProxy", Vector3(0.36, 1.85, 0.86), Vector3(CORR_HALF_W - 0.18, 0.925, -32.70))
 
-	# 2. Bay 3 West Wall opposite Elevator Portal (Z = -40.00): "ШЛЮЗ-84 • БЛОКИРОВКА" Control Cabinet
+	# 2. Bay 3 West Wall opposite Elevator Portal (Z = -40.00): CAD "ШЛЮЗ-84 • БЛОКИРОВКА" Control Cabinet
 	var ctrl: Node3D = Node3D.new()
 	ctrl.name = "ElevatorBayInterlockCabinet"
-	ctrl.position = Vector3(-CORR_HALF_W + 0.04, 1.48, ELEV_PORTAL_Z_CENTER)
+	ctrl.position = Vector3(-CORR_HALF_W + 0.062, 1.48, ELEV_PORTAL_Z_CENTER)
 	ctrl.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	props.add_child(ctrl)
-	_add_chamfered_panel(ctrl, "CabinetBody", Vector3(0.68, 0.92, 0.18), Vector3(0.0, 0.0, 0.09), _mat_olive_door, 0.018)
-	_add_mesh_box(ctrl, "CabinetRecess", Vector3(0.58, 0.74, 0.024), Vector3(0.0, -0.02, 0.184), _mat_cast_iron)
-	var jms: Array[Material] = [_mat_beacon_red, _mat_jewel_amber, _mat_jewel_green]
-	for ji: int in range(3):
-		var jx: float = -0.16 + float(ji) * 0.16
-		_add_mesh_cyl(ctrl, "StatusBezel_%d" % ji, 0.022, 0.022, Vector3(jx, 0.02, 0.198), _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
-		_add_mesh_cyl(ctrl, "StatusJewel_%d" % ji, 0.015, 0.026, Vector3(jx, 0.02, 0.206), jms[ji], Vector3(90.0, 0.0, 0.0), 12)
-	_add_plaque(ctrl, "InterlockPlaque", Vector3(0.0, 0.34, 0.188), Vector3.ZERO, 0.54, 0.11, "ШЛЮЗ-84  •  БЛОКИРОВКА", "ДАВЛЕНИЕ И ГАММА-ФОН", Color("#e0a626"), false)
+	var interlock_scene: PackedScene = load(PATH_INTERLOCK_CAB_GLB) as PackedScene
+	if interlock_scene != null:
+		var ctrl_inst: Node3D = interlock_scene.instantiate() as Node3D
+		ctrl_inst.name = "NorthInterlockCabinetShlyuzGLB"
+		ctrl.add_child(ctrl_inst)
+		_apply_cad_material_slots(ctrl_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": _mat_bakelite,
+			"brass": _mat_brass,
+			"cast_iron": _mat_cast_iron,
+			"chrome_bezel": _mat_stainless,
+			"enamel_olive": _mat_olive_door,
+			"forged_steel": _mat_dark_steel,
+			"glass_window": cad_glass,
+			"hazard_yellow": _mat_hazard_yellow,
+			"jewel_red": _mat_beacon_red,
+			"jewel_amber": _mat_jewel_amber,
+			"jewel_green": _mat_jewel_green,
+			"porcelain_white": _mat_plaque,
+		})
+	_add_plaque(ctrl, "InterlockPlaque", Vector3(0.0, 0.34, 0.196), Vector3.ZERO, 0.54, 0.11, "ШЛЮЗ-84  •  БЛОКИРОВКА", "ДАВЛЕНИЕ И ГАММА-ФОН", Color("#e0a626"), false)
 	for cx_c: float in [-0.16, 0.16]:
-		_add_mesh_cyl(ctrl, "CabCondUp_%d" % int(cx_c * 100.0), 0.017, 0.90, Vector3(cx_c, 0.90, 0.07), _mat_galvanized, Vector3.ZERO, 10)
-	_add_box_proxy("InterlockCabinetProxy", Vector3(0.24, 1.00, 0.72), Vector3(-CORR_HALF_W + 0.14, 1.48, ELEV_PORTAL_Z_CENTER))
+		_add_mesh_cyl(ctrl, "CabCondUp_%d" % int(cx_c * 100.0), 0.017, 0.90, Vector3(cx_c, 0.92, 0.08), _mat_galvanized, Vector3.ZERO, 10)
+	_add_box_proxy("InterlockCabinetProxy", Vector3(0.26, 1.00, 0.72), Vector3(-CORR_HALF_W + 0.15, 1.48, ELEV_PORTAL_Z_CENTER))
 
 	# Bay 3 West Changing Bench (Z = -38.80) + Decon Mop Bucket (Z = -41.00)
 	if bench_scene != null:
@@ -1543,14 +1615,26 @@ func _build_corridor_props() -> void:
 
 	var alarm_box: Node3D = Node3D.new()
 	alarm_box.name = "NorthAlarmPullStation"
-	alarm_box.position = Vector3(CORR_HALF_W - 0.04, 1.46, -51.50)
+	alarm_box.position = Vector3(CORR_HALF_W - 0.062, 1.46, -51.50)
 	alarm_box.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	props.add_child(alarm_box)
-	_add_mesh_box(alarm_box, "AlarmBackBoard", Vector3(0.52, 0.66, 0.024), Vector3(0.0, 0.0, 0.012), _mat_cast_iron)
-	_add_chamfered_panel(alarm_box, "AlarmHousing", Vector3(0.20, 0.28, 0.09), Vector3(0.0, -0.06, 0.064), _mat_alarm_red, 0.012)
-	_add_mesh_box(alarm_box, "AlarmGlass", Vector3(0.12, 0.12, 0.014), Vector3(0.0, -0.06, 0.112), _mat_wire_glass)
-	_add_mesh_cyl(alarm_box, "AlarmJewel", 0.014, 0.020, Vector3(0.0, 0.05, 0.114), _mat_beacon_red, Vector3(90.0, 0.0, 0.0), 10)
-	_add_plaque(alarm_box, "AlarmSign", Vector3(0.0, 0.20, 0.024), Vector3.ZERO, 0.34, 0.11, "ТРЕВОГА", "ВЫЗОВ БЛОКИРОВКИ", Color("#ff4c3b"), false)
+	var pull_scene: PackedScene = load(PATH_FIRE_PULL_GLB) as PackedScene
+	if pull_scene != null:
+		var np_inst: Node3D = pull_scene.instantiate() as Node3D
+		np_inst.name = "NorthFirePullStationGLB"
+		alarm_box.add_child(np_inst)
+		_apply_cad_material_slots(np_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": _mat_bakelite,
+			"brass": _mat_brass,
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"galvanized_steel": _mat_galvanized,
+			"glass_window": cad_glass,
+			"hazard_yellow": _mat_hazard_yellow,
+			"jewel_red": _mat_beacon_red,
+		})
+	_add_plaque(alarm_box, "AlarmSign", Vector3(0.0, 0.36, 0.015), Vector3.ZERO, 0.36, 0.11, "ТРЕВОГА", "ВЫЗОВ БЛОКИРОВКИ", Color("#ff4c3b"), false)
 
 
 func _build_lighting_fixtures() -> void:
@@ -1558,33 +1642,32 @@ func _build_lighting_fixtures() -> void:
 	lights_root.name = "NorthCorridorChiaroscuroLights"
 	add_child(lights_root)
 
-	# 6 Caged Ceiling ЛСП-2х40 Fixtures (one centered in every 4.0m bay)
+	# 6 Caged CAD Ceiling ЛСП-2х40 Fixtures (one centered in every 4.0m bay)
 	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
+	var lsp_scene: PackedScene = load(PATH_LSP_LAMP_GLB) as PackedScene
 	var bay_zs: Array[float] = [-32.0, -36.0, -40.0, -44.0, -48.0, -52.0]
 	for i: int in range(bay_zs.size()):
 		var fz: float = bay_zs[i]
 		var cast_shad: bool = (i == 2)  # Single hero shadow light in Elevator Bay keeps 4K >= 60 FPS
 		var unit: Node3D = Node3D.new()
 		unit.name = "NorthCeilingLSP_%d" % i
-		unit.position = Vector3(0.0, CORR_HEIGHT - 0.15, fz)
+		unit.position = Vector3(0.0, CORR_HEIGHT - 0.16, fz)
 		lights_root.add_child(unit)
 
-		_add_mesh_box(unit, "CeilingJBox", Vector3(0.14, 0.05, 0.18), Vector3(0.0, 0.12, 0.0), _mat_cast_iron)
-		for sz_r: float in [-0.46, 0.46]:
-			_add_mesh_cyl(unit, "DropRod_%d" % int(sz_r * 100.0), 0.009, 0.15, Vector3(0.0, 0.08, sz_r), _mat_cast_iron, Vector3.ZERO, 8)
-		_add_mesh_box(unit, "ReflectorTop", Vector3(0.28, 0.048, 1.34), Vector3(0.0, 0.01, 0.0), _mat_olive_door)
-		for sx_w: float in [-1.0, 1.0]:
-			_add_mesh_box(unit, "ReflectorWing_%d" % int(sx_w), Vector3(0.11, 0.018, 1.32), Vector3(sx_w * 0.16, -0.025, 0.0), _mat_olive_door, Vector3(0.0, 0.0, -sx_w * 28.0))
-		for ez: float in [-0.67, 0.67]:
-			_add_mesh_box(unit, "EndCap_%d" % int(ez * 100.0), Vector3(0.32, 0.10, 0.048), Vector3(0.0, -0.02, ez), _mat_cast_iron)
-		for cg_z: float in [-0.45, -0.15, 0.15, 0.45]:
-			_add_mesh_box(unit, "CageRib_%d" % int(cg_z * 100.0), Vector3(0.26, 0.010, 0.012), Vector3(0.0, -0.086, cg_z), _mat_cast_iron)
-		for cg_x: float in [-0.11, 0.11]:
-			_add_mesh_box(unit, "CageRail_%d" % int(cg_x * 100.0), Vector3(0.010, 0.010, 1.28), Vector3(cg_x, -0.086, 0.0), _mat_cast_iron)
-
-		for tx: float in [-0.055, 0.055]:
-			var t_mi: MeshInstance3D = _add_mesh_cyl(unit, "Tube_%d" % int(tx * 1000.0), 0.019, 1.22, Vector3(tx, -0.042, 0.0), _mat_lamp_bulb, Vector3(90.0, 0.0, 0.0), 10)
-			t_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if lsp_scene != null:
+			var lsp_inst: Node3D = lsp_scene.instantiate() as Node3D
+			lsp_inst.name = "NorthSovietLSP2x40GLB"
+			unit.add_child(lsp_inst)
+			_apply_cad_material_slots(lsp_inst, {
+				"cast_iron": _mat_cast_iron,
+				"enamel_olive": _mat_olive_door,
+				"forged_steel": _mat_dark_steel,
+				"brass": _mat_brass,
+				"bakelite": _mat_bakelite,
+				"porcelain_white": _mat_plaque,
+				"fluorescent_tube": _mat_lamp_bulb,
+			})
+			_disable_shadows_recursive(lsp_inst)
 
 		var spot: SpotLight3D = SpotLight3D.new()
 		spot.name = "NorthCorridorSpot_%d" % i

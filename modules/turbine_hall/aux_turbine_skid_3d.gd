@@ -35,6 +35,7 @@ const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
 const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_BEACON_CAD_GLB: String = "res://assets/models/shared/soviet_caged_crimson_beacon.glb"
 
 const PLINTH_WIDTH: float = 2.70
 const PLINTH_HEIGHT: float = 0.45
@@ -981,18 +982,31 @@ func _build_caged_red_beacon() -> void:
 	beacon.position = Vector3(0.0, 1.88, -1.25)
 	_skid_root.add_child(beacon)
 
-	_add_cyl(beacon, "BeaconBaseFlange", 0.17, 0.06, Vector3(0.0, 0.03, 0.0), _mat_cast_iron, Vector3.ZERO, 16)
-	_add_cyl(beacon, "BeaconBakeliteCollar", 0.135, 0.11, Vector3(0.0, 0.115, 0.0), _mat_bakelite, Vector3.ZERO, 16)
+	var cad_scene: PackedScene = load(PATH_BEACON_CAD_GLB) as PackedScene
+	if cad_scene != null:
+		var inst: Node3D = cad_scene.instantiate() as Node3D
+		inst.name = "CagedBeaconCAD"
+		inst.scale = Vector3(0.72, 0.72, 0.72)
+		beacon.add_child(inst)
+		_apply_cad_material_slots(inst, {
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"chrome_bezel": _mat_polished_steel,
+			"brass": _mat_brass,
+			"bakelite": _mat_bakelite,
+			"fresnel_glass": _mat_fresnel_glass,
+			"beacon_core": _mat_beacon_core,
+		})
+		_disable_shadow_on_slot(inst, "fresnel")
+		_disable_shadow_on_slot(inst, "beacon_core")
+		_beacon_rotor = inst.find_child("BeaconRotor", true, false) as Node3D
 
-	_beacon_rotor = Node3D.new()
-	_beacon_rotor.name = "BeaconRotor"
-	_beacon_rotor.position = Vector3(0.0, 0.27, 0.0)
+	if _beacon_rotor == null:
+		_beacon_rotor = Node3D.new()
+		_beacon_rotor.name = "BeaconRotorFallback"
+		_beacon_rotor.position = Vector3(0.0, 0.27, 0.0)
+		beacon.add_child(_beacon_rotor)
 	_beacon_rotor.rotation_degrees = Vector3(0.0, rpm_phase_offset * 57.3, 0.0)
-	beacon.add_child(_beacon_rotor)
-	_add_cyl(_beacon_rotor, "BeaconBulb", 0.052, 0.16, Vector3.ZERO, _mat_beacon_core, Vector3.ZERO, 14)
-	_add_box(_beacon_rotor, "BeaconReflectorBack", Vector3(0.105, 0.15, 0.018), Vector3(0.0, 0.0, 0.048), _mat_polished_steel)
-	_add_box(_beacon_rotor, "BeaconReflectorWingL", Vector3(0.016, 0.15, 0.062), Vector3(-0.056, 0.0, 0.025), _mat_polished_steel, Vector3(0.0, 24.0, 0.0))
-	_add_box(_beacon_rotor, "BeaconReflectorWingR", Vector3(0.016, 0.15, 0.062), Vector3(0.056, 0.0, 0.025), _mat_polished_steel, Vector3(0.0, -24.0, 0.0))
 
 	# Sweeping volumetric crimson beam slicing through adjacent steam relief plumes!
 	var sweep_spot: SpotLight3D = SpotLight3D.new()
@@ -1007,50 +1021,6 @@ func _build_caged_red_beacon() -> void:
 	sweep_spot.shadow_enabled = false
 	sweep_spot.rotation_degrees = Vector3(14.0, 0.0, 0.0)
 	_beacon_rotor.add_child(sweep_spot)
-
-	_add_cyl(beacon, "FresnelDome", 0.11, 0.24, Vector3(0.0, 0.29, 0.0), _mat_fresnel_glass, Vector3.ZERO, 18)
-	var cap: MeshInstance3D = MeshInstance3D.new()
-	cap.name = "FresnelCap"
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.11
-	sm.height = 0.14
-	sm.radial_segments = 16
-	sm.rings = 8
-	cap.mesh = sm
-	cap.material_override = _mat_fresnel_glass
-	cap.position = Vector3(0.0, 0.41, 0.0)
-	beacon.add_child(cap)
-
-	for ri: int in range(3):
-		var ring_mi: MeshInstance3D = MeshInstance3D.new()
-		ring_mi.name = "FresnelRing_%d" % ri
-		var tm: TorusMesh = TorusMesh.new()
-		tm.inner_radius = 0.104
-		tm.outer_radius = 0.120
-		tm.rings = 16
-		tm.ring_segments = 6
-		ring_mi.mesh = tm
-		ring_mi.material_override = _mat_fresnel_glass
-		ring_mi.position = Vector3(0.0, 0.20 + float(ri) * 0.075, 0.0)
-		beacon.add_child(ring_mi)
-
-	# 6-bar welded steel protective wire cage + horizontal hoop + cast-iron cap
-	for wi: int in range(6):
-		var a: float = TAU * float(wi) / 6.0
-		_add_cyl(beacon, "CageBar_%d" % wi, 0.009, 0.35, Vector3(cos(a) * 0.148, 0.32, sin(a) * 0.148), _mat_dark_steel, Vector3.ZERO, 8)
-	var hoop: MeshInstance3D = MeshInstance3D.new()
-	hoop.name = "CageHoop"
-	var htm: TorusMesh = TorusMesh.new()
-	htm.inner_radius = 0.140
-	htm.outer_radius = 0.158
-	htm.rings = 16
-	htm.ring_segments = 6
-	hoop.mesh = htm
-	hoop.material_override = _mat_dark_steel
-	hoop.position = Vector3(0.0, 0.32, 0.0)
-	beacon.add_child(hoop)
-	_add_cyl(beacon, "CageTopCap", 0.155, 0.028, Vector3(0.0, 0.50, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
-	_add_cyl(beacon, "CageNut", 0.032, 0.032, Vector3(0.0, 0.525, 0.0), _mat_brass, Vector3.ZERO, 6)
 
 	_beacon_light = OmniLight3D.new()
 	_beacon_light.name = "AuxCrimsonBeaconLight"
@@ -1172,3 +1142,35 @@ func _spawn_mm_cyls(
 	mmi.material_override = mat
 	parent.add_child(mmi)
 	return mmi
+
+
+func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						break
+	for ch: Node in node.get_children():
+		_apply_cad_material_slots(ch, slot_map)
+
+
+func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var hit: bool = mi.name.to_lower().contains(slot_substr)
+		if not hit and mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				if smat != null and smat.resource_name.to_lower().contains(slot_substr):
+					hit = true
+					break
+		if hit:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadow_on_slot(ch, slot_substr)

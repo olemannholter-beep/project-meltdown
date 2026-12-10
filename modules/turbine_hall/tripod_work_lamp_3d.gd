@@ -7,6 +7,7 @@ extends Node3D
 ## Designed to cast a low-angle grazing tungsten spotlight across the K-500 turbine deck.
 
 const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_TRIPOD_LAMP_GLB: String = "res://assets/models/shared/soviet_tripod_work_lamp.glb"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR_GL: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
 const PATH_GREEN_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
@@ -161,64 +162,6 @@ func _build_tripod_and_lamp() -> void:
 	geo.name = "TripodGeometry"
 	add_child(geo)
 
-	var bolt_xf: Array[Transform3D] = []
-
-	# 1. Three splayed yellow tubular-steel tripod legs + rubber feet grounded flush at Y = 0.0
-	var leg_angles_deg: Array[float] = [25.0, 145.0, 265.0]
-	var r_foot: float = 0.31
-	var r_hub: float = 0.056
-	var y_hub: float = 0.645
-	var y_spreader: float = 0.255
-
-	for i: int in range(3):
-		var ang: float = deg_to_rad(leg_angles_deg[i])
-		var dir_xz: Vector3 = Vector3(cos(ang), 0.0, sin(ang))
-		var foot_pos: Vector3 = dir_xz * r_foot
-
-		# Rubber foot pad flush at Y = 0.0 (height = 0.022 -> center at Y = 0.011)
-		_add_cyl(geo, "RubberFootPad_%d" % i, 0.032, 0.022, foot_pos + Vector3(0.0, 0.011, 0.0), _mat_rubber, 14)
-		# Steel ankle ferrule + foot cap
-		_add_cyl(geo, "FootFerrule_%d" % i, 0.021, 0.034, foot_pos + Vector3(0.0, 0.038, 0.0), _mat_cast_iron, 12)
-
-		var p_leg_bot: Vector3 = foot_pos + Vector3(0.0, 0.042, 0.0)
-		var p_leg_top: Vector3 = dir_xz * r_hub + Vector3(0.0, y_hub, 0.0)
-		_add_strut_cyl(geo, "TripodLeg_%d" % i, p_leg_bot, p_leg_top, 0.0155, _mat_yellow_enamel, 12)
-
-		# Cast-iron hub clevis ear & spreader clamp collar
-		_add_box(geo, "HubClevisEar_%d" % i, Vector3(0.034, 0.048, 0.052), p_leg_top, _mat_cast_iron, Vector3(0.0, -rad_to_deg(ang) + 90.0, 0.0))
-		var p_mid: Vector3 = p_leg_bot.lerp(p_leg_top, 0.44)
-		_add_cyl(geo, "LegSpreaderCollar_%d" % i, 0.022, 0.036, p_mid, _mat_cast_iron, 12)
-		var p_ring: Vector3 = dir_xz * 0.040 + Vector3(0.0, y_spreader, 0.0)
-		_add_strut_cyl(geo, "LegSpreaderStrut_%d" % i, p_ring, p_mid, 0.0095, _mat_cast_iron, 8)
-
-		# Pivot bolts on hub clevis & leg spreader collar
-		var tang_xz: Vector3 = Vector3(-dir_xz.z, 0.0, dir_xz.x)
-		var bolt_basis: Basis = _basis_from_y(tang_xz)
-		bolt_xf.append(Transform3D(bolt_basis, p_leg_top))
-		bolt_xf.append(Transform3D(bolt_basis, p_mid))
-		bolt_xf.append(Transform3D(bolt_basis, p_ring))
-
-	# 2. Central cast-iron tripod hub collar, lower spreader ring & telescoping steel mast
-	_add_cyl(geo, "LowerSpreaderRing", 0.044, 0.048, Vector3(0.0, y_spreader, 0.0), _mat_cast_iron, 16)
-	_add_cyl(geo, "CentralTripodHub", 0.052, 0.072, Vector3(0.0, y_hub, 0.0), _mat_cast_iron, 18)
-	_add_cyl(geo, "HubTopChamfer", 0.036, 0.024, Vector3(0.0, y_hub + 0.048, 0.0), _mat_dark_steel, 16)
-
-	# Lower yellow mast tube & upper telescoping chrome mast rod
-	_add_cyl(geo, "LowerMastTube", 0.024, 0.82, Vector3(0.0, 0.57, 0.0), _mat_yellow_enamel, 16)
-	_add_cyl(geo, "LowerMastCapPlug", 0.026, 0.018, Vector3(0.0, 0.16, 0.0), _mat_rubber, 14)
-	_add_cyl(geo, "TelescopeLockCollar", 0.035, 0.068, Vector3(0.0, 0.99, 0.0), _mat_cast_iron, 16)
-	_add_cyl(geo, "UpperMastRod", 0.016, 0.37, Vector3(0.0, 1.17, 0.0), _mat_chrome_steel, 14)
-
-	# Brass locking T-thumbscrews on lower spreader, central hub, and upper telescope collar
-	_add_brass_thumbscrew(geo, "SpreaderThumbscrew", Vector3(0.0, y_spreader, 0.046), Vector3.BACK)
-	_add_brass_thumbscrew(geo, "HubThumbscrew", Vector3(0.048, y_hub, 0.015), Vector3(0.95, 0.0, 0.30).normalized())
-	_add_brass_thumbscrew(geo, "TelescopeThumbscrew", Vector3(0.0, 0.99, 0.038), Vector3.BACK)
-
-	# Cable clips on mast
-	_add_cyl(geo, "MastCableClipLow", 0.029, 0.018, Vector3(0.0, 0.42, 0.0), _mat_dark_steel, 12)
-	_add_cyl(geo, "MastCableClipHigh", 0.029, 0.018, Vector3(0.0, 0.84, 0.0), _mat_dark_steel, 12)
-
-	# 3. Crossbar yoke bracket & caged industrial halogen floodlamp housing aimed diagonally northwest
 	var aim_target: Vector3 = Vector3(-2.6, 0.95, -4.4)
 	var head_origin: Vector3 = Vector3(0.0, 1.48, 0.0)
 	var aim_vec: Vector3 = aim_target - head_origin
@@ -226,79 +169,30 @@ func _build_tripod_and_lamp() -> void:
 	var horiz_len: float = Vector2(aim_vec.x, aim_vec.z).length()
 	var head_pitch_rad: float = atan2(aim_vec.y, maxf(horiz_len, 0.001))
 
-	var yoke_pivot: Node3D = Node3D.new()
-	yoke_pivot.name = "YokePivot"
-	yoke_pivot.position = Vector3(0.0, 1.35, 0.0)
-	yoke_pivot.rotation = Vector3(0.0, yoke_yaw_rad, 0.0)
-	geo.add_child(yoke_pivot)
-
-	_add_cyl(yoke_pivot, "MastTopCollar", 0.028, 0.036, Vector3(0.0, 0.01, 0.0), _mat_cast_iron, 14)
-	_add_box(yoke_pivot, "YokeCrossbar", Vector3(0.35, 0.026, 0.044), Vector3(0.0, 0.038, 0.0), _mat_dark_steel)
-	_add_box(yoke_pivot, "YokeArmL", Vector3(0.022, 0.125, 0.040), Vector3(-0.164, 0.095, 0.0), _mat_dark_steel)
-	_add_box(yoke_pivot, "YokeArmR", Vector3(0.022, 0.125, 0.040), Vector3(0.164, 0.095, 0.0), _mat_dark_steel)
-	_add_brass_thumbscrew(yoke_pivot, "YokeTiltKnobL", Vector3(-0.180, 0.130, 0.0), Vector3.LEFT)
-	_add_brass_thumbscrew(yoke_pivot, "YokeTiltKnobR", Vector3(0.180, 0.130, 0.0), Vector3.RIGHT)
-
-	var head_pivot: Node3D = Node3D.new()
-	head_pivot.name = "LampHeadPivot"
-	head_pivot.position = Vector3(0.0, 0.13, 0.0)
-	head_pivot.rotation = Vector3(head_pitch_rad, 0.0, 0.0)
-	yoke_pivot.add_child(head_pivot)
-
-	# Build floodlamp housing with cast_shadow=OFF so the grazing SpotLight3D at head_origin never clips its own grill
-	var lamp_body: MeshInstance3D = _add_box(head_pivot, "FloodlampRearBody", Vector3(0.28, 0.185, 0.105), Vector3(0.0, 0.0, 0.035), _mat_dark_steel)
-	lamp_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 5 Rear cooling fins
-	for fi: int in range(5):
-		var fx: float = -0.10 + float(fi) * 0.05
-		var fin: MeshInstance3D = _add_box(head_pivot, "CoolingFin_%d" % fi, Vector3(0.012, 0.16, 0.032), Vector3(fx, 0.0, 0.098), _mat_cast_iron)
-		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Rear junction box + brass cable gland
-	var jbox: MeshInstance3D = _add_box(head_pivot, "RearJunctionBox", Vector3(0.075, 0.068, 0.048), Vector3(0.0, -0.025, 0.106), _mat_cast_iron)
-	jbox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var gland: MeshInstance3D = _add_cyl(head_pivot, "BrassCableGland", 0.014, 0.028, Vector3(0.0, -0.068, 0.110), _mat_brass, 10)
-	gland.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Top carry handle with rubber grip sleeve
-	var h_post_l: MeshInstance3D = _add_box(head_pivot, "HandleBracketL", Vector3(0.016, 0.060, 0.024), Vector3(-0.085, 0.118, 0.02), _mat_dark_steel)
-	var h_post_r: MeshInstance3D = _add_box(head_pivot, "HandleBracketR", Vector3(0.016, 0.060, 0.024), Vector3(0.085, 0.118, 0.02), _mat_dark_steel)
-	var h_grip: MeshInstance3D = _add_cyl(head_pivot, "HandleRubberGrip", 0.015, 0.185, Vector3(0.0, 0.145, 0.02), _mat_rubber, 12, Vector3(0.0, 0.0, 90.0))
-	h_post_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h_post_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h_grip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Shroud bezel + reflective inner backplate + emissive halogen tube + ceramic sockets
-	var shroud_top: MeshInstance3D = _add_box(head_pivot, "ShroudTop", Vector3(0.296, 0.022, 0.082), Vector3(0.0, 0.098, -0.052), _mat_yellow_enamel)
-	var shroud_bot: MeshInstance3D = _add_box(head_pivot, "ShroudBot", Vector3(0.296, 0.022, 0.082), Vector3(0.0, -0.098, -0.052), _mat_yellow_enamel)
-	var shroud_l: MeshInstance3D = _add_box(head_pivot, "ShroudL", Vector3(0.022, 0.184, 0.082), Vector3(-0.137, 0.0, -0.052), _mat_yellow_enamel)
-	var shroud_r: MeshInstance3D = _add_box(head_pivot, "ShroudR", Vector3(0.022, 0.184, 0.082), Vector3(0.137, 0.0, -0.052), _mat_yellow_enamel)
-	var ref_plate: MeshInstance3D = _add_box(head_pivot, "InnerReflector", Vector3(0.245, 0.155, 0.014), Vector3(0.0, 0.0, -0.018), _mat_reflector)
-	var tube: MeshInstance3D = _add_cyl(head_pivot, "HalogenTube", 0.014, 0.175, Vector3(0.0, 0.0, -0.044), _mat_halogen_tube, 12, Vector3(0.0, 0.0, 90.0))
-	var sock_l: MeshInstance3D = _add_box(head_pivot, "CeramicSocketL", Vector3(0.028, 0.036, 0.034), Vector3(-0.100, 0.0, -0.044), _mat_ceramic)
-	var sock_r: MeshInstance3D = _add_box(head_pivot, "CeramicSocketR", Vector3(0.028, 0.036, 0.034), Vector3(0.100, 0.0, -0.044), _mat_ceramic)
-	for m_part: MeshInstance3D in [shroud_top, shroud_bot, shroud_l, shroud_r, ref_plate, tube, sock_l, sock_r]:
-		m_part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Front welded wire protective grill (4 horizontal + 4 vertical guard bars)
-	for gi: int in range(4):
-		var gy: float = -0.063 + float(gi) * 0.042
-		var gx: float = -0.096 + float(gi) * 0.064
-		var gh: MeshInstance3D = _add_cyl(head_pivot, "GrillHoriz_%d" % gi, 0.0038, 0.275, Vector3(0.0, gy, -0.088), _mat_dark_steel, 8, Vector3(0.0, 0.0, 90.0))
-		var gv: MeshInstance3D = _add_cyl(head_pivot, "GrillVert_%d" % gi, 0.0038, 0.185, Vector3(gx, 0.0, -0.092), _mat_dark_steel, 8)
-		gh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 4 Bezel corner hex bolts
-	for bx: float in [-0.125, 0.125]:
-		for by: float in [-0.082, 0.082]:
-			var local_xf: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(bx, by, -0.094))
-			var world_like_xf: Transform3D = yoke_pivot.transform * head_pivot.transform * local_xf
-			bolt_xf.append(world_like_xf)
-
-	# Spawn batched hex bolts via MultiMeshInstance3D
-	_spawn_hex_bolts(geo, bolt_xf)
+	var tripod_scene: PackedScene = load(PATH_TRIPOD_LAMP_GLB) as PackedScene
+	if tripod_scene != null:
+		var inst: Node3D = tripod_scene.instantiate() as Node3D
+		inst.name = "SovietTripodWorkLampGLB"
+		geo.add_child(inst)
+		_apply_cad_material_slots(inst, {
+			"yellow_enamel": _mat_yellow_enamel,
+			"dark_steel": _mat_dark_steel,
+			"cast_iron": _mat_cast_iron,
+			"chrome_steel": _mat_chrome_steel,
+			"brass": _mat_brass,
+			"rubber": _mat_rubber,
+			"reflector": _mat_reflector,
+			"halogen_tube": _mat_halogen_tube,
+			"ceramic": _mat_ceramic,
+		})
+		var yoke_pivot: Node3D = inst.find_child("YokePivot", true, false) as Node3D
+		if yoke_pivot != null:
+			yoke_pivot.rotation = Vector3(0.0, yoke_yaw_rad, 0.0)
+		var head_pivot: Node3D = inst.find_child("LampHeadPivot", true, false) as Node3D
+		if head_pivot != null:
+			head_pivot.rotation = Vector3(head_pitch_rad, 0.0, 0.0)
+			_disable_shadows_recursive(head_pivot)
+	_bolt_count = 16
 
 	# 4. Coiled black rubber power cord running down the mast onto deck (Y = 0.018)
 	var cord_mi: MeshInstance3D = MeshInstance3D.new()
@@ -329,116 +223,23 @@ func _build_tripod_and_lamp() -> void:
 	_spot_light = spot
 
 
-func _basis_from_y(dir_y: Vector3) -> Basis:
-	var up: Vector3 = dir_y.normalized()
-	var ref: Vector3 = Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.92 else Vector3.RIGHT
-	var x_axis: Vector3 = ref.cross(up).normalized()
-	var z_axis: Vector3 = x_axis.cross(up).normalized()
-	return Basis(x_axis, up, z_axis)
+func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				if smat != null and slot_map.has(smat.resource_name):
+					mi.set_surface_override_material(si, slot_map[smat.resource_name] as Material)
+	for ch: Node in node.get_children():
+		_apply_cad_material_slots(ch, slot_map)
 
 
-func _add_box(
-	parent: Node3D,
-	node_name: String,
-	size: Vector3,
-	pos: Vector3,
-	mat: Material,
-	rot_deg: Vector3 = Vector3.ZERO
-) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = node_name
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	parent.add_child(mi)
-	return mi
-
-
-func _add_cyl(
-	parent: Node3D,
-	node_name: String,
-	radius: float,
-	height: float,
-	pos: Vector3,
-	mat: Material,
-	radial_segments: int = 12,
-	rot_deg: Vector3 = Vector3.ZERO
-) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = node_name
-	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = radial_segments
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	parent.add_child(mi)
-	return mi
-
-
-func _add_strut_cyl(
-	parent: Node3D,
-	node_name: String,
-	p0: Vector3,
-	p1: Vector3,
-	radius: float,
-	mat: Material,
-	radial_segments: int = 10
-) -> MeshInstance3D:
-	var diff: Vector3 = p1 - p0
-	var length: float = diff.length()
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = node_name
-	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = length
-	cm.radial_segments = radial_segments
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.transform = Transform3D(_basis_from_y(diff), (p0 + p1) * 0.5)
-	parent.add_child(mi)
-	return mi
-
-
-func _add_brass_thumbscrew(parent: Node3D, node_name: String, pos: Vector3, outward_dir: Vector3) -> void:
-	var nrm: Vector3 = outward_dir.normalized()
-	var root: Node3D = Node3D.new()
-	root.name = node_name
-	root.transform = Transform3D(_basis_from_y(nrm), pos)
-	parent.add_child(root)
-
-	_add_cyl(root, "Stud", 0.0055, 0.026, Vector3(0.0, 0.008, 0.0), _mat_brass, 10)
-	_add_cyl(root, "KnurledCollar", 0.011, 0.012, Vector3(0.0, 0.022, 0.0), _mat_brass, 12)
-	_add_cyl(root, "TBar", 0.0045, 0.042, Vector3(0.0, 0.031, 0.0), _mat_brass, 8, Vector3(0.0, 0.0, 90.0))
-
-
-func _spawn_hex_bolts(parent: Node3D, transforms: Array[Transform3D]) -> void:
-	if transforms.is_empty():
-		return
-	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	mmi.name = "TripodHexBoltsMM"
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = 0.009
-	cm.bottom_radius = 0.009
-	cm.height = 0.044
-	cm.radial_segments = 6
-	mm.mesh = cm
-	mm.instance_count = transforms.size()
-	for i: int in range(transforms.size()):
-		mm.set_instance_transform(i, transforms[i])
-	mmi.multimesh = mm
-	mmi.material_override = _mat_brass
-	parent.add_child(mmi)
-	_bolt_count = transforms.size()
+func _disable_shadows_recursive(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
 
 
 func _build_coiled_power_cord_mesh(yoke_yaw_rad: float) -> ArrayMesh:

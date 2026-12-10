@@ -10,6 +10,8 @@ extends Node3D
 const INTERACT_RANGE_M: float = 4.2
 const VIEWMODEL_POS: Vector3 = Vector3(0.24, -0.22, -0.50)
 const VIEWMODEL_ROT_DEG: Vector3 = Vector3(16.0, -20.0, 12.0)
+const PATH_FUSE_STD_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_standard.glb"
+const PATH_FUSE_K500_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_k500.glb"
 
 var _player: TurbineHallPlayerController = null
 var _switchgear: HVSwitchgear6kV3D = null
@@ -137,55 +139,45 @@ func _build_viewmodel() -> void:
 	_viewmodel_pivot.add_child(_vm_big)
 
 
+func _apply_vm_materials(node: Node, slot_map: Dictionary, out_barrels: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						if key == "porcelain_body":
+							out_barrels.append(mi)
+						break
+	for ch: Node in node.get_children():
+		_apply_vm_materials(ch, slot_map, out_barrels)
+
+
 func _build_fuse_vm_variant(node_name: String, is_big: bool, out_barrels: Array[MeshInstance3D]) -> Node3D:
 	out_barrels.clear()
 	var root: Node3D = Node3D.new()
 	root.name = node_name
-	var r: float = 0.044 if is_big else 0.026
-	var barrel_len: float = 0.24 if is_big else 0.20
-	var cap_h: float = 0.048 if is_big else 0.036
-
-	var b_mi: MeshInstance3D = _make_cyl(r, barrel_len, Vector3.ZERO, _mat_porcelain)
-	root.add_child(b_mi)
-	out_barrels.append(b_mi)
-
-	for sy: float in [-0.06, 0.0, 0.06]:
-		var rib_mi: MeshInstance3D = _make_cyl(r + 0.004, 0.014, Vector3(0.0, sy, 0.0), _mat_porcelain)
-		root.add_child(rib_mi)
-		out_barrels.append(rib_mi)
-
-	root.add_child(_make_cyl(r + 0.0018, 0.018, Vector3(0.0, barrel_len * 0.38, 0.0), _mat_red))
-	root.add_child(_make_cyl(r + 0.0018, 0.014, Vector3(0.0, -barrel_len * 0.38, 0.0), _mat_yellow if is_big else _mat_bakelite))
-
-	for end_s: float in [-1.0, 1.0]:
-		root.add_child(_make_cyl(r + 0.003, cap_h, Vector3(0.0, end_s * (barrel_len * 0.5 + cap_h * 0.42), 0.0), _mat_brass))
-		root.add_child(_make_box(Vector3(0.032 if is_big else 0.022, 0.036, 0.008), Vector3(0.0, end_s * (barrel_len * 0.5 + cap_h + 0.012), 0.0), _mat_copper))
+	var glb_path: String = PATH_FUSE_K500_GLB if is_big else PATH_FUSE_STD_GLB
+	var fuse_scene: PackedScene = load(glb_path) as PackedScene
+	if fuse_scene != null:
+		var finst: Node3D = fuse_scene.instantiate() as Node3D
+		finst.name = "FuseViewmodelCAD_GLB"
+		finst.scale = Vector3(0.86, 0.86, 0.86)
+		root.add_child(finst)
+		_apply_vm_materials(finst, {
+			"porcelain_body": _mat_porcelain,
+			"brass_ferrule": _mat_brass,
+			"copper_blade": _mat_copper,
+			"band_red": _mat_red,
+			"band_accent": _mat_yellow if is_big else _mat_bakelite,
+			"cast_iron": _mat_bakelite,
+		}, out_barrels)
 	return root
-
-
-func _make_cyl(radius: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = 16
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
-func _make_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 func _sync_viewmodel() -> void:

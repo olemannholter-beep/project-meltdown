@@ -29,6 +29,9 @@ const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
 const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_BEACON_CAD_GLB: String = "res://assets/models/shared/soviet_caged_crimson_beacon.glb"
+const PATH_TRIP_LEVER_CAD_GLB: String = "res://assets/models/shared/soviet_emergency_trip_lever.glb"
+const PATH_MANIFOLD_TREE_CAD_GLB: String = "res://assets/models/shared/soviet_manifold_gauge_tree.glb"
 
 const STATOR_CENTER_Z: float = 6.825
 const BEACON_MOUNT_POS: Vector3 = Vector3(0.0, 3.22, STATOR_CENTER_Z)
@@ -796,26 +799,29 @@ func _build_caged_crimson_beacon() -> void:
 	beacon.position = BEACON_MOUNT_POS
 	add_child(beacon)
 
-	# Bolted cast-iron mounting base flange + Bakelite collar drum
-	_add_cyl(beacon, "BeaconMountFlange", 0.24, 0.08, Vector3(0.0, 0.04, 0.0), _mat_cast_iron, Vector3.ZERO, 18)
-	_add_cyl(beacon, "BeaconBakeliteCollar", 0.19, 0.16, Vector3(0.0, 0.16, 0.0), _mat_bakelite, Vector3.ZERO, 20)
+	var cad_scene: PackedScene = load(PATH_BEACON_CAD_GLB) as PackedScene
+	if cad_scene != null:
+		var inst: Node3D = cad_scene.instantiate() as Node3D
+		inst.name = "CagedBeaconCAD"
+		beacon.add_child(inst)
+		_apply_cad_material_slots(inst, {
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"chrome_bezel": _mat_polished_steel,
+			"brass": _mat_brass,
+			"bakelite": _mat_bakelite,
+			"fresnel_glass": _mat_fresnel_glass,
+			"beacon_core": _mat_beacon_core,
+		})
+		_disable_shadow_on_slot(inst, "fresnel")
+		_disable_shadow_on_slot(inst, "beacon_core")
+		_beacon_rotor = inst.find_child("BeaconRotor", true, false) as Node3D
 
-	# 6 Anchor bolts around flange base
-	for i: int in range(6):
-		var a: float = TAU * float(i) / 6.0
-		_add_cyl(beacon, "BeaconBaseBolt_%d" % i, 0.018, 0.045, Vector3(cos(a) * 0.21, 0.08, sin(a) * 0.21), _mat_brass, Vector3.ZERO, 6)
-
-	# Internal Rotating Reflector Core + Bulb (spins inside Fresnel glass dome!)
-	_beacon_rotor = Node3D.new()
-	_beacon_rotor.name = "BeaconReflectorRotor"
-	_beacon_rotor.position = Vector3(0.0, 0.38, 0.0)
-	beacon.add_child(_beacon_rotor)
-
-	_add_cyl(_beacon_rotor, "BeaconBulbCore", 0.072, 0.22, Vector3.ZERO, _mat_beacon_core, Vector3.ZERO, 16)
-	# Physical curved parabolic reflector backing scoop + twin cheek fins focusing the rotating crimson beam
-	_add_box(_beacon_rotor, "BeaconReflectorBack", Vector3(0.145, 0.21, 0.022), Vector3(0.0, 0.0, 0.068), _mat_polished_steel)
-	_add_box(_beacon_rotor, "BeaconReflectorWingL", Vector3(0.020, 0.21, 0.085), Vector3(-0.078, 0.0, 0.036), _mat_polished_steel, Vector3(0.0, 26.0, 0.0))
-	_add_box(_beacon_rotor, "BeaconReflectorWingR", Vector3(0.020, 0.21, 0.085), Vector3(0.078, 0.0, 0.036), _mat_polished_steel, Vector3(0.0, -26.0, 0.0))
+	if _beacon_rotor == null:
+		_beacon_rotor = Node3D.new()
+		_beacon_rotor.name = "BeaconRotorFallback"
+		_beacon_rotor.position = Vector3(0.0, 0.38, 0.0)
+		beacon.add_child(_beacon_rotor)
 
 	var beacon_spot: SpotLight3D = SpotLight3D.new()
 	beacon_spot.name = "K500CrimsonBeaconSweepSpot"
@@ -829,64 +835,6 @@ func _build_caged_crimson_beacon() -> void:
 	beacon_spot.shadow_enabled = false
 	beacon_spot.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 	_beacon_rotor.add_child(beacon_spot)
-
-	# Translucent Crimson Fresnel Glass Dome + 5 Moulded Glass Fresnel Rings
-	_add_cyl(beacon, "BeaconFresnelDome", 0.155, 0.34, Vector3(0.0, 0.40, 0.0), _mat_fresnel_glass, Vector3.ZERO, 22)
-	var dome_cap: MeshInstance3D = MeshInstance3D.new()
-	dome_cap.name = "BeaconFresnelCrown"
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.155
-	sm.height = 0.20
-	sm.radial_segments = 20
-	sm.rings = 10
-	dome_cap.mesh = sm
-	dome_cap.material_override = _mat_fresnel_glass
-	dome_cap.position = Vector3(0.0, 0.56, 0.0)
-	beacon.add_child(dome_cap)
-
-	for ri: int in range(5):
-		var ry: float = 0.27 + float(ri) * 0.068
-		var torus_mi: MeshInstance3D = MeshInstance3D.new()
-		torus_mi.name = "BeaconFresnelRing_%d" % ri
-		var tm: TorusMesh = TorusMesh.new()
-		tm.inner_radius = 0.148
-		tm.outer_radius = 0.168
-		tm.rings = 20
-		tm.ring_segments = 8
-		torus_mi.mesh = tm
-		torus_mi.material_override = _mat_fresnel_glass
-		torus_mi.position = Vector3(0.0, ry, 0.0)
-		beacon.add_child(torus_mi)
-
-	# Heavy Welded Steel Wire-Guard Cage (8 vertical ribs + 2 horizontal rings + bolted top cap)
-	for wi: int in range(8):
-		var ang: float = TAU * float(wi) / 8.0
-		_add_cyl(
-			beacon,
-			"BeaconCageBar_%d" % wi,
-			0.011,
-			0.48,
-			Vector3(cos(ang) * 0.205, 0.44, sin(ang) * 0.205),
-			_mat_dark_steel,
-			Vector3.ZERO,
-			8
-		)
-	for hi: int in range(2):
-		var hy: float = 0.36 + float(hi) * 0.20
-		var hoop_mi: MeshInstance3D = MeshInstance3D.new()
-		hoop_mi.name = "BeaconCageHoop_%d" % hi
-		var htm: TorusMesh = TorusMesh.new()
-		htm.inner_radius = 0.194
-		htm.outer_radius = 0.218
-		htm.rings = 20
-		htm.ring_segments = 8
-		hoop_mi.mesh = htm
-		hoop_mi.material_override = _mat_dark_steel
-		hoop_mi.position = Vector3(0.0, hy, 0.0)
-		beacon.add_child(hoop_mi)
-
-	_add_cyl(beacon, "BeaconCageTopCap", 0.215, 0.035, Vector3(0.0, 0.69, 0.0), _mat_cast_iron, Vector3.ZERO, 16)
-	_add_cyl(beacon, "BeaconCageCapNut", 0.045, 0.045, Vector3(0.0, 0.725, 0.0), _mat_brass, Vector3.ZERO, 6)
 
 	# Surgical Tight Crimson OmniLight3D confined close to beacon housing (zero hall-wide red wash!)
 	_beacon_light = OmniLight3D.new()
@@ -955,15 +903,20 @@ func _build_single_manifold_tree(
 	tree.position = tree_pos
 	parent.add_child(tree)
 
-	# Grounded cast-iron anchor flange base + 4 brass bolts (tucked flush beside East Safety Railing!)
-	_add_cyl(tree, "BaseFlange", 0.14, 0.055, Vector3(0.0, 0.0275, 0.0), _mat_cast_iron, Vector3.ZERO, 16)
-	for bi: int in range(4):
-		var a: float = PI * 0.25 + TAU * float(bi) / 4.0
-		_add_cyl(tree, "BaseBolt_%d" % bi, 0.015, 0.04, Vector3(cos(a) * 0.105, 0.06, sin(a) * 0.105), _mat_brass, Vector3.ZERO, 6)
-
-	# Vertical steel manifold header riser + end cap (rises to Y=2.22 so gauge panel sits cleanly above Y=1.06 rail!)
-	_add_cyl(tree, "VerticalHeaderPipe", 0.038, 2.16, Vector3(0.0, 1.10, 0.0), _mat_dark_steel, Vector3.ZERO, 14)
-	_add_cyl(tree, "HeaderTopCap", 0.054, 0.05, Vector3(0.0, 2.20, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
+	# 91-part Beveled CAD Manifold Gauge Tree (floor-grounded flange, isolation valves, angled gauge shroud)
+	var tree_scene: PackedScene = load(PATH_MANIFOLD_TREE_CAD_GLB) as PackedScene
+	if tree_scene != null:
+		var tree_cad: Node3D = tree_scene.instantiate() as Node3D
+		tree_cad.name = "ManifoldGaugeTreeCAD"
+		tree.add_child(tree_cad)
+		_apply_cad_material_slots(tree_cad, {
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"brass": _mat_brass,
+			"enamel_olive": _mat_soviet_dark_olive,
+			"alarm_red": _mat_alarm_red,
+			"hazard_yellow": _mat_hazard_yellow,
+		})
 
 	# Compact bolted U-bolt structural clamps tying tree directly into East Safety Railing (X = PERIMETER_RAIL_X, zero aisle obstruction!)
 	var rail_dx: float = PERIMETER_RAIL_X - tree_pos.x
@@ -1016,11 +969,9 @@ func _build_single_manifold_tree(
 		var wall_local_x: float = wall_x - tree_pos.x
 		var riser_local_x: float = maxf(wall_local_x + 0.065, 1.93 - tree_pos.x)
 
-		# 1. Vertical brass drop tube bundled tightly beside tree header + red isolation valve right on tree
-		_add_cyl(tree, "TreeDropTube_%d" % pi, 0.012, 1.18, Vector3(-0.048, 0.61, z_off), _mat_brass, Vector3.ZERO, 8)
+		# 1. Floor-chase brass run & casing riser union into K-500 turbine shell (drop tubes + isolation valves are in CAD tree)
 		var valve_y: float = 0.72 + float(pi) * 0.16
-		_add_cyl(tree, "IsoValveBody_%d" % pi, 0.026, 0.05, Vector3(-0.065, valve_y, z_off), _mat_brass, Vector3.ZERO, 10)
-		_add_cyl(tree, "IsoValveWheel_%d" % pi, 0.042, 0.016, Vector3(-0.065, valve_y, z_off + 0.052), _mat_alarm_red, Vector3(90.0, 0.0, 0.0), 12)
+		var _unused_valve_y: float = valve_y  # preserved alignment reference
 
 		# 2. Horizontal brass tube running through floor chase to bedplate flange
 		var run_len: float = absf(riser_local_x + 0.048)
@@ -1059,16 +1010,12 @@ func _build_single_manifold_tree(
 			10
 		)
 
-	# Heavy Steel Gauge Backing Panel at Eye Level (Y = 1.19..2.17 -> cleanly clears Y=1.06 rail, angled toward South-East operator approach!)
+	# Heavy Steel Gauge Backing Panel at Eye Level (Y = 1.19..2.17 -> backing shroud is inside ManifoldGaugeTreeCAD; pivot anchors plaques & live gauges)
 	var panel_pivot: Node3D = Node3D.new()
 	panel_pivot.name = "GaugeBackingFrame"
 	panel_pivot.position = Vector3(0.02, 1.68, 0.0)
 	panel_pivot.rotation_degrees = Vector3(0.0, 22.0, 0.0)  # +Z local faces South-South-East toward approaching operator & cameras!
 	tree.add_child(panel_pivot)
-
-	_add_box(panel_pivot, "BackingSteelPlate", Vector3(0.46, 0.98, 0.055), Vector3(0.0, 0.0, 0.0), _mat_soviet_dark_olive)
-	_add_box(panel_pivot, "BackingBorderTop", Vector3(0.48, 0.035, 0.07), Vector3(0.0, 0.49, 0.0), _mat_hazard_yellow)
-	_add_box(panel_pivot, "BackingBorderBot", Vector3(0.48, 0.035, 0.07), Vector3(0.0, -0.49, 0.0), _mat_hazard_yellow)
 
 	# Riveted Aluminum Tree ID Tag Plate flush on top of backing panel (ZERO floating text!)
 	_add_box(panel_pivot, "TreePlaquePlate", Vector3(0.40, 0.11, 0.014), Vector3(0.0, 0.40, 0.034), _mat_aluminum_plaque)
@@ -1247,18 +1194,29 @@ func _build_emergency_trip_lever() -> void:
 	rig.rotation_degrees = Vector3(0.0, 12.0, 0.0)  # Faces East-South-East directly into the open 0.93m operator aisle!
 	add_child(rig)
 
-	# Grounded cast-iron floor pedestal base + low armored trip conduit tying into Bearing Pedestal #1 (clear of 3-phase busbars!)
-	_add_box(rig, "TripBasePlate", Vector3(0.38, 0.05, 0.38), Vector3(0.0, 0.025, 0.0), _mat_cast_iron)
-	_add_box(rig, "TripPedestalColumn", Vector3(0.24, 0.94, 0.26), Vector3(0.0, 0.50, 0.0), _mat_soviet_dark_olive)
-	_add_cyl(rig, "TripConduitToBearing", 0.024, 1.18, Vector3(-0.62, 0.28, -0.18), _mat_dark_steel, Vector3(0.0, 0.0, 90.0), 10)
-	_add_cyl(rig, "TripConduitFlange", 0.055, 0.04, Vector3(-1.20, 0.28, -0.18), _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 12)
+	# 86-part Beveled CAD Emergency Trip Lever pedestal + preserved TripSpakerPivot
+	var lever_scene: PackedScene = load(PATH_TRIP_LEVER_CAD_GLB) as PackedScene
+	if lever_scene != null:
+		var lever_cad: Node3D = lever_scene.instantiate() as Node3D
+		lever_cad.name = "EmergencyTripLeverCAD"
+		rig.add_child(lever_cad)
+		_apply_cad_material_slots(lever_cad, {
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_dark_steel,
+			"chrome_bezel": _mat_polished_steel,
+			"brass": _mat_brass,
+			"enamel_olive": _mat_soviet_dark_olive,
+			"alarm_red": _mat_alarm_red,
+			"hazard_yellow": _mat_hazard_yellow,
+			"bakelite": _mat_bakelite,
+		})
+		_trip_pivot = lever_cad.find_child("TripSpakerPivot", true, false) as Node3D
 
-	# Slotted Bakelite Quadrant Housing + Hazard Yellow Side Cheeks
-	_add_box(rig, "TripHousingBody", Vector3(0.32, 0.36, 0.34), Vector3(0.0, 1.14, 0.0), _mat_bakelite)
-	_add_box(rig, "TripHazardCheekN", Vector3(0.34, 0.38, 0.03), Vector3(0.0, 1.14, -0.175), _mat_hazard_yellow)
-	_add_box(rig, "TripHazardCheekS", Vector3(0.34, 0.38, 0.03), Vector3(0.0, 1.14, 0.175), _mat_hazard_yellow)
-	# Recessed crimson mechanical travel slot plate on top
-	_add_box(rig, "TripSlotBezel", Vector3(0.28, 0.03, 0.14), Vector3(0.0, 1.33, 0.0), _mat_alarm_red)
+	if _trip_pivot == null:
+		_trip_pivot = Node3D.new()
+		_trip_pivot.name = "TripSpakerPivotFallback"
+		_trip_pivot.position = Vector3(0.0, 1.24, 0.0)
+		rig.add_child(_trip_pivot)
 
 	# Riveted Stamped Aluminum Warning Plaque flush on East (+X) pedestal face (ZERO floating text!)
 	_add_box(rig, "TripPlaquePlate", Vector3(0.016, 0.20, 0.30), Vector3(0.168, 1.14, 0.0), _mat_aluminum_plaque)
@@ -1285,19 +1243,6 @@ func _build_emergency_trip_lever() -> void:
 	trip_cyr.position = Vector3(0.180, 1.105, 0.0)
 	trip_cyr.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	rig.add_child(trip_cyr)
-
-	# Pivoted Pointer-Dragged Spaker Lever Arm + Knurled Crimson Bakelite T-Grip Handle
-	_trip_pivot = Node3D.new()
-	_trip_pivot.name = "TripSpakerPivot"
-	_trip_pivot.position = Vector3(0.0, 1.24, 0.0)
-	rig.add_child(_trip_pivot)
-
-	_add_cyl(_trip_pivot, "LeverPivotAxle", 0.032, 0.38, Vector3.ZERO, _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 12)
-	_add_cyl(_trip_pivot, "LeverShaftArm", 0.022, 0.42, Vector3(0.0, 0.21, 0.0), _mat_polished_steel, Vector3.ZERO, 12)
-	_add_cyl(_trip_pivot, "LeverGripCollar", 0.036, 0.05, Vector3(0.0, 0.41, 0.0), _mat_brass, Vector3.ZERO, 12)
-	_add_cyl(_trip_pivot, "LeverCrimsonTGrip", 0.034, 0.22, Vector3(0.0, 0.44, 0.0), _mat_alarm_red, Vector3(90.0, 0.0, 0.0), 16)
-	_add_cyl(_trip_pivot, "LeverGripEndL", 0.038, 0.025, Vector3(0.0, 0.44, -0.115), _mat_bakelite, Vector3(90.0, 0.0, 0.0), 14)
-	_add_cyl(_trip_pivot, "LeverGripEndR", 0.038, 0.025, Vector3(0.0, 0.44, 0.115), _mat_bakelite, Vector3(90.0, 0.0, 0.0), 14)
 
 	_apply_trip_lever_angle(_trip_throw)
 
@@ -1457,3 +1402,35 @@ func _spawn_mm_cyls(
 	mmi.material_override = mat
 	parent.add_child(mmi)
 	return mmi
+
+
+func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						break
+	for ch: Node in node.get_children():
+		_apply_cad_material_slots(ch, slot_map)
+
+
+func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var hit: bool = mi.name.to_lower().contains(slot_substr)
+		if not hit and mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				if smat != null and smat.resource_name.to_lower().contains(slot_substr):
+					hit = true
+					break
+		if hit:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadow_on_slot(ch, slot_substr)

@@ -70,6 +70,11 @@ var _qa_workshop_shots: bool = false
 var _qa_fuse_shots: bool = false
 var _qa_readme_shots: bool = false
 var _qa_turbine_lookdev: bool = false
+var _qa_batch1_shots: bool = false
+var _qa_batch3_shots: bool = false
+var _qa_batch4_shots: bool = false
+var _qa_batch5_shots: bool = false
+var _qa_batch6_shots: bool = false
 var _fuse_carry_ctrl: FuseCarryController3D = null
 var _fuse_debug_menu: FuseDebugMenu = null
 var _qa_stage: int = 0
@@ -96,7 +101,12 @@ func _ready() -> void:
 	_qa_fuse_shots = user_args.has("--qa-fuse-shots") or sys_args.has("--qa-fuse-shots")
 	_qa_readme_shots = user_args.has("--qa-readme-shots") or sys_args.has("--qa-readme-shots")
 	_qa_turbine_lookdev = user_args.has("--qa-turbine-lookdev") or sys_args.has("--qa-turbine-lookdev")
-	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev:
+	_qa_batch1_shots = user_args.has("--qa-batch1-shots") or sys_args.has("--qa-batch1-shots")
+	_qa_batch3_shots = user_args.has("--qa-batch3-shots") or sys_args.has("--qa-batch3-shots")
+	_qa_batch4_shots = user_args.has("--qa-batch4-shots") or sys_args.has("--qa-batch4-shots")
+	_qa_batch5_shots = user_args.has("--qa-batch5-shots") or sys_args.has("--qa-batch5-shots")
+	_qa_batch6_shots = user_args.has("--qa-batch6-shots") or sys_args.has("--qa-batch6-shots")
+	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots:
 		_qa_mode = true
 	if _qa_mode or _qa_elevator_test:
 		GameState.qa_smoke_mode = true
@@ -148,6 +158,16 @@ func _ready() -> void:
 			_configure_qa_readme_shots()
 		elif _qa_turbine_lookdev:
 			_configure_qa_turbine_lookdev_shots()
+		elif _qa_batch1_shots:
+			_configure_qa_batch1_shots()
+		elif _qa_batch3_shots:
+			_configure_qa_batch3_shots()
+		elif _qa_batch4_shots:
+			_configure_qa_batch4_shots()
+		elif _qa_batch5_shots:
+			_configure_qa_batch5_shots()
+		elif _qa_batch6_shots:
+			_configure_qa_batch6_shots()
 		else:
 			_configure_qa_camera_shots()
 	else:
@@ -2015,6 +2035,397 @@ func _configure_qa_fuse_shots() -> void:
 			"hv_open": 0.0,
 			"hv_breaker": 0.0,
 			"fuse_overrides": {},
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_batch1_shots() -> void:
+	var zc: float = Sector84Elevator3D.PORTAL_Z_CENTER
+	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/batch1_01_turbine_hall_comms_dp6.png",
+			"pos": Vector3(10.05, 1.92, 12.86),
+			"target": Vector3(11.955, 1.95, 12.86),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/batch1_02_reactor_hall_comms_dp6.png",
+			"pos": Vector3(-4.20, 1.65, -38.10 + z_shift),
+			"target": Vector3(-4.20, 1.65, -36.03 + z_shift),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch1_03_reactor_fire_station_lamp.png",
+			"pos": Vector3(10.45, 2.30, -39.17 + z_shift),
+			"target": Vector3(12.94, 2.30, -39.17 + z_shift),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch1_04_booth_interior_phone_lamps.png",
+			"pos": Vector3(-10.85, 6.25, -53.20 + z_shift),
+			"target": Vector3(-12.90, 6.30, -51.80 + z_shift),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch1_05_elevator_cab_lamp.png",
+			"pos": Vector3(4.55, 1.55, zc + 0.55),
+			"target": Vector3(3.64, 2.52, zc),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 0,
+			"elev_doors": 1.0,
+			"elev_clearance": 1,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch1_06_elevator_f1_room_lamp.png",
+			"pos": Vector3(1.10, 6.60, zc + 0.60),
+			"target": Vector3(-1.00, 8.20, zc),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.20,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_batch3_shots() -> void:
+	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/batch3_01_tk6_cask_flatcar.png",
+			"pos": Vector3(-5.20, 2.35, -60.20 + z_shift),
+			"target": Vector3(-9.50, 2.15, -64.50 + z_shift),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch3_02_mobile_decon_cart.png",
+			"pos": Vector3(4.15, 1.48, -42.05 + z_shift),
+			"target": Vector3(5.80, 0.85, -43.50 + z_shift),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch3_03_pool_dosimeter_pedestal.png",
+			"pos": Vector3(6.45, 1.38, -48.35 + z_shift),
+			"target": Vector3(8.08, 1.15, -47.90 + z_shift),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch3_04_booth_mimic_board.png",
+			"pos": Vector3(-10.50, 6.45, -53.95 + z_shift),
+			"target": Vector3(-12.95, 6.48, -54.50 + z_shift),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch3_05_booth_swivel_chair.png",
+			"pos": Vector3(-12.35, 5.65, -53.20 + z_shift),
+			"target": Vector3(-11.45, 5.10, -55.00 + z_shift),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch3_06_wrench_aframe_rack.png",
+			"pos": Vector3(-6.50, 1.18, -45.35 + z_shift),
+			"target": Vector3(-6.95, 0.85, -47.00 + z_shift),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_batch4_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/batch4_01_workshop_valve_shelving.png",
+			"pos": Vector3(4.65, 1.38, 54.65),
+			"target": Vector3(4.65, 1.05, 57.05),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch4_02_workshop_drums_op5_rack.png",
+			"pos": Vector3(5.35, 1.25, 54.95),
+			"target": Vector3(7.32, 0.62, 55.10),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch4_03_workshop_zip_cabinet_board.png",
+			"pos": Vector3(0.35, 1.38, 53.90),
+			"target": Vector3(-2.15, 1.28, 53.75),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch4_04_turbine_oil_drums.png",
+			"pos": Vector3(9.10, 1.28, 13.65),
+			"target": Vector3(10.92, 0.72, 13.30),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch4_05_mechanics_tool_cart.png",
+			"pos": Vector3(6.20, 1.38, 13.75),
+			"target": Vector3(7.15, 0.68, 12.55),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch4_06_tripod_work_lamp.png",
+			"pos": Vector3(1.55, 2.45, 7.85),
+			"target": Vector3(2.68, 2.15, 9.45),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_batch5_shots() -> void:
+	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/batch5_01_south_rzb04_pk4_lsp.png",
+			"pos": Vector3(-0.45, 1.58, 30.55),
+			"target": Vector3(0.55, 1.56, 33.40),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_02_south_vestibule_board_pull.png",
+			"pos": Vector3(0.35, 1.62, 27.95),
+			"target": Vector3(2.65, 1.58, 27.85),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_03_south_hand_truck_valve.png",
+			"pos": Vector3(0.25, 1.05, 45.05),
+			"target": Vector3(1.62, 0.56, 46.20),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_04_north_rzb04_interlock_lsp.png",
+			"pos": Vector3(0.55, 1.58, -37.25),
+			"target": Vector3(-0.95, 1.58, -41.90),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_05_north_pk4_hydrant.png",
+			"pos": Vector3(-0.15, 1.48, -34.15),
+			"target": Vector3(2.12, 1.38, -32.70),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_06_north_alarm_pull_lsp.png",
+			"pos": Vector3(0.05, 1.62, -49.55),
+			"target": Vector3(2.12, 1.56, -51.50),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_07_turbine_hatch_kit.png",
+			"pos": Vector3(5.75, 1.38, 14.30),
+			"target": Vector3(4.78, 0.22, 12.95),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_08_turbine_hose_and_clock.png",
+			"pos": Vector3(10.05, 1.85, 14.35),
+			"target": Vector3(11.95, 1.82, 14.15),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_09_turbine_pendant_and_lamps.png",
+			"pos": Vector3(-2.35, 3.05, 6.45),
+			"target": Vector3(-3.35, 2.88, 5.58),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_10_banner_lamps_and_reactor_clock.png",
+			"pos": Vector3(0.25, 7.20, -26.40),
+			"target": Vector3(0.0, 7.95, -29.50),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_11_reactor_wall_clock.png",
+			"pos": Vector3(-4.20, 1.88, -37.85 + z_shift),
+			"target": Vector3(-4.20, 1.92, -36.03 + z_shift),
+			"fov": 60.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch5_12_workshop_ceiling_lsp.png",
+			"pos": Vector3(0.75, 2.05, 51.80),
+			"target": Vector3(0.75, 3.30, 53.40),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_batch6_shots() -> void:
+	_qa_stage = 0
+	_qa_warmup = 0
+	_qa_delay_acc = 0.0
+	var ptn1_cam: Vector3 = Vector3(6.50, 2.85, 11.00)
+	var ptn1_tgt: Vector3 = Vector3(7.95, 2.25, 9.75)
+	if aux_ptn1 != null:
+		ptn1_cam = aux_ptn1.to_global(Vector3(-1.45, 2.85, -0.05))
+		ptn1_tgt = aux_ptn1.to_global(Vector3(0.0, 2.22, -1.25))
+
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/batch6_01_k500_beacon_closeup.png",
+			"pos": Vector3(1.45, 5.42, 8.20),
+			"target": Vector3(0.0, 4.95, 6.825),
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_02_k500_trip_lever.png",
+			"pos": Vector3(3.85, 2.92, 4.75),
+			"target": Vector3(2.04, 2.52, 3.72),
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_03_k500_manifold_trees.png",
+			"pos": Vector3(4.05, 3.00, 6.55),
+			"target": Vector3(2.55, 2.85, 3.25),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_04_aux_skid_beacon.png",
+			"pos": ptn1_cam,
+			"target": ptn1_tgt,
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_05_south_security_door.png",
+			"pos": Vector3(0.35, 1.62, 47.45),
+			"target": Vector3(0.15, 1.48, 50.10),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"south_door": 0.0,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_06_south_tech_door.png",
+			"pos": Vector3(-0.35, 1.42, 42.30),
+			"target": Vector3(-2.12, 1.38, 44.00),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_07_north_blast_doors.png",
+			"pos": Vector3(0.35, 1.58, -32.95),
+			"target": Vector3(0.0, 1.45, -30.35),
+			"fov": 66.0,
+			"bh_open": 0.915,
+			"airlock_0": 0.18,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_08_north_tech_door.png",
+			"pos": Vector3(0.25, 1.42, -34.25),
+			"target": Vector3(-2.15, 1.38, -36.00),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_09_elevator_landing_portal.png",
+			"pos": Vector3(0.10, 1.52, -39.95),
+			"target": Vector3(2.25, 1.48, -39.85),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"elev_floor": 0,
+			"elev_doors": 0.0,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_10_elevator_cab_console_interior.png",
+			"pos": Vector3(3.85, 1.46, -40.28),
+			"target": Vector3(3.96, 1.32, -38.80),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 0,
+			"elev_doors": 0.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.20,
+		},
+		{
+			"file": "res://.qa_shots/batch6_11_elevator_cab_doors_open_ceiling.png",
+			"pos": Vector3(4.65, 1.38, -39.25),
+			"target": Vector3(3.20, 1.72, -40.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 0,
+			"elev_doors": 1.0,
+			"delay_sec": 0.20,
 		},
 	]
 	if _qa_shots.size() > 0:

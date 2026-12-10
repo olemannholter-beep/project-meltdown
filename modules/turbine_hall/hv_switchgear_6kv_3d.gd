@@ -15,6 +15,9 @@ extends Node3D
 ##   - 100% analytical Jolt BoxShape3D collision proxies (ZERO trimesh!)
 
 const PATH_SWITCHGEAR_GLB: String = "res://assets/models/turbine_hall/hv_switchgear_6kv.glb"
+const PATH_FUSE_STD_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_standard.glb"
+const PATH_FUSE_K500_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_k500.glb"
+const PATH_CHUTE_GLB: String = "res://assets/models/shared/soviet_fuse_disposal_chute.glb"
 const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
 const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
@@ -1543,72 +1546,29 @@ func _build_five_circuit_fuse_bank() -> void:
 		cart.position = Vector3(0.0, 0.0, fuse_z)
 		bay.add_child(cart)
 
-		var barrel_mi: MeshInstance3D = MeshInstance3D.new()
-		barrel_mi.name = "PorcelainBarrel"
-		var b_cm: CylinderMesh = CylinderMesh.new()
-		b_cm.top_radius = barrel_r
-		b_cm.bottom_radius = barrel_r
-		b_cm.height = barrel_h
-		b_cm.radial_segments = 20
-		barrel_mi.mesh = b_cm
-		barrel_mi.material_override = _mat_porcelain
-		cart.add_child(barrel_mi)
-		var porcelain_parts: Array[MeshInstance3D] = [barrel_mi]
-
-		if is_big:
-			for ry: float in [-0.055, 0.0, 0.055]:
-				var rib_mi: MeshInstance3D = MeshInstance3D.new()
-				rib_mi.name = "BigRib_%d" % int((ry + 0.1) * 100.0)
-				var r_cm: CylinderMesh = CylinderMesh.new()
-				r_cm.top_radius = barrel_r + 0.005
-				r_cm.bottom_radius = barrel_r + 0.005
-				r_cm.height = 0.014
-				r_cm.radial_segments = 20
-				rib_mi.mesh = r_cm
-				rib_mi.material_override = _mat_porcelain
-				rib_mi.position = Vector3(0.0, ry, 0.0)
-				cart.add_child(rib_mi)
-				porcelain_parts.append(rib_mi)
-			var band_mi: MeshInstance3D = MeshInstance3D.new()
-			band_mi.name = "BigHazardBand"
-			var hb_cm: CylinderMesh = CylinderMesh.new()
-			hb_cm.top_radius = barrel_r + 0.002
-			hb_cm.bottom_radius = barrel_r + 0.002
-			hb_cm.height = 0.022
-			hb_cm.radial_segments = 20
-			band_mi.mesh = hb_cm
-			band_mi.material_override = _mat_hazard_yellow
-			band_mi.position = Vector3(0.0, -0.088, 0.0)
-			cart.add_child(band_mi)
-
-		var red_band: MeshInstance3D = MeshInstance3D.new()
-		red_band.name = "RatingBandRed"
-		var rb_cm: CylinderMesh = CylinderMesh.new()
-		rb_cm.top_radius = barrel_r + 0.0018
-		rb_cm.bottom_radius = barrel_r + 0.0018
-		rb_cm.height = 0.016 if is_big else 0.012
-		rb_cm.radial_segments = 18
-		red_band.mesh = rb_cm
-		red_band.material_override = _mat_alarm_red
-		red_band.position = Vector3(0.0, barrel_h * 0.40, 0.0)
-		cart.add_child(red_band)
-
-		for end_s: float in [-1.0, 1.0]:
-			var etag: String = "Bot" if end_s < 0.0 else "Top"
-			var cap_mi: MeshInstance3D = MeshInstance3D.new()
-			cap_mi.name = "BrassCap_%s" % etag
-			var cap_cm: CylinderMesh = CylinderMesh.new()
-			cap_cm.top_radius = barrel_r + 0.003
-			cap_cm.bottom_radius = barrel_r + 0.003
-			cap_cm.height = cap_h
-			cap_cm.radial_segments = 18
-			cap_mi.mesh = cap_cm
-			cap_mi.material_override = _mat_brass
-			cap_mi.position = Vector3(0.0, end_s * (barrel_h * 0.5 + cap_h * 0.45), 0.0)
-			cart.add_child(cap_mi)
+		var porcelain_parts: Array[MeshInstance3D] = []
+		var fuse_path: String = PATH_FUSE_K500_GLB if is_big else PATH_FUSE_STD_GLB
+		var fuse_scene: PackedScene = load(fuse_path) as PackedScene
+		if fuse_scene != null:
+			var finst: Node3D = fuse_scene.instantiate() as Node3D
+			finst.name = "SwitchgearFuseCAD_GLB"
+			finst.scale = Vector3(0.92, 0.80, 0.92) if is_big else Vector3(0.90, 0.72, 0.90)
+			cart.add_child(finst)
+			_apply_fuse_cad_slots(finst, {
+				"porcelain_body": _mat_porcelain,
+				"brass_ferrule": _mat_brass,
+				"copper_blade": _mat_copper,
+				"band_red": _mat_alarm_red,
+				"band_accent": _mat_hazard_yellow if is_big else _mat_bakelite,
+				"cast_iron": _mat_cast_iron,
+			}, porcelain_parts)
+		var barrel_mi: MeshInstance3D = porcelain_parts[0] if not porcelain_parts.is_empty() else MeshInstance3D.new()
+		if porcelain_parts.is_empty():
+			barrel_mi.name = "PorcelainBarrelFallback"
+			cart.add_child(barrel_mi)
 
 		# Pop-out red striker pin (rises when BLOWN!)
-		var striker_base_y: float = barrel_h * 0.5 + cap_h * 0.85
+		var striker_base_y: float = 0.175 if is_big else 0.132
 		var str_mi: MeshInstance3D = MeshInstance3D.new()
 		str_mi.name = "RedStrikerPin"
 		var str_cm: CylinderMesh = CylinderMesh.new()
@@ -1622,7 +1582,7 @@ func _build_five_circuit_fuse_bank() -> void:
 		cart.add_child(str_mi)
 
 		var code_txt: String = "К-500\n250 А" if is_big else "ПК-6\n40 А"
-		var stamp_z: float = (barrel_r + 0.0065) if is_big else (barrel_r + 0.003)
+		var stamp_z: float = (barrel_r + 0.009) if is_big else (barrel_r + 0.005)
 		_add_flush_label(cart, "CartridgeStamp", code_txt, cyrillic, 24 if is_big else 18, 0.00055, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(0.0, 0.0, stamp_z), Vector3.ZERO)
 
 		# Circuit nameplate & glowing status pilot jewel proud on phenolic panel
@@ -1839,24 +1799,30 @@ func _build_spatial_sfx_emitter() -> void:
 		_chute_sfx_player.play()
 
 
+func _apply_fuse_cad_slots(node: Node, slot_map: Dictionary, out_porcelain: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						if key == "porcelain_body":
+							out_porcelain.append(mi)
+						break
+	for ch: Node in node.get_children():
+		_apply_fuse_cad_slots(ch, slot_map, out_porcelain)
+
+
 func _build_fuse_disposal_chute() -> void:
-	## Wall-mounted Soviet steel waste fuse chute (СБРОС БРАКА • ПК-6) beside the 6kV switchgear.
+	## 81-Part Blender 5.3 CAD wall-mounted Soviet steel waste fuse chute (СБРОС БРАКА • ПК-6) beside the 6kV switchgear.
 	var chute: Node3D = Node3D.new()
 	chute.name = "BrokenFuseDisposalChute"
 	chute.position = Vector3(CHUTE_POS_X, 0.0, 0.0)
 	add_child(chute)
-
-	var make_box: Callable = func(p: Node3D, bname: String, bsize: Vector3, bpos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.name = bname
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = bsize
-		mi.mesh = bm
-		mi.material_override = mat
-		mi.position = bpos
-		mi.rotation_degrees = rot_deg
-		p.add_child(mi)
-		return mi
 
 	var mat_throat_dark: StandardMaterial3D = StandardMaterial3D.new()
 	mat_throat_dark.albedo_color = Color("#08090a")
@@ -1864,34 +1830,36 @@ func _build_fuse_disposal_chute() -> void:
 	mat_throat_dark.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_owned_fuse_mats.append(mat_throat_dark)
 
-	# Heavy floor-grounded chute trunk & bolted steel wall backing flange
-	make_box.call(chute, "ChuteTrunkBasePlate", Vector3(0.48, 0.03, 0.28), Vector3(0.0, 0.015, 0.14), _mat_cast_iron)
-	make_box.call(chute, "ChuteTrunkShaft", Vector3(0.42, 0.88, 0.22), Vector3(0.0, 0.44, 0.11), _mat_dark_steel)
-	make_box.call(chute, "ChuteWallBackingPlate", Vector3(0.60, 0.72, 0.025), Vector3(0.0, 1.20, 0.0125), _mat_cast_iron)
-
-	# Sloped intake hopper collar framing a real recessed dark throat opening
-	make_box.call(chute, "HopperSideW", Vector3(0.055, 0.48, 0.28), Vector3(-0.222, 1.18, 0.14), _mat_chipped_green)
-	make_box.call(chute, "HopperSideE", Vector3(0.055, 0.48, 0.28), Vector3(0.222, 1.18, 0.14), _mat_chipped_green)
-	make_box.call(chute, "HopperTopHood", Vector3(0.50, 0.14, 0.29), Vector3(0.0, 1.38, 0.145), _mat_chipped_green)
-	make_box.call(chute, "HopperBottomSill", Vector3(0.50, 0.10, 0.28), Vector3(0.0, 0.98, 0.14), _mat_cast_iron)
-	make_box.call(chute, "HopperHazardLip", Vector3(0.46, 0.038, 0.04), Vector3(0.0, 1.03, 0.275), _mat_hazard_yellow)
-	make_box.call(chute, "ChuteInteriorThroat", Vector3(0.38, 0.30, 0.18), Vector3(0.0, 1.17, 0.11), mat_throat_dark)
+	var chute_scene: PackedScene = load(PATH_CHUTE_GLB) as PackedScene
+	if chute_scene != null:
+		var cinst: Node3D = chute_scene.instantiate() as Node3D
+		cinst.name = "SovietFuseDisposalChuteGLB"
+		chute.add_child(cinst)
+		var unused_porc: Array[MeshInstance3D] = []
+		_apply_fuse_cad_slots(cinst, {
+			"olive_enamel": _mat_chipped_green,
+			"dark_steel": _mat_dark_steel,
+			"cast_iron": _mat_cast_iron,
+			"hazard_yellow": _mat_hazard_yellow,
+			"brass": _mat_brass,
+			"throat_dark": mat_throat_dark,
+		}, unused_porc)
+		var piv_node: Node = cinst.find_child("ChuteFlapPivot", true, false)
+		if piv_node is Node3D:
+			_chute_flap_pivot = piv_node as Node3D
 
 	# Grounded nameplate placard mounted flush onto wall backing above hopper
-	make_box.call(chute, "ChuteSignPlate", Vector3(0.54, 0.14, 0.022), Vector3(0.0, 1.49, 0.024), _mat_bakelite)
+	var sign_mi: MeshInstance3D = MeshInstance3D.new()
+	sign_mi.name = "ChuteSignPlate"
+	var sbm: BoxMesh = BoxMesh.new()
+	sbm.size = Vector3(0.54, 0.14, 0.022)
+	sign_mi.mesh = sbm
+	sign_mi.material_override = _mat_bakelite
+	sign_mi.position = Vector3(0.0, 1.49, 0.024)
+	chute.add_child(sign_mi)
 	var cyrillic: Font = _get_cyrillic_font()
 	_add_flush_label(chute, "ChuteSignTitle", "СБРОС БРАКА  •  ПК-6", cyrillic, 24, 0.00072, Sector84Types.COLOR_HAZARD_YELLOW, Vector3(0.0, 1.515, 0.038), Vector3.ZERO)
 	_add_flush_label(chute, "ChuteSignSub", "ОТРАБОТАННЫЕ ПРЕДОХРАНИТЕЛИ [E]", cyrillic, 16, 0.00056, Sector84Types.COLOR_TRACTOR_PAPER, Vector3(0.0, 1.462, 0.038), Vector3.ZERO)
-
-	# Top-hinged swinging steel chute flap
-	_chute_flap_pivot = Node3D.new()
-	_chute_flap_pivot.name = "ChuteFlapPivot"
-	_chute_flap_pivot.position = Vector3(0.0, 1.315, 0.275)
-	chute.add_child(_chute_flap_pivot)
-	make_box.call(_chute_flap_pivot, "ChuteHingeRod", Vector3(0.42, 0.026, 0.026), Vector3(0.0, 0.0, 0.0), _mat_cast_iron)
-	make_box.call(_chute_flap_pivot, "ChuteFlapLeaf", Vector3(0.38, 0.28, 0.022), Vector3(0.0, -0.14, 0.006), _mat_chipped_green)
-	make_box.call(_chute_flap_pivot, "ChuteFlapStripe", Vector3(0.36, 0.032, 0.026), Vector3(0.0, -0.25, 0.008), _mat_hazard_yellow)
-	make_box.call(_chute_flap_pivot, "ChuteFlapHandle", Vector3(0.18, 0.022, 0.036), Vector3(0.0, -0.21, 0.026), _mat_cast_iron)
 
 	# Layer-1 solid body behind Z = 0.22 so player can't walk through trunk while Layer-2 front collider stays unobstructed
 	var chute_solid: StaticBody3D = StaticBody3D.new()

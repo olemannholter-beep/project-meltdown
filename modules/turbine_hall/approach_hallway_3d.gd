@@ -78,6 +78,16 @@ const PATH_FIRST_AID_GLB: String = "res://assets/models/shared/soviet_first_aid_
 const PATH_BREAKER_SHO4_GLB: String = "res://assets/models/shared/soviet_breaker_cabinet_sho4.glb"
 const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
 const PATH_LEAD_CRATES_GLB: String = "res://assets/models/shared/soviet_lead_sample_crates.glb"
+const PATH_PK4_HYDRANT_GLB: String = "res://assets/models/shared/soviet_fire_hydrant_pk4.glb"
+const PATH_RZB04_PILLAR_GLB: String = "res://assets/models/shared/soviet_rzb04_sensor_pillar.glb"
+const PATH_RZB04_ARCH_GLB: String = "res://assets/models/shared/soviet_rzb04_arch_header.glb"
+const PATH_FIRE_PULL_GLB: String = "res://assets/models/shared/soviet_fire_pull_station.glb"
+const PATH_SAFETY_BOARD_GLB: String = "res://assets/models/shared/soviet_radiation_safety_board.glb"
+const PATH_HAND_TRUCK_VALVE_GLB: String = "res://assets/models/shared/soviet_hand_truck_valve.glb"
+const PATH_LSP_LAMP_GLB: String = "res://assets/models/shared/soviet_lsp_fluorescent_lamp.glb"
+const PATH_TECH_SIDE_DOOR_GLB: String = "res://assets/models/shared/soviet_technical_side_door.glb"
+const PATH_SOUTH_DOOR_FRAME_GLB: String = "res://assets/models/shared/soviet_south_security_door_frame.glb"
+const PATH_SOUTH_DOOR_LEAF_GLB: String = "res://assets/models/shared/soviet_south_security_door_leaf.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
 const SOUTH_DOOR_MAX_DEG: float = 96.0
@@ -1240,7 +1250,7 @@ func _build_overhead_pipes_hvac_and_cable_trays() -> void:
 
 
 func _build_south_entry_door() -> void:
-	# Hero 100+ Part Soviet Bunker Armored Security Bulkhead Door at Z = +50.25 (facing North -Z down corridor!)
+	# Hero 96+109 Part Soviet Bunker Armored Security Bulkhead Door at Z = +50.25 (facing North -Z down corridor!)
 	var door: Node3D = Node3D.new()
 	door.name = "SouthEntrySecurityDoor"
 	door.position = Vector3(0.0, 0.0, Z_CORRIDOR_END - 0.02)
@@ -1248,41 +1258,25 @@ func _build_south_entry_door() -> void:
 
 	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
 
-	# 1. Deeply Recessed 2-Tier Armored Steel Doorframe + Outer Concrete Surround Collar + Beveled Floor Threshold Sill
-	_add_mesh_box(door, "OuterConcreteArchL", Vector3(0.24, 2.74, 0.16), Vector3(-1.02, 1.37, -0.06), _mat_concrete_plinth)
-	_add_mesh_box(door, "OuterConcreteArchR", Vector3(0.24, 2.74, 0.16), Vector3(1.02, 1.37, -0.06), _mat_concrete_plinth)
-	_add_mesh_box(door, "OuterConcreteHeader", Vector3(2.28, 0.24, 0.18), Vector3(0.0, 2.66, -0.07), _mat_concrete_plinth)
-
-	# Heavy dark-iron stepped armor jambs projecting 0.24m proud of wall so leaf sits deeply recessed!
-	_add_mesh_box(door, "ArmorJambOuterL", Vector3(0.18, 2.54, 0.24), Vector3(-0.84, 1.27, -0.12), _mat_door_frame)
-	_add_mesh_box(door, "ArmorJambOuterR", Vector3(0.18, 2.54, 0.24), Vector3(0.84, 1.27, -0.12), _mat_door_frame)
-	_add_mesh_box(door, "ArmorHeaderOuter", Vector3(1.86, 0.18, 0.26), Vector3(0.0, 2.48, -0.13), _mat_door_frame)
-	# Stepped inner rebate jambs & rubber compression seal gasket
-	_add_mesh_box(door, "ArmorRebateL", Vector3(0.06, 2.38, 0.14), Vector3(-0.73, 1.20, -0.08), _mat_cast_iron)
-	_add_mesh_box(door, "ArmorRebateR", Vector3(0.06, 2.38, 0.14), Vector3(0.73, 1.20, -0.08), _mat_cast_iron)
-	_add_mesh_box(door, "ArmorRebateTop", Vector3(1.52, 0.06, 0.14), Vector3(0.0, 2.36, -0.08), _mat_cast_iron)
-	_add_mesh_box(door, "RubberSealGasketL", Vector3(0.018, 2.34, 0.025), Vector3(-0.70, 1.18, -0.125), _mat_rubber)
-	_add_mesh_box(door, "RubberSealGasketR", Vector3(0.018, 2.34, 0.025), Vector3(0.70, 1.18, -0.125), _mat_rubber)
-	_add_mesh_box(door, "RubberSealGasketTop", Vector3(1.42, 0.018, 0.025), Vector3(0.0, 2.33, -0.125), _mat_rubber)
-
-	# Heavy Beveled Steel Floor Threshold Sill with Raised Tread Ribs + Hazard Toe Edge
-	_add_mesh_box(door, "ThresholdSillBase", Vector3(1.88, 0.045, 0.34), Vector3(0.0, 0.0225, -0.16), _mat_cast_iron)
-	_add_mesh_box(door, "ThresholdHazardLip", Vector3(1.84, 0.018, 0.055), Vector3(0.0, 0.012, -0.34), _mat_hazard_yellow)
-	for tr_i: int in range(4):
-		_add_mesh_box(door, "SillTreadRib_%d" % tr_i, Vector3(1.42, 0.010, 0.018), Vector3(0.0, 0.048, -0.08 - float(tr_i) * 0.055), _mat_door_frame)
-
-	# Bolted Triangular Corner Gusset Plates at Upper & Lower Frame Corners
-	for sx: float in [-1.0, 1.0]:
-		var stag: String = "L" if sx < 0.0 else "R"
-		_add_mesh_box(door, "TopCornerGusset_%s" % stag, Vector3(0.24, 0.24, 0.032), Vector3(sx * 0.80, 2.40, -0.245), _mat_cast_iron, Vector3(0.0, 0.0, 45.0))
-		_add_mesh_box(door, "BotCornerGusset_%s" % stag, Vector3(0.20, 0.22, 0.032), Vector3(sx * 0.84, 0.15, -0.245), _mat_cast_iron)
-		# MultiMesh hex bolts down jamb faces & gussets
-		for hy: float in [0.14, 0.45, 0.88, 1.32, 1.76, 2.18, 2.46]:
-			_bolt_xf.append(Transform3D(rot_x90, Vector3(sx * 0.84, hy, Z_CORRIDOR_END - 0.265)))
-		for gx_off: float in [-0.05, 0.05]:
-			_bolt_xf.append(Transform3D(rot_x90, Vector3(sx * 0.78 + gx_off, 2.42, Z_CORRIDOR_END - 0.275)))
-	for hx_b: float in [-0.56, -0.20, 0.20, 0.56]:
-		_bolt_xf.append(Transform3D(rot_x90, Vector3(hx_b, 2.48, Z_CORRIDOR_END - 0.275)))
+	# 1. 96-Part Beveled CAD Armored Doorframe, Concrete Arch, Threshold, Overhead Conduits & East KPP-84 Interlock Box
+	var frame_scene: PackedScene = load(PATH_SOUTH_DOOR_FRAME_GLB) as PackedScene
+	if frame_scene != null:
+		var frame_cad: Node3D = frame_scene.instantiate() as Node3D
+		frame_cad.name = "SouthSecurityDoorFrameCAD"
+		door.add_child(frame_cad)
+		_apply_cad_material_slots(frame_cad, {
+			"concrete_plinth": _mat_concrete_plinth,
+			"forged_steel": _mat_door_frame,
+			"cast_iron": _mat_cast_iron,
+			"rubber_black": _mat_rubber,
+			"tread_plate": _mat_ribbed_steel,
+			"hazard_yellow": _mat_hazard_yellow,
+			"brass": _mat_brass,
+			"armor_door": _mat_armor_door,
+			"bakelite": _mat_bakelite,
+			"jewel_red": _mat_jewel_red,
+			"jewel_amber": _mat_jewel_amber,
+		})
 
 	# 2. Interactive Hinged Armored Steel Door Leaf (pivoting on West barrel hinges at X = -0.73, Z = -0.17)
 	_south_door_pivot = Node3D.new()
@@ -1291,103 +1285,31 @@ func _build_south_entry_door() -> void:
 	door.add_child(_south_door_pivot)
 
 	var hinge_off: Vector3 = Vector3(0.73, 0.0, 0.17)
-	var leaf_iron_bolts: Array[Transform3D] = []
 	var leaf_brass_bolts: Array[Transform3D] = []
 
-	# Multi-Layer Armored Steel Door Leaf split cleanly around the 0.36m x 0.44m see-through viewport!
-	_add_mesh_box(_south_door_pivot, "DoorCorePlate_L", Vector3(0.51, 2.28, 0.085), Vector3(-0.435, 1.18, -0.075) + hinge_off, _mat_armor_door)
-	_add_mesh_box(_south_door_pivot, "DoorCorePlate_R", Vector3(0.51, 2.28, 0.085), Vector3(0.435, 1.18, -0.075) + hinge_off, _mat_armor_door)
-	_add_mesh_box(_south_door_pivot, "DoorCorePlate_B", Vector3(0.36, 1.46, 0.085), Vector3(0.0, 0.77, -0.075) + hinge_off, _mat_armor_door)
-	_add_mesh_box(_south_door_pivot, "DoorCorePlate_T", Vector3(0.36, 0.38, 0.085), Vector3(0.0, 2.13, -0.075) + hinge_off, _mat_armor_door)
+	var leaf_scene: PackedScene = load(PATH_SOUTH_DOOR_LEAF_GLB) as PackedScene
+	if leaf_scene != null:
+		var leaf_cad: Node3D = leaf_scene.instantiate() as Node3D
+		leaf_cad.name = "SouthSecurityDoorLeafCAD"
+		_south_door_pivot.add_child(leaf_cad)
+		_apply_cad_material_slots(leaf_cad, {
+			"armor_door": _mat_armor_door,
+			"enamel_olive": _mat_olive_door,
+			"cast_iron": _mat_cast_iron,
+			"tread_plate": _mat_ribbed_steel,
+			"forged_steel": _mat_door_frame,
+			"brass": _mat_brass,
+			"glass_window": _mat_clear_wire_glass,
+		})
+		_south_door_wheel_pivot = leaf_cad.find_child("SouthDoorWheelPivot", true, false) as Node3D
 
-	# Outer raised armor perimeter stiles & rails on BOTH North (corridor) and South (workshop) faces
-	for face_z: float in [-0.125, -0.025]:
-		var ftag: String = "N" if face_z < -0.075 else "S"
-		_add_mesh_box(_south_door_pivot, "DoorStileL_%s" % ftag, Vector3(0.13, 2.26, 0.042), Vector3(-0.625, 1.18, face_z) + hinge_off, _mat_olive_door)
-		_add_mesh_box(_south_door_pivot, "DoorStileR_%s" % ftag, Vector3(0.13, 2.26, 0.042), Vector3(0.625, 1.18, face_z) + hinge_off, _mat_olive_door)
-		_add_mesh_box(_south_door_pivot, "DoorRailTop_%s" % ftag, Vector3(1.38, 0.14, 0.042), Vector3(0.0, 2.25, face_z) + hinge_off, _mat_olive_door)
-		_add_mesh_box(_south_door_pivot, "DoorRailMid_%s" % ftag, Vector3(1.16, 0.12, 0.036), Vector3(0.0, 1.24, face_z) + hinge_off, _mat_door_frame)
-		_add_mesh_box(_south_door_pivot, "DoorRailLow_%s" % ftag, Vector3(1.16, 0.09, 0.036), Vector3(0.0, 0.56, face_z) + hinge_off, _mat_door_frame)
-	# Riveted Ribbed / Corrugated Cast-Iron Kickplates at Bottom (both sides!)
-	_add_mesh_box(_south_door_pivot, "DoorRibbedKickPlate_N", Vector3(1.26, 0.48, 0.028), Vector3(0.0, 0.28, -0.132) + hinge_off, _mat_ribbed_steel)
-	_add_mesh_box(_south_door_pivot, "DoorRibbedKickPlate_S", Vector3(1.26, 0.48, 0.028), Vector3(0.0, 0.28, -0.018) + hinge_off, _mat_ribbed_steel)
-	for kx: float in [-0.56, -0.28, 0.0, 0.28, 0.56]:
-		leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(kx, 0.48, -0.148) + hinge_off))
-		leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(kx, 0.10, -0.148) + hinge_off))
+	if _south_door_wheel_pivot == null:
+		_south_door_wheel_pivot = Node3D.new()
+		_south_door_wheel_pivot.name = "SouthDoorWheelPivotFallback"
+		_south_door_wheel_pivot.position = Vector3(0.0, 0.90, -0.075) + hinge_off
+		_south_door_pivot.add_child(_south_door_wheel_pivot)
 
-	# 3. 3 Oversized Heavy Cast-Iron Barrel Hinges + Horizontal Bolted Strap Plates (West Edge)
-	for hy: float in [0.40, 1.24, 2.04]:
-		var htag: int = int(hy * 100.0)
-		_add_mesh_cyl(door, "BarrelHingePin_%d" % htag, 0.032, 0.16, Vector3(-0.73, hy, -0.17), _mat_cast_iron, Vector3.ZERO, 14)
-		_add_mesh_cyl(door, "BarrelHingeCapT_%d" % htag, 0.024, 0.022, Vector3(-0.73, hy + 0.09, -0.17), _mat_brass, Vector3.ZERO, 12)
-		_add_mesh_cyl(door, "BarrelHingeCapB_%d" % htag, 0.024, 0.022, Vector3(-0.73, hy - 0.09, -0.17), _mat_brass, Vector3.ZERO, 12)
-		_add_mesh_box(door, "HingeStrapJamb_%d" % htag, Vector3(0.14, 0.11, 0.026), Vector3(-0.82, hy, -0.242), _mat_door_frame)
-		_add_mesh_box(_south_door_pivot, "HingeStrapLeaf_%d" % htag, Vector3(0.42, 0.095, 0.028), Vector3(-0.50, hy, -0.152) + hinge_off, _mat_door_frame)
-		for sbx: float in [-0.62, -0.48, -0.35]:
-			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(sbx, hy, -0.164) + hinge_off))
-
-	# 4. Recessed Wired-Glass Security Viewport (genuinely see-through into warm workshop!) + Both-Side Bezels & Grille
-	for vside: Array in [["N", -0.145], ["S", -0.005]]:
-		var vtag: String = str(vside[0])
-		var vz: float = float(vside[1])
-		_add_mesh_box(_south_door_pivot, "ViewportBezelT_%s" % vtag, Vector3(0.48, 0.06, 0.042), Vector3(0.0, 1.97, vz) + hinge_off, _mat_door_frame)
-		_add_mesh_box(_south_door_pivot, "ViewportBezelB_%s" % vtag, Vector3(0.48, 0.06, 0.042), Vector3(0.0, 1.47, vz) + hinge_off, _mat_door_frame)
-		_add_mesh_box(_south_door_pivot, "ViewportBezelL_%s" % vtag, Vector3(0.06, 0.44, 0.042), Vector3(-0.21, 1.72, vz) + hinge_off, _mat_door_frame)
-		_add_mesh_box(_south_door_pivot, "ViewportBezelR_%s" % vtag, Vector3(0.06, 0.44, 0.042), Vector3(0.21, 1.72, vz) + hinge_off, _mat_door_frame)
-	_add_mesh_box(_south_door_pivot, "ViewportGlass", Vector3(0.36, 0.44, 0.014), Vector3(0.0, 1.72, -0.075) + hinge_off, _mat_clear_wire_glass)
-	# Crisscross bolted steel security grille bars cleanly proud on both sides of the wired glass
-	for gz_off: float in [-0.158, 0.008]:
-		var gtag: String = "N" if gz_off < -0.05 else "S"
-		for gvx: float in [-0.09, 0.09]:
-			_add_mesh_cyl(_south_door_pivot, "GrilleBarV_%s_%d" % [gtag, int(gvx * 100.0)], 0.0085, 0.45, Vector3(gvx, 1.72, gz_off) + hinge_off, _mat_dark_steel, Vector3.ZERO, 8)
-		for ghy: float in [1.60, 1.84]:
-			_add_mesh_cyl(_south_door_pivot, "GrilleBarH_%s_%d" % [gtag, int(ghy * 100.0)], 0.0085, 0.38, Vector3(0.0, ghy, gz_off) + hinge_off, _mat_dark_steel, Vector3(0.0, 0.0, 90.0), 8)
-	for vbx: float in [-0.21, 0.0, 0.21]:
-		for vby: float in [1.47, 1.97]:
-			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(vbx, vby, -0.172) + hinge_off))
-
-	# 5. Industrial Lever Handle + Deadbolt Escutcheon + Secondary Rotating Spoked Dogging Wheel (North & South!)
-	_add_mesh_box(_south_door_pivot, "LockEscutcheonBack", Vector3(0.11, 0.34, 0.028), Vector3(0.54, 1.06, -0.148) + hinge_off, _mat_door_frame)
-	_add_mesh_box(_south_door_pivot, "LockEscutcheonBrass", Vector3(0.08, 0.28, 0.018), Vector3(0.54, 1.06, -0.165) + hinge_off, _mat_brass)
-	_add_mesh_cyl(_south_door_pivot, "DeadboltCylinder", 0.022, 0.032, Vector3(0.54, 1.14, -0.178) + hinge_off, _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cyl(_south_door_pivot, "LeverSpindle", 0.020, 0.22, Vector3(0.54, 1.01, -0.075) + hinge_off, _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_box(_south_door_pivot, "LeverGripArm", Vector3(0.19, 0.030, 0.030), Vector3(0.45, 1.01, -0.220) + hinge_off, _mat_brass)
-	# Workshop-side matching brass handle + escutcheon
-	_add_mesh_box(_south_door_pivot, "RearLockEscutcheonBack", Vector3(0.11, 0.34, 0.028), Vector3(0.54, 1.06, -0.002) + hinge_off, _mat_door_frame)
-	_add_mesh_box(_south_door_pivot, "RearLockEscutcheonBrass", Vector3(0.08, 0.28, 0.018), Vector3(0.54, 1.06, 0.015) + hinge_off, _mat_brass)
-	_add_mesh_box(_south_door_pivot, "RearLeverGripArm", Vector3(0.19, 0.030, 0.030), Vector3(0.45, 1.01, 0.055) + hinge_off, _mat_brass)
-
-	# Rotating Spoked Steel Locking Dogging Wheel (both North & South sides under _south_door_wheel_pivot!)
-	_south_door_wheel_pivot = Node3D.new()
-	_south_door_wheel_pivot.name = "SouthDoorWheelPivot"
-	_south_door_wheel_pivot.position = Vector3(0.0, 0.90, -0.075) + hinge_off
-	_south_door_pivot.add_child(_south_door_wheel_pivot)
-	_add_mesh_cyl(_south_door_wheel_pivot, "DoggingShaft", 0.048, 0.26, Vector3.ZERO, _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 14)
-	var dw_tm: TorusMesh = TorusMesh.new()
-	dw_tm.inner_radius = 0.155
-	dw_tm.outer_radius = 0.185
-	dw_tm.rings = 24
-	dw_tm.ring_segments = 10
-	for w_z: Array in [["N", -0.130], ["S", 0.130]]:
-		var wtag: String = str(w_z[0])
-		var wz: float = float(w_z[1])
-		var dw_mi: MeshInstance3D = MeshInstance3D.new()
-		dw_mi.name = "SouthDoorDoggingWheel_%s" % wtag
-		dw_mi.mesh = dw_tm
-		dw_mi.material_override = _mat_cast_iron
-		dw_mi.position = Vector3(0.0, 0.0, wz)
-		dw_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		_south_door_wheel_pivot.add_child(dw_mi)
-		for sp_i: int in range(5):
-			var sa: float = TAU * float(sp_i) / 5.0
-			_add_mesh_box(_south_door_wheel_pivot, "DogSpoke_%s_%d" % [wtag, sp_i], Vector3(0.16, 0.022, 0.022), Vector3(cos(sa) * 0.08, sin(sa) * 0.08, wz), _mat_cast_iron, Vector3(0.0, 0.0, rad_to_deg(sa)))
-
-	# 6. Overhead Hydraulic Door Closer Mount on Leaf & Header Shoe
-	_add_mesh_box(_south_door_pivot, "CloserMountPlate", Vector3(0.36, 0.095, 0.022), Vector3(-0.32, 2.26, -0.148) + hinge_off, _mat_door_frame)
-	_add_mesh_cyl(_south_door_pivot, "CloserCylinder", 0.036, 0.28, Vector3(-0.32, 2.26, -0.188) + hinge_off, _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 14)
-	_add_mesh_box(door, "CloserHeaderShoe", Vector3(0.14, 0.06, 0.05), Vector3(0.08, 2.44, -0.248), _mat_cast_iron)
-
-	# 7. Illuminated Overhead НББ Caged Door-Status Pilot Lamps + East Interlock Keycard Box + Armored Conduits
+	# 7. Illuminated Overhead НББ Caged Door-Status Pilot Lamps mounted onto CAD pilot conduit stubs
 	var lamp_cage: Node3D = Node3D.new()
 	lamp_cage.name = "SouthDoorPilotLampCage"
 	lamp_cage.position = Vector3(0.0, 3.00, -0.002)
@@ -1396,34 +1318,9 @@ func _build_south_entry_door() -> void:
 	var sd_globe_amb: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#b87c14"), Color("#ffb000"), 1.15, 0.90)
 	_spawn_bulkhead_cage_lamp(lamp_cage, "SouthDoorPilotRedGLB", Vector3(-0.115, 0.0, 0.0), Vector3(0.0, 180.0, 0.0), Vector3(0.80, 0.80, 0.80), sd_globe_red)
 	_spawn_bulkhead_cage_lamp(lamp_cage, "SouthDoorPilotAmberGLB", Vector3(0.115, 0.0, 0.0), Vector3(0.0, 180.0, 0.0), Vector3(0.80, 0.80, 0.80), sd_globe_amb)
-	for lx_p: float in [-0.115, 0.115]:
-		var ltag: String = "W" if lx_p < 0.0 else "E"
-		_add_mesh_cyl(lamp_cage, "PilotGlandStub_%s" % ltag, 0.010, 0.075, Vector3(lx_p, 0.148, -0.018), _mat_door_frame, Vector3.ZERO, 8)
-		_add_mesh_sphere(lamp_cage, "PilotElbow_%s" % ltag, 0.015, Vector3(lx_p, 0.185, -0.018), _mat_cast_iron, 8)
-	_add_mesh_cyl(lamp_cage, "PilotCrossConduit", 0.010, 0.23, Vector3(0.0, 0.185, -0.018), _mat_door_frame, Vector3(0.0, 0.0, 90.0), 8)
-	_add_mesh_box(lamp_cage, "PilotTJunction", Vector3(0.056, 0.056, 0.044), Vector3(0.0, 0.185, -0.018), _mat_cast_iron)
-	_add_mesh_cyl(door, "PilotConduitUp", 0.014, 0.50, Vector3(0.0, 3.43, -0.020), _mat_door_frame, Vector3.ZERO, 10)
-
-	# East Interlock Control Box ("КПП-84") beside South door jamb
-	var ilock: Node3D = Node3D.new()
-	ilock.name = "SouthDoorInterlockBox"
-	ilock.position = Vector3(1.24, 1.38, -0.08)
-	door.add_child(ilock)
-	_add_mesh_box(ilock, "InterlockBackplate", Vector3(0.32, 0.44, 0.025), Vector3(0.0, 0.0, 0.055), _mat_door_frame)
-	_add_mesh_box(ilock, "InterlockBody", Vector3(0.26, 0.36, 0.11), Vector3.ZERO, _mat_armor_door)
-	_add_mesh_box(ilock, "InterlockBezel", Vector3(0.23, 0.33, 0.022), Vector3(0.0, 0.0, -0.052), _mat_dark_steel)
-	_add_mesh_box(ilock, "InterlockSlot", Vector3(0.14, 0.032, 0.025), Vector3(0.0, -0.08, -0.058), _mat_bakelite)
-	_add_mesh_sphere(ilock, "InterlockRedJewel", 0.020, Vector3(-0.05, 0.09, -0.062), _mat_jewel_red, 10)
-	_add_mesh_sphere(ilock, "InterlockGreenJewel", 0.020, Vector3(0.05, 0.09, -0.062), _mat_jewel_amber, 10)
-	_add_mesh_cyl(ilock, "InterlockGlandTop", 0.022, 0.036, Vector3(0.08, 0.195, 0.03), _mat_brass, Vector3.ZERO, 10)
-	_add_mesh_cyl(ilock, "InterlockGlandBot", 0.022, 0.036, Vector3(-0.08, -0.195, 0.03), _mat_brass, Vector3.ZERO, 10)
-	_add_mesh_cyl(ilock, "InterlockConduitRiser", 0.015, 2.15, Vector3(0.08, 1.27, 0.03), _mat_door_frame, Vector3.ZERO, 10)
-	_add_mesh_cyl(ilock, "InterlockConduitDrop", 0.015, 1.22, Vector3(-0.08, -0.80, 0.03), _mat_door_frame, Vector3.ZERO, 10)
-	for icy: float in [0.58, 1.35, 2.02]:
-		_add_mesh_box(ilock, "InterlockClamp_%d" % int(icy * 100.0), Vector3(0.056, 0.026, 0.036), Vector3(0.08, icy, 0.042), _mat_cast_iron)
 
 	# 8. Flush Stamped Metal Plaques (leaf plaques mounted to _south_door_pivot with leaf-local brass rivets!)
-	_add_plaque_with_text(door, "CorridorElevationPlaque", Vector3(0.0, 2.66, -0.155), Vector3(0.0, 180.0, 0.0), 1.62, 0.28, "SECTOR 84  •  CORRIDOR", "КОРИДОР БЛОКА №4  •  ОТМ. +12.500", Color("#ffb000"), true)
+	_add_plaque_with_text(door, "CorridorElevationPlaque", Vector3(0.0, 2.74, -0.172), Vector3(0.0, 180.0, 0.0), 1.62, 0.28, "SECTOR 84  •  CORRIDOR", "КОРИДОР БЛОКА №4  •  ОТМ. +12.500", Color("#ffb000"), true)
 	_add_plaque_with_text(door, "DirectionPlaqueWest", Vector3(-1.44, 1.92, 0.02), Vector3(0.0, 180.0, 0.0), 0.78, 0.22, "МАШИННЫЙ ЗАЛ", "ТУРБИНА К-500  ↑", Color("#e6dec3"), false)
 
 	var leaf_plaque_pos_n: Vector3 = Vector3(0.0, 2.12, -0.148) + hinge_off
@@ -1435,8 +1332,7 @@ func _build_south_entry_door() -> void:
 			leaf_brass_bolts.append(Transform3D(rot_x90, leaf_plaque_pos_n + Vector3(sx_r * (0.48 - 0.018), sy_r * (0.09 - 0.018), -0.024)))
 			leaf_brass_bolts.append(Transform3D(rot_x90, leaf_plaque_pos_s + Vector3(sx_r * (0.48 - 0.018), sy_r * (0.09 - 0.018), 0.024)))
 
-	# Batch all leaf bolts directly under _south_door_pivot so they rotate cleanly with the door!
-	_spawn_local_bolt_mm(_south_door_pivot, "SouthDoorLeafIronBoltsMM", leaf_iron_bolts, _mat_cast_iron)
+	# Batch all leaf plaque rivets directly under _south_door_pivot so they rotate cleanly with the door!
 	_spawn_local_bolt_mm(_south_door_pivot, "SouthDoorLeafBrassBoltsMM", leaf_brass_bolts, _mat_brass)
 
 	# 9. Analytical Jolt Leaf Proxy (AnimatableBody3D) + Layer-2 Wheel Body + Occluder + Spatial Audio
@@ -2166,6 +2062,13 @@ func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
 		_apply_cad_material_slots(ch, slot_map)
 
 
+func _disable_shadows_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
+
+
 func _make_clearcoat_glass_mat(
 	albedo: Color,
 	em_col: Color = Color.BLACK,
@@ -2241,75 +2144,50 @@ func _build_dosimetry_portal_rzb04() -> void:
 	_add_mesh_box(rzb, "FloorThresholdBarN", Vector3(2.60, 0.020, 0.06), Vector3(0.0, 0.010, -0.57), _mat_hazard_yellow)
 	_add_mesh_box(rzb, "FloorThresholdBarS", Vector3(2.60, 0.020, 0.06), Vector3(0.0, 0.010, 0.57), _mat_hazard_yellow)
 
-	# Twin Soviet steel sensor pillars at X = ±1.44m (proxy width 0.36 -> inner edge ±1.26m -> 100% clear |X|<=1.25m!)
-	var louver_xfs: Array[Transform3D] = []
+	# Twin CAD РЗБ-04 sensor pillars at X = ±1.44m + CAD arch header (100% clear |X|<=1.20m center aisle!)
+	var rzb_pillar_scene: PackedScene = load(PATH_RZB04_PILLAR_GLB) as PackedScene
+	var rzb_arch_scene: PackedScene = load(PATH_RZB04_ARCH_GLB) as PackedScene
+	var rzb_slots: Dictionary = {
+		"cast_iron": _mat_cast_iron,
+		"forged_steel": _mat_door_frame,
+		"chrome_bezel": _mat_stainless,
+		"brass": _mat_brass,
+		"enamel_olive": _mat_dado_green,
+		"galvanized_steel": _mat_galvanized,
+		"hazard_yellow": _mat_hazard_yellow,
+		"bakelite": _mat_bakelite,
+		"rubber_black": _mat_rubber,
+		"glass_window": _mat_clear_wire_glass,
+		"jewel_green": _mat_jewel_green,
+		"jewel_amber": _mat_jewel_amber,
+		"meter_dial": mat_dial_a,
+	}
 	for side_sign: float in [-1.0, 1.0]:
 		var px: float = side_sign * 1.44
 		var tag: String = "W" if side_sign < 0.0 else "E"
-		_add_mesh_box(rzb, "PillarBase_%s" % tag, Vector3(0.46, 0.07, 0.58), Vector3(px, 0.035, 0.0), _mat_cast_iron)
-		_add_mesh_box(rzb, "PillarColumn_%s" % tag, Vector3(0.34, 2.38, 0.44), Vector3(px, 1.22, 0.0), _mat_dado_green)
-		for cx_c: float in [-0.165, 0.165]:
-			for cz_c: float in [-0.215, 0.215]:
-				_add_mesh_box(rzb, "PillarCorner_%s_%d_%d" % [tag, int(cx_c * 100), int(cz_c * 100)], Vector3(0.038, 2.34, 0.038), Vector3(px + cx_c, 1.22, cz_c), _mat_door_frame)
-				_bolt_xf.append(Transform3D(Basis.IDENTITY, Vector3(px + cx_c * 1.15, 0.078, 34.0 + cz_c * 1.15)))
-		_add_mesh_box(rzb, "HandProbeRecess_%s" % tag, Vector3(0.04, 0.34, 0.24), Vector3(px - side_sign * 0.165, 1.04, 0.0), _mat_stainless)
-		_add_mesh_box(rzb, "SensorWindowFrame_%s" % tag, Vector3(0.045, 1.48, 0.28), Vector3(px - side_sign * 0.172, 1.18, 0.0), _mat_door_frame)
-		_add_mesh_box(rzb, "SensorDarkCavity_%s" % tag, Vector3(0.02, 1.40, 0.23), Vector3(px - side_sign * 0.185, 1.18, 0.0), _mat_bakelite)
-		for li: int in range(16):
-			var ly: float = 0.56 + float(li) * 0.082
-			var tilt: float = -0.35 * side_sign
-			louver_xfs.append(Transform3D(Basis(Vector3.FORWARD, tilt), Vector3(px - side_sign * 0.194, ly, 34.0)))
-		# Both North and South facing analog micro-Roentgen dials + status jewels (visible from BOTH approaches!)
-		for z_face: float in [-1.0, 1.0]:
-			var ftag: String = "N" if z_face < 0.0 else "S"
-			_add_mesh_box(rzb, "DialHousing_%s_%s" % [tag, ftag], Vector3(0.22, 0.18, 0.04), Vector3(px, 1.62, z_face * 0.23), _mat_bakelite)
-			var df_mi: MeshInstance3D = MeshInstance3D.new()
-			df_mi.name = "DialFace_%s_%s" % [tag, ftag]
-			var dqm: QuadMesh = QuadMesh.new()
-			dqm.size = Vector2(0.18, 0.14)
-			df_mi.mesh = dqm
-			df_mi.material_override = mat_dial_a
-			df_mi.position = Vector3(px, 1.62, z_face * 0.252)
-			if z_face < 0.0:
-				df_mi.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-			rzb.add_child(df_mi)
-			_add_mesh_cyl(rzb, "JewelBezelG_%s_%s" % [tag, ftag], 0.025, 0.016, Vector3(px - 0.05, 1.82, z_face * 0.226), _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
-			_add_mesh_cyl(rzb, "JewelBezelA_%s_%s" % [tag, ftag], 0.025, 0.016, Vector3(px + 0.05, 1.82, z_face * 0.226), _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
-			_add_mesh_sphere(rzb, "JewelGreen_%s_%s" % [tag, ftag], 0.018, Vector3(px - 0.05, 1.82, z_face * 0.236), _mat_jewel_green, 10)
-			_add_mesh_sphere(rzb, "JewelAmber_%s_%s" % [tag, ftag], 0.018, Vector3(px + 0.05, 1.82, z_face * 0.236), _mat_jewel_amber, 10)
-		# Overhead junction box & steel conduit anchoring cleanly to ceiling
-		_add_mesh_box(rzb, "TopJunctionBox_%s" % tag, Vector3(0.24, 0.16, 0.24), Vector3(px, 2.86, 0.0), _mat_cast_iron)
-		_add_mesh_cyl(rzb, "TopConduitRiser_%s" % tag, 0.020, 0.85, Vector3(px, 3.28, 0.0), _mat_door_frame, Vector3.ZERO, 10)
-		_add_box_proxy("DosimetryPillarProxy_%s" % tag, Vector3(0.36, 2.45, 0.52), Vector3(px, 1.225, 34.00))
+		if rzb_pillar_scene != null:
+			var p_inst: Node3D = rzb_pillar_scene.instantiate() as Node3D
+			p_inst.name = "RZB04SensorPillarGLB_%s" % tag
+			p_inst.position = Vector3(px, 0.0, 0.0)
+			p_inst.rotation_degrees = Vector3(0.0, 180.0 if side_sign < 0.0 else 0.0, 0.0)
+			rzb.add_child(p_inst)
+			_apply_cad_material_slots(p_inst, rzb_slots)
+		_add_box_proxy("DosimetryPillarProxy_%s" % tag, Vector3(0.38, 2.50, 0.54), Vector3(px, 1.25, 34.00))
 
-	if not louver_xfs.is_empty():
-		var mmi_l: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		mmi_l.name = "DosimetryGeigerLouversMM"
-		var mm_l: MultiMesh = MultiMesh.new()
-		mm_l.transform_format = MultiMesh.TRANSFORM_3D
-		var bm_l: BoxMesh = BoxMesh.new()
-		bm_l.size = Vector3(0.016, 0.024, 0.22)
-		mm_l.mesh = bm_l
-		mm_l.instance_count = louver_xfs.size()
-		for i: int in range(louver_xfs.size()):
-			mm_l.set_instance_transform(i, louver_xfs[i])
-		mmi_l.multimesh = mm_l
-		mmi_l.material_override = _mat_galvanized
-		add_child(mmi_l)
-
-	# Overhead Dosimetry Portal Arch Header (Y = 2.44..2.84m) + Caged Overhead Pass/Alarm Beacons + Flush Plaques
-	_add_mesh_box(rzb, "PortalArchBridge", Vector3(3.26, 0.38, 0.50), Vector3(0.0, 2.61, 0.0), _mat_dado_green)
-	_add_mesh_box(rzb, "PortalArchTopCap", Vector3(3.30, 0.045, 0.54), Vector3(0.0, 2.81, 0.0), _mat_door_frame)
-	_add_mesh_box(rzb, "PortalArchStripe", Vector3(3.28, 0.07, 0.52), Vector3(0.0, 2.44, 0.0), _mat_hazard_yellow)
-	# Twin overhead НББ caged status beacons atop arch header (green OK / red alarm, base flush at Y = 2.832!)
+	if rzb_arch_scene != null:
+		var arch_inst: Node3D = rzb_arch_scene.instantiate() as Node3D
+		arch_inst.name = "RZB04ArchHeaderGLB"
+		rzb.add_child(arch_inst)
+		_apply_cad_material_slots(arch_inst, rzb_slots)
+	# Twin overhead НББ caged status beacons atop arch header (green OK / red alarm, base flush at Y = 2.825)
 	var rzb_globe_grn: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#1e9c44"), Color("#24cc55"), 1.18, 0.90)
 	var rzb_globe_red: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#a81c18"), Color("#ff2a2a"), 1.22, 0.90)
 	for bs: float in [-1.0, 1.0]:
 		var btag: String = "W" if bs < 0.0 else "E"
 		var gmat: Material = rzb_globe_grn if bs < 0.0 else rzb_globe_red
-		_spawn_bulkhead_cage_lamp(rzb, "PortalBeaconCageLamp_%s" % btag, Vector3(bs * 1.02, 2.832, 0.0), Vector3(-90.0, 0.0, 0.0), Vector3(0.82, 0.82, 0.82), gmat)
-	_add_plaque_with_text(rzb, "DosimetryHeaderPlaque_S", Vector3(0.0, 2.63, 0.255), Vector3.ZERO, 1.68, 0.26, "КОНТРОЛЬ РАДИАЦИИ", "РАДИОМЕТР  РЗБ-04  •  НОРМА", Color("#ffb000"), false)
-	_add_plaque_with_text(rzb, "DosimetryHeaderPlaque_N", Vector3(0.0, 2.63, -0.255), Vector3(0.0, 180.0, 0.0), 1.68, 0.26, "КОНТРОЛЬ РАДИАЦИИ", "ВЫХОД К МАШИННОМУ ЗАЛУ", Color("#ffb000"), false)
+		_spawn_bulkhead_cage_lamp(rzb, "PortalBeaconCageLamp_%s" % btag, Vector3(bs * 1.02, 2.825, 0.0), Vector3(-90.0, 0.0, 0.0), Vector3(0.82, 0.82, 0.82), gmat)
+	_add_plaque_with_text(rzb, "DosimetryHeaderPlaque_S", Vector3(0.0, 2.63, 0.252), Vector3.ZERO, 1.68, 0.26, "КОНТРОЛЬ РАДИАЦИИ", "РАДИОМЕТР  РЗБ-04  •  НОРМА", Color("#ffb000"), false)
+	_add_plaque_with_text(rzb, "DosimetryHeaderPlaque_N", Vector3(0.0, 2.63, -0.252), Vector3(0.0, 180.0, 0.0), 1.68, 0.26, "КОНТРОЛЬ РАДИАЦИИ", "ВЫХОД К МАШИННОМУ ЗАЛУ", Color("#ffb000"), false)
 
 
 func _build_technical_side_doors() -> void:
@@ -2340,74 +2218,24 @@ func _build_technical_side_doors() -> void:
 		d_node.position = Vector3(wx, 0.0, wz)
 		doors_root.add_child(d_node)
 
-		# 1. Deeply Recessed 2-Tier Armored Steel Doorframe (projects 0.16m cleanly from wall!)
-		_add_mesh_box(d_node, "FramePostN", Vector3(0.16, 2.34, 0.14), Vector3(face_dir * 0.08, 1.17, -0.62), _mat_door_frame)
-		_add_mesh_box(d_node, "FramePostS", Vector3(0.16, 2.34, 0.14), Vector3(face_dir * 0.08, 1.17, 0.62), _mat_door_frame)
-		_add_mesh_box(d_node, "FrameHeader", Vector3(0.18, 0.15, 1.40), Vector3(face_dir * 0.09, 2.31, 0.0), _mat_door_frame)
-		# Inner rebate stop & threshold sill plate
-		_add_mesh_box(d_node, "FrameRebateN", Vector3(0.08, 2.22, 0.05), Vector3(face_dir * 0.05, 1.11, -0.535), _mat_cast_iron)
-		_add_mesh_box(d_node, "FrameRebateS", Vector3(0.08, 2.22, 0.05), Vector3(face_dir * 0.05, 1.11, 0.535), _mat_cast_iron)
-		_add_mesh_box(d_node, "FrameRebateTop", Vector3(0.08, 0.05, 1.12), Vector3(face_dir * 0.05, 2.21, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "ThresholdSill", Vector3(0.22, 0.036, 1.38), Vector3(face_dir * 0.10, 0.018, 0.0), _mat_cast_iron)
-		_add_mesh_box(d_node, "ThresholdHazard", Vector3(0.04, 0.016, 1.34), Vector3(face_dir * 0.21, 0.008, 0.0), _mat_hazard_yellow)
-
-		# Bolted Corner Gusset Plates & Jamb Hex-Bolt Rows
-		for zs: float in [-1.0, 1.0]:
-			var ztag: String = "N" if zs < 0.0 else "S"
-			_add_mesh_box(d_node, "TopGusset_%s" % ztag, Vector3(0.028, 0.18, 0.18), Vector3(face_dir * 0.168, 2.24, zs * 0.58), _mat_cast_iron, Vector3(45.0, 0.0, 0.0))
-			_add_mesh_box(d_node, "BotGusset_%s" % ztag, Vector3(0.028, 0.18, 0.16), Vector3(face_dir * 0.168, 0.12, zs * 0.62), _mat_cast_iron)
-			for jy: float in [0.16, 0.56, 1.04, 1.52, 1.98, 2.30]:
-				_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.172, jy, wz + zs * 0.62)))
-		for hz_b: float in [-0.36, 0.0, 0.36]:
-			_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.188, 2.31, wz + hz_b)))
-
-		# 2. Multi-Layer Armored Recessed Door Leaf + Welded Stiles/Rails + Riveted Ribbed Steel Kickplate
-		_add_mesh_box(d_node, "DoorLeafCore", Vector3(0.065, 2.18, 1.04), Vector3(face_dir * 0.045, 1.11, 0.0), _mat_armor_door)
-		_add_mesh_box(d_node, "DoorStileN", Vector3(0.032, 2.16, 0.10), Vector3(face_dir * 0.088, 1.11, -0.47), _mat_olive_door)
-		_add_mesh_box(d_node, "DoorStileS", Vector3(0.032, 2.16, 0.10), Vector3(face_dir * 0.088, 1.11, 0.47), _mat_olive_door)
-		_add_mesh_box(d_node, "DoorRailTop", Vector3(0.032, 0.12, 1.04), Vector3(face_dir * 0.088, 2.13, 0.0), _mat_olive_door)
-		_add_mesh_box(d_node, "DoorRailMid", Vector3(0.030, 0.10, 0.88), Vector3(face_dir * 0.086, 1.18, 0.0), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorKickPlate", Vector3(0.022, 0.40, 0.96), Vector3(face_dir * 0.094, 0.24, 0.0), _mat_ribbed_steel)
-		for kz: float in [-0.40, -0.14, 0.14, 0.40]:
-			_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.112, 0.40, wz + kz)))
-			_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.112, 0.08, wz + kz)))
-
-		# 3. 3 Heavy Cast-Iron Barrel Hinges + Bolted Strap Plates spanning jamb to leaf
-		for hy: float in [0.40, 1.14, 1.88]:
-			var htag: int = int(hy * 100.0)
-			_add_mesh_cyl(d_node, "DoorHinge_%d" % htag, 0.024, 0.12, Vector3(face_dir * 0.125, hy, -0.54), _mat_cast_iron, Vector3.ZERO, 12)
-			_add_mesh_cyl(d_node, "DoorHingePin_%d" % htag, 0.016, 0.145, Vector3(face_dir * 0.125, hy, -0.54), _mat_brass, Vector3.ZERO, 10)
-			_add_mesh_box(d_node, "HingeStrap_%d" % htag, Vector3(0.022, 0.075, 0.30), Vector3(face_dir * 0.108, hy, -0.37), _mat_door_frame)
-			for sbz: float in [-0.45, -0.35, -0.26]:
-				_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.126, hy, wz + sbz)))
-
-		# 4. Recessed Wired-Glass Viewport with HOLLOW 4-Piece Bolted Steel Bezel + Security Grille + Warm Depth Backing
-		_add_mesh_box(d_node, "DoorWindowBezelT", Vector3(0.044, 0.05, 0.36), Vector3(face_dir * 0.102, 1.795, 0.0), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorWindowBezelB", Vector3(0.044, 0.05, 0.36), Vector3(face_dir * 0.102, 1.405, 0.0), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorWindowBezelN", Vector3(0.044, 0.34, 0.05), Vector3(face_dir * 0.102, 1.60, -0.155), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorWindowBezelS", Vector3(0.044, 0.34, 0.05), Vector3(face_dir * 0.102, 1.60, 0.155), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorWindowBackGlow", Vector3(0.012, 0.34, 0.26), Vector3(face_dir * 0.088, 1.60, 0.0), _mat_interior_amber_glow)
-		_add_mesh_box(d_node, "DoorWindowGlass", Vector3(0.014, 0.34, 0.26), Vector3(face_dir * 0.112, 1.60, 0.0), _mat_wire_glass)
-		for gvz: float in [-0.065, 0.065]:
-			_add_mesh_cyl(d_node, "SideGrilleV_%d" % int(gvz * 1000.0), 0.007, 0.35, Vector3(face_dir * 0.128, 1.60, gvz), _mat_dark_steel, Vector3.ZERO, 8)
-		for ghy: float in [1.51, 1.69]:
-			_add_mesh_cyl(d_node, "SideGrilleH_%d" % int(ghy * 100.0), 0.007, 0.27, Vector3(face_dir * 0.128, ghy, 0.0), _mat_dark_steel, Vector3(90.0, 0.0, 0.0), 8)
-		for vbz: float in [-0.155, 0.155]:
-			for vby: float in [1.405, 1.795]:
-				_bolt_xf.append(Transform3D(rot_z90, Vector3(wx + face_dir * 0.130, vby, wz + vbz)))
-
-		# 5. Industrial Cast-Brass Lever Handle + Deadbolt Cylinder + Wear Push-Plate
-		_add_mesh_box(d_node, "DoorLockBack", Vector3(0.022, 0.28, 0.095), Vector3(face_dir * 0.106, 1.04, 0.42), _mat_door_frame)
-		_add_mesh_box(d_node, "DoorLockEscutcheon", Vector3(0.016, 0.23, 0.068), Vector3(face_dir * 0.118, 1.04, 0.42), _mat_brass)
-		_add_mesh_cyl(d_node, "DoorDeadbolt", 0.018, 0.028, Vector3(face_dir * 0.126, 1.11, 0.42), _mat_brass, Vector3(0.0, 0.0, 90.0), 12)
-		_add_mesh_cyl(d_node, "DoorLeverNeck", 0.016, 0.055, Vector3(face_dir * 0.138, 1.00, 0.42), _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 10)
-		_add_mesh_box(d_node, "DoorHandle", Vector3(0.026, 0.026, 0.15), Vector3(face_dir * 0.162, 1.00, 0.36), _mat_brass)
-
-		# 6. Detailed Overhead Hydraulic Door Closer (Cylinder + Articulated Scissor Linkage + Header Bracket)
-		_add_mesh_box(d_node, "CloserPlate", Vector3(0.018, 0.08, 0.28), Vector3(face_dir * 0.108, 2.13, -0.24), _mat_door_frame)
-		_add_mesh_cyl(d_node, "DoorCloserBody", 0.030, 0.24, Vector3(face_dir * 0.142, 2.13, -0.24), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 12)
-		_add_mesh_box(d_node, "DoorCloserArmA", Vector3(0.018, 0.018, 0.25), Vector3(face_dir * 0.158, 2.20, -0.14), _mat_dark_steel, Vector3(12.0, 18.0 * side_sign, 0.0))
-		_add_mesh_box(d_node, "DoorCloserArmB", Vector3(0.018, 0.018, 0.22), Vector3(face_dir * 0.172, 2.27, -0.02), _mat_dark_steel, Vector3(-10.0, -22.0 * side_sign, 0.0))
+		# 1. 98-Part Beveled CAD Technical Side Door Assembly (frame + armored leaf + hinges + viewport + closer + handle)
+		var door_scene: PackedScene = load(PATH_TECH_SIDE_DOOR_GLB) as PackedScene
+		if door_scene != null:
+			var door_cad: Node3D = door_scene.instantiate() as Node3D
+			door_cad.name = "TechnicalSideDoorCAD"
+			door_cad.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+			d_node.add_child(door_cad)
+			_apply_cad_material_slots(door_cad, {
+				"cast_iron": _mat_cast_iron,
+				"forged_steel": _mat_door_frame,
+				"tread_plate": _mat_ribbed_steel,
+				"hazard_yellow": _mat_hazard_yellow,
+				"armor_door": _mat_armor_door,
+				"enamel_olive": _mat_olive_door,
+				"brass": _mat_brass,
+				"glass_window": _mat_wire_glass,
+				"interior_amber": _mat_interior_amber_glow,
+			})
 
 		# 7. Illuminated НББ Vapor-Tight Caged Door-Status Pilot Lamp above Header + Armored Conduit + Bakelite Rotary Switch
 		var pilot_globe_mat: StandardMaterial3D = (
@@ -2442,32 +2270,31 @@ func _build_vestibule_and_corridor_props() -> void:
 	# SECTION A: AIRLOCK VESTIBULE FOREGROUND DRESSING (Z = 26.2..30.2)
 	# =========================================================================
 
-	# 1. Framed Soviet Safety / Dosimetry Instruction Board ("РАДИАЦИОННАЯ БЕЗОПАСНОСТЬ") on Vestibule East Wall (Z = 27.25)
+	# 1. CAD Framed Soviet Safety / Dosimetry Instruction Board ("РАДИАЦИОННАЯ БЕЗОПАСНОСТЬ") on Vestibule East Wall (Z = 27.25)
 	var sboard: Node3D = Node3D.new()
 	sboard.name = "RadiationSafetyBoard"
-	sboard.position = Vector3(VEST_HALF_W - 0.04, 1.72, 27.25)
+	sboard.position = Vector3(VEST_HALF_W - 0.052, 1.72, 27.25)
 	props.add_child(sboard)
-	_add_mesh_box(sboard, "BoardOuterFrame", Vector3(0.055, 0.92, 1.22), Vector3.ZERO, _mat_door_frame)
-	_add_mesh_box(sboard, "BoardTopLip", Vector3(0.085, 0.045, 1.26), Vector3(-0.02, 0.46, 0.0), _mat_cast_iron)
-	_add_mesh_box(sboard, "BoardBotLip", Vector3(0.085, 0.045, 1.26), Vector3(-0.02, -0.46, 0.0), _mat_cast_iron)
 	var sb_mat: StandardMaterial3D = StandardMaterial3D.new()
 	sb_mat.albedo_texture = _make_safety_board_texture()
 	sb_mat.roughness = 0.72
 	sb_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_procedural_mats.append(sb_mat)
-	var sb_face: MeshInstance3D = MeshInstance3D.new()
-	sb_face.name = "SafetyBoardChartQuad"
-	var sb_qm: QuadMesh = QuadMesh.new()
-	sb_qm.size = Vector2(1.12, 0.82)
-	sb_face.mesh = sb_qm
-	sb_face.material_override = sb_mat
-	sb_face.position = Vector3(-0.032, 0.0, 0.0)
-	sb_face.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	sboard.add_child(sb_face)
-	_add_plaque_with_text(props, "SafetyBoardHeaderPlaque", Vector3(VEST_HALF_W - 0.002, 2.28, 27.25), Vector3(0.0, -90.0, 0.0), 1.16, 0.16, "РАДИАЦИОННАЯ БЕЗОПАСНОСТЬ", "ИНСТРУКЦИЯ №84-РЗБ", Color("#ffb000"), false)
-	for sbz: float in [-0.56, 0.56]:
-		for sby: float in [-0.41, 0.41]:
-			_brass_bolt_xf.append(Transform3D(rot_z90, Vector3(VEST_HALF_W - 0.075, 1.72 + sby, 27.25 + sbz)))
+	var sboard_scene: PackedScene = load(PATH_SAFETY_BOARD_GLB) as PackedScene
+	if sboard_scene != null:
+		var sb_inst: Node3D = sboard_scene.instantiate() as Node3D
+		sb_inst.name = "SovietSafetyBoardGLB"
+		sb_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		sboard.add_child(sb_inst)
+		_apply_cad_material_slots(sb_inst, {
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_door_frame,
+			"brass": _mat_brass,
+			"porcelain_white": _mat_plaque,
+			"glass_window": _mat_clear_wire_glass,
+			"safety_chart": sb_mat,
+		})
+	_add_plaque_with_text(props, "SafetyBoardHeaderPlaque", Vector3(VEST_HALF_W - 0.004, 2.30, 27.25), Vector3(0.0, -90.0, 0.0), 1.16, 0.16, "РАДИАЦИОННАЯ БЕЗОПАСНОСТЬ", "ИНСТРУКЦИЯ №84-РЗБ", Color("#ffb000"), false)
 
 	# 2. Museum-Grade 146-Part Blender CAD ДП-6 Wall Radiation Dosimeter Cabinet (Vestibule West Wall Z = 27.25, flush on dado!)
 	var dp6_root: Node3D = Node3D.new()
@@ -2593,33 +2420,37 @@ func _build_vestibule_and_corridor_props() -> void:
 	_add_plaque_with_text(props, "PhonePlaque", Vector3(-VEST_HALF_W + 0.002, 1.94, 28.60), Vector3(0.0, 90.0, 0.0), 0.42, 0.11, "ДИСПЕТЧЕР", "ВНУТР. СВЯЗЬ  №04", Color("#ffb000"), false)
 	_add_box_proxy("TashPhoneShelfProxy", Vector3(0.28, 0.72, 0.48), Vector3(-VEST_HALF_W + 0.16, 1.34, 28.60))
 
-	# 4. Upgraded Manual Fire Alarm Pull Station ("ПОЖАР") w/ Ribbed Backing, Guard Bar & LATERALLY OFFSET Conduit (ZERO plaque clipping!)
+	# 4. CAD Manual Fire Alarm Pull Station ("ПОЖАР") w/ Guard Bar, Hammer on Chain & LATERALLY OFFSET Conduit
 	var fpull: Node3D = Node3D.new()
 	fpull.name = "ManualFirePullBox"
-	fpull.position = Vector3(VEST_HALF_W - 0.08, 1.44, 28.60)
+	fpull.position = Vector3(VEST_HALF_W - 0.032, 1.44, 28.60)
 	props.add_child(fpull)
-	_add_mesh_box(fpull, "PullHazardPanel", Vector3(0.022, 0.56, 0.44), Vector3(0.068, 0.0, 0.0), _mat_door_frame)
-	_add_mesh_box(fpull, "PullHazardTop", Vector3(0.028, 0.045, 0.44), Vector3(0.064, 0.26, 0.0), _mat_hazard_yellow)
-	_add_mesh_box(fpull, "PullHazardBot", Vector3(0.028, 0.045, 0.44), Vector3(0.064, -0.26, 0.0), _mat_hazard_yellow)
-	_add_mesh_box(fpull, "PullChassis", Vector3(0.11, 0.22, 0.18), Vector3.ZERO, _mat_alarm_red)
-	_add_mesh_box(fpull, "PullRecessCavity", Vector3(0.03, 0.12, 0.11), Vector3(-0.048, 0.01, 0.0), _mat_bakelite)
-	_add_mesh_cyl(fpull, "PullButtonCore", 0.025, 0.026, Vector3(-0.044, 0.01, 0.0), _mat_alarm_red, Vector3(0.0, 0.0, 90.0), 12)
-	_add_mesh_box(fpull, "PullGlass", Vector3(0.010, 0.12, 0.11), Vector3(-0.062, 0.01, 0.0), _mat_wire_glass)
-	_add_mesh_cyl(fpull, "BreakGlassHammer", 0.0065, 0.12, Vector3(-0.045, -0.02, 0.12), _mat_brass, Vector3.ZERO, 8)
-	_add_mesh_sphere(fpull, "AlarmJewel", 0.018, Vector3(-0.058, 0.14, 0.0), _mat_beacon_red, 10)
-	# Protective U-shaped steel guard bar around pull box
-	_add_mesh_cyl(fpull, "GuardBarFront", 0.012, 0.34, Vector3(-0.11, -0.18, 0.0), _mat_door_frame, Vector3(90.0, 0.0, 0.0), 8)
-	for gz: float in [-0.17, 0.17]:
-		_add_mesh_cyl(fpull, "GuardBarLeg_%d" % int(gz * 100.0), 0.012, 0.18, Vector3(-0.02, -0.18, gz), _mat_door_frame, Vector3(0.0, 0.0, 90.0), 8)
+	var pull_scene: PackedScene = load(PATH_FIRE_PULL_GLB) as PackedScene
+	if pull_scene != null:
+		var fp_inst: Node3D = pull_scene.instantiate() as Node3D
+		fp_inst.name = "SovietFirePullStationGLB"
+		fp_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		fpull.add_child(fp_inst)
+		_apply_cad_material_slots(fp_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": _mat_bakelite,
+			"brass": _mat_brass,
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_door_frame,
+			"galvanized_steel": _mat_galvanized,
+			"glass_window": _mat_clear_wire_glass,
+			"hazard_yellow": _mat_hazard_yellow,
+			"jewel_red": _mat_beacon_red,
+		})
 	# Clean side-exit brass gland -> 90° elbow at local z = +0.27 (completely clear of 0.36m wide ПОЖАР plaque!)
-	_add_mesh_cyl(fpull, "PullBrassGland", 0.020, 0.032, Vector3(0.025, 0.04, 0.102), _mat_brass, Vector3(90.0, 0.0, 0.0), 10)
-	_add_mesh_cyl(fpull, "PullHorizStub", 0.013, 0.16, Vector3(0.036, 0.04, 0.19), _mat_door_frame, Vector3(90.0, 0.0, 0.0), 10)
-	_add_mesh_sphere(fpull, "PullElbow", 0.019, Vector3(0.036, 0.04, 0.27), _mat_cast_iron, 10)
-	_add_mesh_cyl(fpull, "PullConduitRiser", 0.013, 2.46, Vector3(0.036, 1.27, 0.27), _mat_door_frame, Vector3.ZERO, 10)
-	_add_mesh_box(fpull, "PullJunctionBox", Vector3(0.075, 0.11, 0.11), Vector3(0.036, 0.72, 0.27), _mat_cast_iron)
+	_add_mesh_cyl(fpull, "PullBrassGland", 0.020, 0.032, Vector3(-0.045, 0.04, 0.112), _mat_brass, Vector3(90.0, 0.0, 0.0), 10)
+	_add_mesh_cyl(fpull, "PullHorizStub", 0.013, 0.15, Vector3(-0.036, 0.04, 0.195), _mat_door_frame, Vector3(90.0, 0.0, 0.0), 10)
+	_add_mesh_sphere(fpull, "PullElbow", 0.019, Vector3(-0.036, 0.04, 0.27), _mat_cast_iron, 10)
+	_add_mesh_cyl(fpull, "PullConduitRiser", 0.013, 2.46, Vector3(-0.036, 1.27, 0.27), _mat_door_frame, Vector3.ZERO, 10)
+	_add_mesh_box(fpull, "PullJunctionBox", Vector3(0.075, 0.11, 0.11), Vector3(-0.036, 0.72, 0.27), _mat_cast_iron)
 	for pcy: float in [0.35, 1.18, 1.95]:
-		_add_mesh_box(fpull, "PullClamp_%d" % int(pcy * 100.0), Vector3(0.036, 0.024, 0.052), Vector3(0.048, pcy, 0.27), _mat_cast_iron)
-	_add_plaque_with_text(props, "FirePullPlaque", Vector3(VEST_HALF_W - 0.002, 1.84, 28.60), Vector3(0.0, -90.0, 0.0), 0.36, 0.10, "ПОЖАР", "ТРЕВОГА  •  КНОПКА", Color("#ff2a2a"), false)
+		_add_mesh_box(fpull, "PullClamp_%d" % int(pcy * 100.0), Vector3(0.036, 0.024, 0.052), Vector3(-0.016, pcy, 0.27), _mat_cast_iron)
+	_add_plaque_with_text(props, "FirePullPlaque", Vector3(VEST_HALF_W - 0.004, 1.84, 28.60), Vector3(0.0, -90.0, 0.0), 0.36, 0.10, "ПОЖАР", "ТРЕВОГА  •  КНОПКА", Color("#ff2a2a"), false)
 
 	# 5. Museum-Grade 135-Part Blender CAD Stacked Wooden Crate + Lead Isotope Container (Vestibule East Corner X = +2.14, Z = 29.48)
 	var vcrates: Node3D = Node3D.new()
@@ -2646,56 +2477,33 @@ func _build_vestibule_and_corridor_props() -> void:
 	# SECTION B: MAIN CORRIDOR LIVED-IN NIGHT-SHIFT PROPS (Z = 30.25..50.25)
 	# =========================================================================
 
-	# 6. Wall-Mounted Red Fire Hydrant Cabinet ("ПК-4") at East Wall (Z = 31.8) + Protective Guard Rail & Pressure Gauge
+	# 6. CAD Red Fire Hydrant Cabinet ("ПК-4") at East Wall (Z = 31.8) + Protective Guard Rail
 	var fhc: Node3D = Node3D.new()
 	fhc.name = "FireHydrantCabinet_PK4"
-	fhc.position = Vector3(CORR_HALF_W - 0.12, 1.42, 31.80)
+	fhc.position = Vector3(CORR_HALF_W - 0.052, 1.42, 31.80)
 	props.add_child(fhc)
-	_add_mesh_box(fhc, "CabinetBackplate", Vector3(0.03, 0.78, 0.64), Vector3(0.10, 0.0, 0.0), _mat_door_frame)
-	_add_mesh_box(fhc, "CabinetWallTop", Vector3(0.22, 0.04, 0.64), Vector3(0.0, 0.37, 0.0), _mat_alarm_red)
-	_add_mesh_box(fhc, "CabinetWallBot", Vector3(0.22, 0.04, 0.64), Vector3(0.0, -0.37, 0.0), _mat_alarm_red)
-	_add_mesh_box(fhc, "CabinetWallN", Vector3(0.22, 0.74, 0.04), Vector3(0.0, 0.0, -0.30), _mat_alarm_red)
-	_add_mesh_box(fhc, "CabinetWallS", Vector3(0.22, 0.74, 0.04), Vector3(0.0, 0.0, 0.30), _mat_alarm_red)
-	_add_mesh_box(fhc, "DoorRimTop", Vector3(0.03, 0.15, 0.58), Vector3(-0.12, 0.30, 0.0), _mat_alarm_red)
-	_add_mesh_box(fhc, "DoorRimBot", Vector3(0.03, 0.19, 0.58), Vector3(-0.12, -0.28, 0.0), _mat_alarm_red)
-	_add_mesh_box(fhc, "DoorRimN", Vector3(0.03, 0.42, 0.14), Vector3(-0.12, 0.02, -0.22), _mat_alarm_red)
-	_add_mesh_box(fhc, "DoorRimS", Vector3(0.03, 0.42, 0.14), Vector3(-0.12, 0.02, 0.22), _mat_alarm_red)
-	_add_mesh_box(fhc, "CabinetGlass", Vector3(0.010, 0.36, 0.28), Vector3(-0.115, 0.03, 0.0), _mat_wire_glass)
-	var fhc_hose_tm: TorusMesh = TorusMesh.new()
-	fhc_hose_tm.inner_radius = 0.072
-	fhc_hose_tm.outer_radius = 0.098
-	fhc_hose_tm.rings = 20
-	fhc_hose_tm.ring_segments = 10
-	var fhc_hose_mi: MeshInstance3D = MeshInstance3D.new()
-	fhc_hose_mi.name = "InteriorHoseCoil"
-	fhc_hose_mi.mesh = fhc_hose_tm
-	fhc_hose_mi.material_override = _mat_canvas_hose
-	fhc_hose_mi.position = Vector3(0.01, -0.02, -0.06)
-	fhc_hose_mi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	fhc.add_child(fhc_hose_mi)
-	_add_mesh_cyl(fhc, "InteriorValveBody", 0.026, 0.12, Vector3(0.01, 0.11, 0.12), _mat_brass, Vector3.ZERO, 12)
-	var fhc_wheel: TorusMesh = TorusMesh.new()
-	fhc_wheel.inner_radius = 0.042
-	fhc_wheel.outer_radius = 0.056
-	fhc_wheel.rings = 16
-	fhc_wheel.ring_segments = 8
-	var fhc_wmi: MeshInstance3D = MeshInstance3D.new()
-	fhc_wmi.name = "InteriorValveWheel"
-	fhc_wmi.mesh = fhc_wheel
-	fhc_wmi.material_override = _mat_alarm_red
-	fhc_wmi.position = Vector3(-0.04, 0.13, 0.12)
-	fhc_wmi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	fhc.add_child(fhc_wmi)
-	for hz: float in [-0.22, 0.22]:
-		_add_mesh_cyl(fhc, "CabinetHinge_%d" % int(hz * 100.0), 0.012, 0.06, Vector3(-0.135, hz, -0.29), _mat_cast_iron, Vector3.ZERO, 8)
-	_add_mesh_cyl(fhc, "LatchKnob", 0.018, 0.035, Vector3(-0.145, 0.0, 0.24), _mat_brass, Vector3(0.0, 0.0, 90.0), 10)
-	# Steel floor bumper rail guarding hydrant cabinet
-	_add_mesh_cyl(props, "PK4_GuardBar", 0.020, 0.86, Vector3(CORR_HALF_W - 0.28, 0.42, 31.80), _mat_hazard_yellow, Vector3(90.0, 0.0, 0.0), 10)
+	var pk4_scene: PackedScene = load(PATH_PK4_HYDRANT_GLB) as PackedScene
+	if pk4_scene != null:
+		var pk4_inst: Node3D = pk4_scene.instantiate() as Node3D
+		pk4_inst.name = "SovietFireHydrantPK4GLB"
+		pk4_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		fhc.add_child(pk4_inst)
+		_apply_cad_material_slots(pk4_inst, {
+			"alarm_red": _mat_alarm_red,
+			"brass": _mat_brass,
+			"canvas_hose": _mat_canvas_hose,
+			"cast_iron": _mat_cast_iron,
+			"forged_steel": _mat_door_frame,
+			"galvanized_steel": _mat_galvanized,
+			"glass_window": _mat_clear_wire_glass,
+		})
+	# Steel floor bumper rail guarding hydrant cabinet (clear of LatchKnob protruding to -0.329!)
+	_add_mesh_cyl(props, "PK4_GuardBar", 0.020, 0.86, Vector3(CORR_HALF_W - 0.36, 0.42, 31.80), _mat_hazard_yellow, Vector3(90.0, 0.0, 0.0), 10)
 	for gbz: float in [31.38, 32.22]:
-		_add_mesh_cyl(props, "PK4_GuardPost_%d" % int(gbz * 100.0), 0.020, 0.44, Vector3(CORR_HALF_W - 0.28, 0.22, gbz), _mat_door_frame, Vector3.ZERO, 10)
-	_add_mesh_cyl(props, "PK4_StandpipeRiser", 0.038, CORR_HEIGHT, Vector3(CORR_HALF_W - 0.06, CORR_HEIGHT * 0.5, 32.30), _mat_alarm_red, Vector3.ZERO, 14)
-	_add_plaque_with_text(props, "PK4_Plaque", Vector3(CORR_HALF_W - 0.258, 1.15, 31.80), Vector3(0.0, -90.0, 0.0), 0.36, 0.12, "ПК-4", "ПОЖАРНЫЙ КРАН", Color("#efe5cc"), false)
-	_add_box_proxy("FireHydrantProxy", Vector3(0.32, 1.85, 0.88), Vector3(CORR_HALF_W - 0.16, 0.925, 31.80))
+		_add_mesh_cyl(props, "PK4_GuardPost_%d" % int(gbz * 100.0), 0.020, 0.44, Vector3(CORR_HALF_W - 0.36, 0.22, gbz), _mat_door_frame, Vector3.ZERO, 10)
+	_add_mesh_cyl(props, "PK4_StandpipeRiser", 0.038, CORR_HEIGHT, Vector3(CORR_HALF_W - 0.075, CORR_HEIGHT * 0.5, 32.30), _mat_alarm_red, Vector3.ZERO, 14)
+	_add_plaque_with_text(fhc, "PK4_Plaque", Vector3(-0.246, -0.265, 0.0), Vector3(0.0, -90.0, 0.0), 0.36, 0.12, "ПК-4", "ПОЖАРНЫЙ КРАН", Color("#efe5cc"), false)
+	_add_box_proxy("FireHydrantProxy", Vector3(0.36, 1.85, 0.88), Vector3(CORR_HALF_W - 0.18, 0.925, 31.80))
 
 	# Shared clearcoat glass & restrained Fresnel jewels for CAD cabinets (ЩР-84, ЩО-4, АПТЕЧКА)
 	var cad_glass_mat: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.24))
@@ -2889,54 +2697,28 @@ func _build_vestibule_and_corridor_props() -> void:
 		})
 	_add_box_proxy("LeadCratesWestProxy", Vector3(0.58, 0.88, 0.86), Vector3(-1.74, 0.44, 47.65))
 
-	# 12. Swept-Frame Steel Hand-Truck with Spoked Cast-Iron Gate Valve & Hubbed Wheels (East Wall X = +1.62, Z = 46.20)
+	# 12. CAD Swept-Frame Steel Hand-Truck with Spoked Cast-Iron Gate Valve & Hubbed Wheels (East Wall X = +1.62, Z = 46.20)
 	var ht: Node3D = Node3D.new()
 	ht.name = "HandTruckWithSpareValve"
 	ht.position = Vector3(1.62, 0.0, 46.20)
 	ht.rotation_degrees = Vector3(0.0, -82.0, 0.0)
 	props.add_child(ht)
-	_add_mesh_cyl(ht, "Axle", 0.016, 0.62, Vector3(0.0, 0.12, 0.18), _mat_door_frame, Vector3(0.0, 0.0, 90.0), 12)
-	for wx_off: float in [-0.28, 0.28]:
-		_add_mesh_cyl(ht, "WheelTire_%d" % int(wx_off * 100.0), 0.115, 0.06, Vector3(wx_off, 0.115, 0.18), _mat_rubber, Vector3(0.0, 0.0, 90.0), 18)
-		_add_mesh_cyl(ht, "WheelRim_%d" % int(wx_off * 100.0), 0.082, 0.064, Vector3(wx_off, 0.115, 0.18), _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 16)
-		_add_mesh_cyl(ht, "WheelHub_%d" % int(wx_off * 100.0), 0.034, 0.074, Vector3(wx_off, 0.115, 0.18), _mat_alarm_red, Vector3(0.0, 0.0, 90.0), 12)
-		var ht_rail_pts: Array[Vector3] = [
-			Vector3(wx_off * 0.72, 0.05, 0.02),
-			Vector3(wx_off * 0.72, 0.56, 0.12),
-			Vector3(wx_off * 0.72, 1.06, 0.24),
-			Vector3(wx_off * 0.72, 1.18, 0.34),
-		]
-		var rail_mi: MeshInstance3D = MeshInstance3D.new()
-		rail_mi.name = "SweptFrameRail_%d" % int(wx_off * 100.0)
-		rail_mi.mesh = _build_swept_tube_mesh(ht_rail_pts, 0.015, 10, false)
-		rail_mi.material_override = _mat_door_frame
-		ht.add_child(rail_mi)
-		_add_mesh_cyl(ht, "GripRubber_%d" % int(wx_off * 100.0), 0.022, 0.15, Vector3(wx_off * 0.72, 1.16, 0.32), _mat_rubber, Vector3(-52.0, 0.0, 0.0), 10)
-	_add_mesh_cyl(ht, "TopCrossBar", 0.015, 0.44, Vector3(0.0, 1.04, 0.23), _mat_hazard_yellow, Vector3(0.0, 0.0, 90.0), 10)
-	_add_mesh_cyl(ht, "MidCrossBar", 0.014, 0.44, Vector3(0.0, 0.56, 0.12), _mat_door_frame, Vector3(0.0, 0.0, 90.0), 10)
-	_add_mesh_box(ht, "ToePlate", Vector3(0.46, 0.022, 0.34), Vector3(0.0, 0.04, -0.04), _mat_cast_iron)
-	_add_mesh_cyl(ht, "SpareValveBody", 0.135, 0.26, Vector3(0.0, 0.22, -0.04), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 18)
-	_add_mesh_cyl(ht, "SpareValveFlangeF", 0.195, 0.04, Vector3(0.0, 0.22, 0.08), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 18)
-	_add_mesh_cyl(ht, "SpareValveFlangeB", 0.195, 0.04, Vector3(0.0, 0.22, -0.16), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 18)
-	for fbi: int in range(8):
-		var fa_a: float = TAU * float(fbi) / 8.0
-		_add_mesh_cyl(ht, "ValveFlangeBolt_%d" % fbi, 0.012, 0.06, Vector3(cos(fa_a) * 0.165, 0.22 + sin(fa_a) * 0.165, 0.08), _mat_brass, Vector3(90.0, 0.0, 0.0), 6)
-	_add_mesh_cyl(ht, "SpareValveBonnet", 0.075, 0.22, Vector3(0.0, 0.39, -0.04), _mat_olive_door, Vector3.ZERO, 14)
-	_add_mesh_cyl(ht, "SpareValveBrassStem", 0.018, 0.18, Vector3(0.0, 0.56, -0.04), _mat_brass, Vector3.ZERO, 12)
-	var v_rim: TorusMesh = TorusMesh.new()
-	v_rim.inner_radius = 0.145
-	v_rim.outer_radius = 0.175
-	v_rim.rings = 22
-	v_rim.ring_segments = 10
-	var v_wheel_mi: MeshInstance3D = MeshInstance3D.new()
-	v_wheel_mi.name = "SpareValveSpokedRim"
-	v_wheel_mi.mesh = v_rim
-	v_wheel_mi.material_override = _mat_alarm_red
-	v_wheel_mi.position = Vector3(0.0, 0.56, -0.04)
-	ht.add_child(v_wheel_mi)
-	for sp_i: int in range(5):
-		var sa: float = TAU * float(sp_i) / 5.0
-		_add_mesh_box(ht, "ValveSpoke_%d" % sp_i, Vector3(0.15, 0.018, 0.018), Vector3(cos(sa) * 0.075, 0.56, -0.04 + sin(sa) * 0.075), _mat_alarm_red, Vector3(0.0, -rad_to_deg(sa), 0.0))
+	var ht_scene: PackedScene = load(PATH_HAND_TRUCK_VALVE_GLB) as PackedScene
+	if ht_scene != null:
+		var ht_inst: Node3D = ht_scene.instantiate() as Node3D
+		ht_inst.name = "SovietHandTruckValveGLB"
+		ht.add_child(ht_inst)
+		_apply_cad_material_slots(ht_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": _mat_bakelite,
+			"brass": _mat_brass,
+			"canvas_strap": _mat_canvas_hose,
+			"cast_iron": _mat_cast_iron,
+			"enamel_olive": _mat_olive_door,
+			"forged_steel": _mat_door_frame,
+			"hazard_yellow": _mat_hazard_yellow,
+			"rubber_black": _mat_rubber,
+		})
 	_add_box_proxy("HandTruckValveProxy", Vector3(0.62, 1.25, 0.66), Vector3(1.62, 0.625, 46.20))
 
 	# 13. Direction Plaque on North Vestibule Jamb above DRUCKSCHOTT-84 Approach
@@ -2961,6 +2743,7 @@ func _build_corridor_lighting_fixtures() -> void:
 		[28.40, WARM_CEILING_HEX, 15.5, false, false,  12.0, 64.0, 0.46],  # Moody Vestibule dim warm pool grazing DRUCKSCHOTT-84
 	]
 
+	var lsp_scene: PackedScene = load(PATH_LSP_LAMP_GLB) as PackedScene
 	for i: int in range(specs.size()):
 		var fz: float = float(specs[i][0])
 		var col_hex: String = str(specs[i][1])
@@ -2977,30 +2760,28 @@ func _build_corridor_lighting_fixtures() -> void:
 		unit.position = Vector3(0.0, ceil_y - 0.16, fz)
 		lights_root.add_child(unit)
 
-		# Suspension conduit stems + ceiling junction box + angled industrial reflector hood + cast-iron end caps
-		_add_mesh_box(unit, "CeilingJBox", Vector3(0.14, 0.06, 0.18), Vector3(0.0, 0.14, 0.0), _mat_cast_iron)
-		for sz_r: float in [-0.46, 0.46]:
-			_add_mesh_cyl(unit, "DropRod_%d" % int(sz_r * 100.0), 0.009, 0.16, Vector3(0.0, 0.09, sz_r), _mat_door_frame, Vector3.ZERO, 8)
-		_add_mesh_box(unit, "ReflectorTop", Vector3(0.28, 0.05, 1.36), Vector3(0.0, 0.01, 0.0), _mat_olive_door)
-		for sx_w: float in [-1.0, 1.0]:
-			_add_mesh_box(unit, "ReflectorWing_%d" % int(sx_w), Vector3(0.11, 0.018, 1.34), Vector3(sx_w * 0.16, -0.025, 0.0), _mat_olive_door, Vector3(0.0, 0.0, -sx_w * 28.0))
-		for ez: float in [-0.68, 0.68]:
-			_add_mesh_box(unit, "EndCap_%d" % int(ez * 100.0), Vector3(0.32, 0.11, 0.05), Vector3(0.0, -0.02, ez), _mat_cast_iron)
-		# Wire protective cage ribs under the fluorescent tubes
-		for cg_z: float in [-0.45, -0.15, 0.15, 0.45]:
-			_add_mesh_box(unit, "CageRib_%d" % int(cg_z * 100.0), Vector3(0.26, 0.010, 0.012), Vector3(0.0, -0.088, cg_z), _mat_door_frame)
-		for cg_x: float in [-0.11, 0.11]:
-			_add_mesh_box(unit, "CageRail_%d" % int(cg_x * 100.0), Vector3(0.010, 0.010, 1.30), Vector3(cg_x, -0.088, 0.0), _mat_door_frame)
-
 		var tube_mat: StandardMaterial3D = StandardMaterial3D.new()
 		tube_mat.albedo_color = Color("#f4c994")
 		tube_mat.roughness = 0.28
 		tube_mat.emission_enabled = true
 		tube_mat.emission = Color(col_hex)
 		tube_mat.emission_energy_multiplier = 1.55
-		for tx: float in [-0.055, 0.055]:
-			var t_mi: MeshInstance3D = _add_mesh_cyl(unit, "Tube_%d" % int(tx * 1000.0), 0.019, 1.24, Vector3(tx, -0.042, 0.0), tube_mat, Vector3(90.0, 0.0, 0.0), 10)
-			t_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_procedural_mats.append(tube_mat)
+
+		if lsp_scene != null:
+			var lsp_inst: Node3D = lsp_scene.instantiate() as Node3D
+			lsp_inst.name = "SovietLSP2x40GLB"
+			unit.add_child(lsp_inst)
+			_apply_cad_material_slots(lsp_inst, {
+				"cast_iron": _mat_cast_iron,
+				"enamel_olive": _mat_olive_door,
+				"forged_steel": _mat_door_frame,
+				"brass": _mat_brass,
+				"bakelite": _mat_bakelite,
+				"porcelain_white": _mat_plaque,
+				"fluorescent_tube": tube_mat,
+			})
+			_disable_shadows_recursive(lsp_inst)
 
 		var spot: SpotLight3D = SpotLight3D.new()
 		spot.name = "CorridorSpot_%d" % i

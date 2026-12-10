@@ -35,6 +35,16 @@ const PATH_CORR_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_ir
 const PATH_CORR_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_TASH_PHONE_GLB: String = "res://assets/models/shared/soviet_tash1319_wall_phone.glb"
+const PATH_DP6_CABINET_GLB: String = "res://assets/models/shared/soviet_dp6_dosimeter_cabinet.glb"
+const PATH_OIL_DRUM_PUMP_GLB: String = "res://assets/models/shared/soviet_oil_drum_200l_pump.glb"
+const PATH_OIL_DRUM_TRAY_GLB: String = "res://assets/models/shared/soviet_oil_drum_200l_tray.glb"
+const PATH_MECHANICS_CART_GLB: String = "res://assets/models/shared/soviet_mechanics_tool_cart.glb"
+const PATH_BANNER_LAMP_GLB: String = "res://assets/models/shared/soviet_banner_gooseneck_lamp.glb"
+const PATH_CRANE_PENDANT_GLB: String = "res://assets/models/shared/soviet_crane_pendant.glb"
+const PATH_WALL_HOSE_GLB: String = "res://assets/models/shared/soviet_wall_coiled_hose.glb"
+const PATH_ANALOG_CLOCK_GLB: String = "res://assets/models/shared/soviet_analog_wall_clock.glb"
+const PATH_HATCH_KIT_GLB: String = "res://assets/models/shared/soviet_inspection_hatch_kit.glb"
 
 const HALL_HALF_W: float = 12.0
 const HALL_Z_NORTH: float = -30.0
@@ -540,7 +550,8 @@ func _build_north_safety_banner_and_lamps() -> void:
 	sub_lbl.position = Vector3(0.0, SIGN_Y - 0.30, SIGN_FRONT_Z + 0.006)
 	root.add_child(sub_lbl)
 
-	# Three Caged Gooseneck Sign Lamps spanning the full North Wall Banner (X = -3.15, 0.0, +3.15)
+	# Three CAD Caged Gooseneck Sign Lamps spanning the full North Wall Banner (X = -3.15, 0.0, +3.15)
+	var banner_lamp_scene: PackedScene = load(PATH_BANNER_LAMP_GLB) as PackedScene
 	var lamp_xs: Array[float] = [-3.15, 0.0, 3.15]
 	for lamp_idx: int in range(lamp_xs.size()):
 		var lx: float = lamp_xs[lamp_idx]
@@ -548,86 +559,19 @@ func _build_north_safety_banner_and_lamps() -> void:
 		lamp_root.name = "BannerGooseneckLamp_%d" % lamp_idx
 		root.add_child(lamp_root)
 
-		# Wall mounting rosette flange anchored flush into Z = -30.00
-		_add_mesh_cyl(
-			lamp_root,
-			"WallFlange",
-			0.082,
-			0.032,
-			Vector3(lx, 8.65, -29.984),
-			_mat_dark_iron,
-			Vector3(90.0, 0.0, 0.0),
-			14
-		)
-		_add_mesh_cyl(
-			lamp_root,
-			"ConduitHub",
-			0.036,
-			0.075,
-			Vector3(lx, 8.65, -29.94),
-			_mat_dark_iron,
-			Vector3(90.0, 0.0, 0.0),
-			12
-		)
-		for b_ang_i: int in range(4):
-			var ba: float = PI * 0.25 + float(b_ang_i) * PI * 0.5
-			_bolt_transforms.append(Transform3D(rot_z90, Vector3(lx + cos(ba) * 0.060, 8.65 + sin(ba) * 0.060, -29.965)))
-
-		# Smooth SurfaceTool swept gooseneck pipe arching from Z = -29.94 out to Z = -28.92
-		var neck_pts: Array[Vector3] = []
-		var neck_steps: int = 18
-		for ni: int in range(neck_steps + 1):
-			var t: float = float(ni) / float(neck_steps)
-			var nz: float = lerpf(-29.94, -28.92, t)
-			var ny: float = 8.65 + sin(t * PI) * 0.38 - t * 0.04
-			neck_pts.append(Vector3(lx, ny, nz))
-
-		var neck_mi: MeshInstance3D = MeshInstance3D.new()
-		neck_mi.name = "GooseneckPipe"
-		neck_mi.mesh = _build_swept_tube_mesh(neck_pts, 0.020, 12, true)
-		neck_mi.material_override = _mat_dark_iron
-		lamp_root.add_child(neck_mi)
-
-		# Compact socket + green enamel hood collar + muted caged WarmTungstenBulb
-		var shade_pivot: Node3D = Node3D.new()
-		shade_pivot.name = "LampShadePivot"
-		shade_pivot.position = Vector3(lx, 8.61, -28.92)
-		shade_pivot.look_at_from_position(shade_pivot.position, Vector3(lx, SIGN_Y - 0.10, SIGN_FRONT_Z), Vector3.UP)
-		lamp_root.add_child(shade_pivot)
-
-		# Note: look_at aims -Z toward target; orient cone so its open mouth faces -Z (toward banner)
-		_add_mesh_cyl(shade_pivot, "SocketNeck", 0.032, 0.075, Vector3(0.0, 0.0, 0.035), _mat_dark_iron, Vector3(90.0, 0.0, 0.0), 12)
-		_add_mesh_cone(shade_pivot, "EnamelConeShade", 0.038, 0.115, 0.095, Vector3(0.0, 0.0, -0.042), _mat_lamp_shade_green, Vector3(90.0, 0.0, 0.0), 18)
-		_add_mesh_sphere(shade_pivot, "WarmTungstenBulb", 0.042, Vector3(0.0, 0.0, -0.092), _mat_lamp_bulb, 12)
-
-		# Compact dark-steel wire bulb cage: 4 curved guard ribs + 1 lower guard hoop around the bulb
-		var cage_collar: MeshInstance3D = MeshInstance3D.new()
-		cage_collar.name = "BulbCageCollarRing"
-		var cage_tm: TorusMesh = TorusMesh.new()
-		cage_tm.inner_radius = 0.062
-		cage_tm.outer_radius = 0.068
-		cage_tm.rings = 16
-		cage_tm.ring_segments = 6
-		cage_collar.mesh = cage_tm
-		cage_collar.material_override = _mat_dark_iron
-		cage_collar.position = Vector3(0.0, 0.0, -0.108)
-		cage_collar.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		shade_pivot.add_child(cage_collar)
-
-		for rib_i: int in range(4):
-			var rib_ang: float = float(rib_i) * PI * 0.5
-			var dir_xy: Vector3 = Vector3(cos(rib_ang), sin(rib_ang), 0.0)
-			var rib_pts: Array[Vector3] = [
-				dir_xy * 0.056 + Vector3(0.0, 0.0, -0.046),
-				dir_xy * 0.068 + Vector3(0.0, 0.0, -0.088),
-				dir_xy * 0.058 + Vector3(0.0, 0.0, -0.128),
-				dir_xy * 0.018 + Vector3(0.0, 0.0, -0.152),
-			]
-			var rib_mi: MeshInstance3D = MeshInstance3D.new()
-			rib_mi.name = "BulbCageGuardRib_%d" % rib_i
-			rib_mi.mesh = _build_swept_tube_mesh(rib_pts, 0.0042, 6, true)
-			rib_mi.material_override = _mat_dark_iron
-			shade_pivot.add_child(rib_mi)
+		if banner_lamp_scene != null:
+			var bl_inst: Node3D = banner_lamp_scene.instantiate() as Node3D
+			bl_inst.name = "SovietBannerGooseneckLampGLB"
+			bl_inst.position = Vector3(lx, 8.65, -30.00)
+			lamp_root.add_child(bl_inst)
+			_apply_cad_material_slots(bl_inst, {
+				"cast_iron": _mat_dark_iron,
+				"forged_steel": _mat_forged_steel,
+				"brass": _mat_brass,
+				"enamel_shade_green": _mat_lamp_shade_green,
+				"porcelain_white": _mat_porcelain_white,
+				"lamp_bulb": _mat_lamp_bulb,
+			})
 
 		# Warm downward SpotLight3D illuminating left, center & right spans of the crimson banner
 		var spot: SpotLight3D = SpotLight3D.new()
@@ -783,45 +727,37 @@ func _build_bridge_crane_festoon_and_pendant() -> void:
 	coil_mi.material_override = _mat_rubber_black
 	crane_dressing.add_child(coil_mi)
 
-	# Beveled Hazard-Yellow #c48a18 Pendant Enclosure at Y = 2.88 (1.53m above K-500 island deck Y=1.35!)
+	# CAD Hazard-Yellow #c48a18 Push-Button Pendant Enclosure at Y = 2.88 (1.53m above K-500 island deck Y=1.35!)
 	var pendant: Node3D = Node3D.new()
 	pendant.name = "CranePushButtonPendant"
 	pendant.position = Vector3(pend_x, pend_center_y, pend_z)
 	pendant.rotation_degrees = Vector3(0.0, 22.0, 0.0)
 	crane_dressing.add_child(pendant)
 
-	# Top ribbed conical strain-relief boot (local Y = +0.22..+0.34)
-	_add_mesh_cone(pendant, "StrainBootCone", 0.018, 0.038, 0.12, Vector3(0.0, 0.28, 0.0), _mat_rubber_black, Vector3.ZERO, 14)
-
-	# Beveled yellow enclosure body (0.115m x 0.44m x 0.088m)
-	var body_mi: MeshInstance3D = MeshInstance3D.new()
-	body_mi.name = "PendantYellowBody"
-	body_mi.mesh = _build_chamfered_bar_mesh(0.115, 0.44, 0.088, 0.014)
-	body_mi.material_override = _mat_hazard_yellow
-	pendant.add_child(body_mi)
-
-	# Black rubber bottom protective bumper boot + hanging loop eye
-	_add_mesh_box(pendant, "PendantBottomBumper", Vector3(0.128, 0.072, 0.102), Vector3(0.0, -0.205, 0.0), _mat_rubber_black)
-	_add_mesh_box(pendant, "PendantTopCollar", Vector3(0.122, 0.036, 0.096), Vector3(0.0, 0.215, 0.0), _mat_rubber_black)
-
-	# Recessed dark-steel button faceplate on front (+Z) face
-	_add_mesh_box(pendant, "PendantButtonPlate", Vector3(0.084, 0.34, 0.010), Vector3(0.0, 0.005, 0.042), _mat_dark_iron)
-
-	# Red Emergency Stop Mushroom Button (top center)
-	_add_mesh_cyl(pendant, "EStopCollar", 0.025, 0.012, Vector3(0.0, 0.128, 0.048), _mat_hazard_yellow, Vector3(90.0, 0.0, 0.0), 16)
-	_add_mesh_cyl(pendant, "EStopStem", 0.011, 0.020, Vector3(0.0, 0.128, 0.056), _mat_forged_steel, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cyl(pendant, "EStopMushroom", 0.022, 0.016, Vector3(0.0, 0.128, 0.068), _mat_alarm_red, Vector3(90.0, 0.0, 0.0), 18)
-
-	# 6 Black Directional Push-Buttons (3 rows x 2 columns)
-	for row_i: int in range(3):
-		var by: float = 0.042 - float(row_i) * 0.066
-		for col_i: int in range(2):
-			var bx: float = -0.021 if col_i == 0 else 0.021
-			_add_mesh_cyl(pendant, "BtnBezel_%d_%d" % [row_i, col_i], 0.016, 0.008, Vector3(bx, by, 0.047), _mat_forged_steel, Vector3(90.0, 0.0, 0.0), 12)
-			_add_mesh_cyl(pendant, "BtnCap_%d_%d" % [row_i, col_i], 0.012, 0.014, Vector3(bx, by, 0.053), _mat_rubber_black, Vector3(90.0, 0.0, 0.0), 12)
+	var pend_bakelite: StandardMaterial3D = StandardMaterial3D.new()
+	pend_bakelite.albedo_color = Color("#121212")
+	pend_bakelite.roughness = 0.36
+	pend_bakelite.metallic = 0.08
+	_owned_quad_mats.append(pend_bakelite)
+	var pend_jgrn: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#1e9c44"), Color("#24cc55"), 1.15, 1.0)
+	var pendant_scene: PackedScene = load(PATH_CRANE_PENDANT_GLB) as PackedScene
+	if pendant_scene != null:
+		var pd_inst: Node3D = pendant_scene.instantiate() as Node3D
+		pd_inst.name = "SovietCranePendantGLB"
+		pendant.add_child(pd_inst)
+		_apply_cad_material_slots(pd_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": pend_bakelite,
+			"brass": _mat_brass,
+			"cast_iron": _mat_dark_iron,
+			"chrome_bezel": _mat_forged_steel,
+			"forged_steel": _mat_forged_steel,
+			"hazard_yellow": _mat_hazard_yellow,
+			"jewel_green": pend_jgrn,
+			"rubber_black": _mat_rubber_black,
+		})
 
 	# Flush nameplate on pendant top front strip
-	_add_mesh_box(pendant, "PendantTagPlate", Vector3(0.078, 0.032, 0.006), Vector3(0.0, 0.178, 0.046), _mat_dark_iron)
 	var p_lbl: Label3D = Label3D.new()
 	p_lbl.name = "PendantLabel"
 	p_lbl.text = "КРАН  50т"
@@ -830,10 +766,10 @@ func _build_bridge_crane_festoon_and_pendant() -> void:
 	p_lbl.pixel_size = 0.00055
 	p_lbl.modulate = Color("#e2d7bc")
 	p_lbl.shaded = true
-	p_lbl.position = Vector3(0.0, 0.178, 0.051)
+	p_lbl.position = Vector3(0.0, 0.178, 0.052)
 	pendant.add_child(p_lbl)
 
-	_add_box_proxy("CranePendantProxy", Vector3(0.16, 0.52, 0.14), Vector3(pend_x, pend_center_y, pend_z), Vector3(0.0, 22.0, 0.0))
+	_add_box_proxy("CranePendantProxy", Vector3(0.16, 0.56, 0.14), Vector3(pend_x, pend_center_y, pend_z), Vector3(0.0, 22.0, 0.0))
 
 
 # ==============================================================================
@@ -1025,98 +961,57 @@ func _build_grounded_maintenance_clutter() -> void:
 
 
 func _build_oil_drums(parent: Node3D) -> void:
-	# Drum 1: Soviet Olive 200L Lube-Oil Drum with rotary hand-crank pump at (10.75, 0.0, 13.65)
+	# Drum 1: Soviet Olive 200L Lube-Oil Drum with rotary hand-crank pump (86-part Blender 5.3 CAD at (10.75, 0.0, 13.65))
 	var d1: Node3D = Node3D.new()
 	d1.name = "SovietOilDrum_01"
 	d1.position = Vector3(10.75, 0.0, 13.65)
 	d1.rotation_degrees = Vector3(0.0, -72.0, 0.0)
 	parent.add_child(d1)
 
-	_populate_200l_drum_shell(d1, _mat_soviet_olive, true)
+	var pump_scene: PackedScene = load(PATH_OIL_DRUM_PUMP_GLB) as PackedScene
+	if pump_scene != null:
+		var p_inst: Node3D = pump_scene.instantiate() as Node3D
+		p_inst.name = "OilDrumPumpGLB"
+		d1.add_child(p_inst)
+		_apply_cad_material_slots(p_inst, {
+			"drum_body": _mat_soviet_olive,
+			"dark_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"rubber_black": _mat_rubber_black,
+		})
+	_add_drum_stencil_label(d1, 0.44)
 
-	# Rotary hand-crank drum oil pump threaded into top bung
-	var pump_x: float = 0.11
-	var pump_z: float = 0.06
-	_add_mesh_cyl(d1, "PumpStandpipe", 0.016, 0.44, Vector3(pump_x, 1.07, pump_z), _mat_forged_steel, Vector3.ZERO, 12)
-	_add_mesh_cyl(d1, "PumpHousing", 0.068, 0.095, Vector3(pump_x, 1.30, pump_z), _mat_dark_iron, Vector3(0.0, 0.0, 90.0), 16)
-	_add_mesh_cyl(d1, "PumpCrankAxle", 0.012, 0.14, Vector3(pump_x + 0.075, 1.30, pump_z), _mat_forged_steel, Vector3(0.0, 0.0, 90.0), 10)
-	_add_mesh_box(d1, "PumpCrankArm", Vector3(0.018, 0.18, 0.028), Vector3(pump_x + 0.135, 1.37, pump_z), _mat_forged_steel)
-	_add_mesh_cyl(d1, "PumpCrankHandle", 0.016, 0.10, Vector3(pump_x + 0.19, 1.44, pump_z), _mat_rubber_black, Vector3(0.0, 0.0, 90.0), 12)
-
-	# Arched goose-neck discharge spout via SurfaceTool swept tube
-	var spout_pts: Array[Vector3] = [
-		Vector3(pump_x, 1.34, pump_z + 0.02),
-		Vector3(pump_x, 1.46, pump_z + 0.05),
-		Vector3(pump_x, 1.49, pump_z + 0.15),
-		Vector3(pump_x, 1.42, pump_z + 0.25),
-		Vector3(pump_x, 1.29, pump_z + 0.28),
-	]
-	var spout_mi: MeshInstance3D = MeshInstance3D.new()
-	spout_mi.name = "PumpGooseneckSpout"
-	spout_mi.mesh = _build_swept_tube_mesh(spout_pts, 0.013, 10, true)
-	spout_mi.material_override = _mat_forged_steel
-	d1.add_child(spout_mi)
-
-	# Drum 2: Weathered steel-blue/rusty drum at (11.12, 0.0, 12.92) in a grounded drip tray
+	# Drum 2: Weathered steel-blue drum in grounded drip tray w/ shop rag & wrench (85-part Blender 5.3 CAD at (11.12, 0.0, 12.92))
 	var d2_root: Node3D = Node3D.new()
 	d2_root.name = "SovietOilDrum_02"
 	d2_root.position = Vector3(11.12, 0.0, 12.92)
 	d2_root.rotation_degrees = Vector3(0.0, 28.0, 0.0)
 	parent.add_child(d2_root)
 
-	# Steel drip tray grounded strictly at Y = 0.0
-	_add_mesh_box(d2_root, "DripTrayBase", Vector3(0.72, 0.020, 0.72), Vector3(0.0, 0.010, 0.0), _mat_rusted_steel)
-	_add_mesh_box(d2_root, "DripTrayOilFilm", Vector3(0.68, 0.004, 0.68), Vector3(0.0, 0.022, 0.0), _mat_oil_slick)
-	for side_i: int in range(2):
-		var s: float = -1.0 if side_i == 0 else 1.0
-		_add_mesh_box(d2_root, "DripTrayWallZ_%d" % side_i, Vector3(0.72, 0.055, 0.020), Vector3(0.0, 0.0275, s * 0.35), _mat_rusted_steel)
-		_add_mesh_box(d2_root, "DripTrayWallX_%d" % side_i, Vector3(0.020, 0.055, 0.68), Vector3(s * 0.35, 0.0275, 0.0), _mat_rusted_steel)
-
-	var d2_body: Node3D = Node3D.new()
-	d2_body.name = "Drum2BodyPivot"
-	d2_body.position = Vector3(0.0, 0.022, 0.0)
-	d2_root.add_child(d2_body)
-	_populate_200l_drum_shell(d2_body, _mat_drum_blue, false)
-
-	# Top rag + forged bung wrench resting flush on lid (Y = 0.858)
-	_add_mesh_box(d2_body, "Drum2ShopRag", Vector3(0.18, 0.026, 0.14), Vector3(-0.08, 0.870, 0.04), _mat_alarm_red, Vector3(0.0, 18.0, 0.0))
-	_add_mesh_box(d2_body, "Drum2BungWrench", Vector3(0.032, 0.014, 0.28), Vector3(0.09, 0.865, -0.02), _mat_forged_steel, Vector3(0.0, -34.0, 0.0))
+	var tray_scene: PackedScene = load(PATH_OIL_DRUM_TRAY_GLB) as PackedScene
+	if tray_scene != null:
+		var t_inst: Node3D = tray_scene.instantiate() as Node3D
+		t_inst.name = "OilDrumTrayGLB"
+		d2_root.add_child(t_inst)
+		_apply_cad_material_slots(t_inst, {
+			"drum_body": _mat_drum_blue,
+			"rusted_steel": _mat_rusted_steel,
+			"oil_slick": _mat_oil_slick,
+			"dark_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"alarm_red": _mat_alarm_red,
+		})
+	_add_drum_stencil_label(d2_root, 0.462)
 
 	# Analytical Jolt CylinderShape3D proxies on Layer 1
 	_add_cyl_proxy("OilDrum1Proxy", 0.30, 0.88, Vector3(10.75, 0.44, 13.65))
 	_add_cyl_proxy("OilDrum2Proxy", 0.30, 0.90, Vector3(11.12, 0.45, 12.92))
 
 
-func _populate_200l_drum_shell(drum_root: Node3D, body_mat: Material, include_pump_bung: bool) -> void:
+func _add_drum_stencil_label(drum_root: Node3D, label_y: float) -> void:
 	const R: float = 0.29
-	const H: float = 0.88
-
-	# Main ribbed steel drum barrel (bottom chime at Y = 0.0, top chime at Y = 0.88)
-	_add_mesh_cyl(drum_root, "BarrelBody", R, H - 0.02, Vector3(0.0, H * 0.5, 0.0), body_mat, Vector3.ZERO, 24)
-	# Recessed top lid
-	_add_mesh_cyl(drum_root, "TopLid", R - 0.018, 0.014, Vector3(0.0, H - 0.022, 0.0), body_mat, Vector3.ZERO, 24)
-
-	# Top & bottom rolled chimes + 2 rolled stiffening hoops
-	for y_ring: float in [0.014, 0.295, 0.585, H - 0.014]:
-		var hoop_mi: MeshInstance3D = MeshInstance3D.new()
-		hoop_mi.name = "StiffeningHoop_%d" % int(y_ring * 100.0)
-		var tm: TorusMesh = TorusMesh.new()
-		tm.inner_radius = R - 0.008
-		tm.outer_radius = R + 0.015
-		tm.rings = 24
-		tm.ring_segments = 10
-		hoop_mi.mesh = tm
-		hoop_mi.material_override = body_mat
-		hoop_mi.position = Vector3(0.0, y_ring, 0.0)
-		drum_root.add_child(hoop_mi)
-
-	# Brass bung plugs on top lid
-	_add_mesh_cyl(drum_root, "BrassBungMain", 0.026, 0.022, Vector3(0.11, H - 0.010, 0.06), _mat_brass, Vector3.ZERO, 6)
-	if not include_pump_bung:
-		_add_mesh_cyl(drum_root, "BrassBungVent", 0.016, 0.020, Vector3(-0.12, H - 0.010, -0.07), _mat_brass, Vector3.ZERO, 6)
-
-	# Flush front stencil plaque "МАСЛО Тп-22" mounted on dark backing plate (+Z local, deep enough to seat cleanly into cylinder curvature)
-	_add_mesh_box(drum_root, "StencilPlateBack", Vector3(0.28, 0.13, 0.060), Vector3(0.0, 0.44, R - 0.024), _mat_dark_iron)
 	var lbl: Label3D = Label3D.new()
 	lbl.name = "OilDrumStencilLabel"
 	lbl.text = "МАСЛО\nТп-22"
@@ -1127,117 +1022,49 @@ func _populate_200l_drum_shell(drum_root: Node3D, body_mat: Material, include_pu
 	lbl.outline_size = 3
 	lbl.outline_modulate = Color("#141414")
 	lbl.shaded = true
-	lbl.position = Vector3(0.0, 0.44, R + 0.010)
+	lbl.position = Vector3(0.0, label_y, R + 0.010)
 	drum_root.add_child(lbl)
 
 
 func _build_mechanics_cart(parent: Node3D) -> void:
+	# 114-part Blender 5.3 CAD Rolling Tool Cart w/ spare ПК-6 fuses, wrenches, oil can, clipboard & thermos
 	var cart: Node3D = Node3D.new()
 	cart.name = "MechanicsToolCart_PTN1"
 	cart.position = Vector3(7.15, 0.0, 12.55)
 	cart.rotation_degrees = Vector3(0.0, -22.0, 0.0)
 	parent.add_child(cart)
 
-	const CART_W: float = 0.94
-	const CART_D: float = 0.54
-	const WHEEL_R: float = 0.065
+	var cart_scene: PackedScene = load(PATH_MECHANICS_CART_GLB) as PackedScene
+	if cart_scene != null:
+		var c_inst: Node3D = cart_scene.instantiate() as Node3D
+		c_inst.name = "MechanicsToolCartGLB"
+		cart.add_child(c_inst)
+		var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
+		mat_paper.albedo_color = Sector84Types.COLOR_TRACTOR_PAPER
+		mat_paper.roughness = 0.86
+		mat_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_owned_quad_mats.append(mat_paper)
+		var mat_aluminum: StandardMaterial3D = StandardMaterial3D.new()
+		mat_aluminum.albedo_color = Color("#adb5ba")
+		mat_aluminum.metallic = 0.88
+		mat_aluminum.roughness = 0.30
+		_owned_quad_mats.append(mat_aluminum)
+		_apply_cad_material_slots(c_inst, {
+			"olive_enamel": _mat_soviet_olive,
+			"dark_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"rusted_steel": _mat_rusted_steel,
+			"brass": _mat_brass,
+			"copper": _mat_copper,
+			"porcelain_white": _mat_porcelain_white,
+			"rubber_black": _mat_rubber_black,
+			"wood_cradle": _mat_wood_cradle,
+			"paper_white": mat_paper,
+			"aluminum": mat_aluminum,
+			"alarm_red": _mat_alarm_red,
+		})
 
-	# 4 Rubber-tired caster wheels strictly grounded at Y = 0.0 (wheel center Y = 0.065!)
-	for cx: float in [-0.40, 0.40]:
-		for cz: float in [-0.20, 0.20]:
-			var tag: String = "%d_%d" % [int(cx * 100.0), int(cz * 100.0)]
-			_add_mesh_cyl(cart, "CasterTire_%s" % tag, WHEEL_R, 0.036, Vector3(cx, WHEEL_R, cz), _mat_rubber_black, Vector3(90.0, 0.0, 0.0), 16)
-			_add_mesh_cyl(cart, "CasterHub_%s" % tag, 0.034, 0.042, Vector3(cx, WHEEL_R, cz), _mat_forged_steel, Vector3(90.0, 0.0, 0.0), 12)
-			_add_mesh_box(cart, "CasterFork_%s" % tag, Vector3(0.055, 0.095, 0.052), Vector3(cx, 0.112, cz), _mat_forged_steel)
-			_add_mesh_box(cart, "CasterPlate_%s" % tag, Vector3(0.085, 0.014, 0.085), Vector3(cx, 0.162, cz), _mat_dark_iron)
-
-	# 4 Corner angle-iron uprights (Y = 0.165 .. 0.885)
-	for ux: float in [-CART_W * 0.5 + 0.018, CART_W * 0.5 - 0.018]:
-		for uz: float in [-CART_D * 0.5 + 0.018, CART_D * 0.5 - 0.018]:
-			_add_mesh_box(
-				cart,
-				"CartUpright_%d_%d" % [int(ux * 100.0), int(uz * 100.0)],
-				Vector3(0.036, 0.72, 0.036),
-				Vector3(ux, 0.525, uz),
-				_mat_dark_iron
-			)
-
-	# Lower & upper lipped steel tool trays
-	for ti: int in range(2):
-		var ty: float = 0.22 if ti == 0 else 0.82
-		_add_mesh_box(cart, "TrayFloor_%d" % ti, Vector3(CART_W, 0.018, CART_D), Vector3(0.0, ty, 0.0), _mat_soviet_olive)
-		_add_mesh_box(cart, "TrayLipN_%d" % ti, Vector3(CART_W, 0.055, 0.018), Vector3(0.0, ty + 0.028, -CART_D * 0.5 + 0.009), _mat_soviet_olive)
-		_add_mesh_box(cart, "TrayLipS_%d" % ti, Vector3(CART_W, 0.055, 0.018), Vector3(0.0, ty + 0.028, CART_D * 0.5 - 0.009), _mat_soviet_olive)
-		_add_mesh_box(cart, "TrayLipW_%d" % ti, Vector3(0.018, 0.055, CART_D - 0.036), Vector3(-CART_W * 0.5 + 0.009, ty + 0.028, 0.0), _mat_soviet_olive)
-		_add_mesh_box(cart, "TrayLipE_%d" % ti, Vector3(0.018, 0.055, CART_D - 0.036), Vector3(CART_W * 0.5 - 0.009, ty + 0.028, 0.0), _mat_soviet_olive)
-
-	# Tubular side push handle on +X end via SurfaceTool swept tube
-	var handle_pts: Array[Vector3] = [
-		Vector3(CART_W * 0.5 - 0.01, 0.82, -0.22),
-		Vector3(CART_W * 0.5 + 0.09, 0.90, -0.22),
-		Vector3(CART_W * 0.5 + 0.12, 0.93, -0.18),
-		Vector3(CART_W * 0.5 + 0.12, 0.93, 0.18),
-		Vector3(CART_W * 0.5 + 0.09, 0.90, 0.22),
-		Vector3(CART_W * 0.5 - 0.01, 0.82, 0.22),
-	]
-	var handle_mi: MeshInstance3D = MeshInstance3D.new()
-	handle_mi.name = "CartPushHandle"
-	handle_mi.mesh = _build_swept_tube_mesh(handle_pts, 0.015, 10, true)
-	handle_mi.material_override = _mat_forged_steel
-	cart.add_child(handle_mi)
-
-	# Upper Tray Clutter (seated cleanly on Y = 0.829):
-	# 1) Wooden slotted cradle + 3 spare white glazed porcelain HV cartridge fuses (ПК-6)
 	const TRAY_TOP_Y: float = 0.829
-	_add_mesh_box(cart, "FuseCradleBase", Vector3(0.30, 0.016, 0.26), Vector3(-0.22, TRAY_TOP_Y + 0.008, -0.06), _mat_wood_cradle)
-	for cx_off: float in [-0.11, 0.11]:
-		_add_mesh_box(cart, "FuseCradleRail_%d" % int(cx_off * 100.0), Vector3(0.024, 0.036, 0.26), Vector3(-0.22 + cx_off, TRAY_TOP_Y + 0.024, -0.06), _mat_wood_cradle)
-
-	for fi: int in range(3):
-		var fz: float = -0.14 + float(fi) * 0.08
-		var fy: float = TRAY_TOP_Y + 0.044
-		_add_mesh_cyl(cart, "SpareHVFusePorcelain_%d" % fi, 0.027, 0.28, Vector3(-0.22, fy, fz), _mat_porcelain_white, Vector3(0.0, 0.0, 90.0), 16)
-		_add_mesh_cyl(cart, "SpareHVFuseCapL_%d" % fi, 0.030, 0.044, Vector3(-0.37, fy, fz), _mat_copper, Vector3(0.0, 0.0, 90.0), 16)
-		_add_mesh_cyl(cart, "SpareHVFuseCapR_%d" % fi, 0.030, 0.044, Vector3(-0.07, fy, fz), _mat_copper, Vector3(0.0, 0.0, 90.0), 16)
-
-	# 2) 2 Heavy forged steel open-end flange wrenches resting flat on upper tray
-	_build_open_end_wrench(cart, "FlangeWrench_01", Vector3(0.18, TRAY_TOP_Y + 0.009, 0.06), 14.0, 0.42, 0.048)
-	_build_open_end_wrench(cart, "FlangeWrench_02", Vector3(0.24, TRAY_TOP_Y + 0.009, -0.08), -28.0, 0.36, 0.040)
-
-	# 3) Brass pump oil can on upper tray
-	_add_mesh_cyl(cart, "BrassOilCanBody", 0.048, 0.085, Vector3(-0.26, TRAY_TOP_Y + 0.042, 0.16), _mat_brass, Vector3.ZERO, 14)
-	_add_mesh_cone(cart, "BrassOilCanDome", 0.018, 0.048, 0.035, Vector3(-0.26, TRAY_TOP_Y + 0.10, 0.16), _mat_brass, Vector3.ZERO, 14)
-	var oil_spout_pts: Array[Vector3] = [
-		Vector3(-0.26, TRAY_TOP_Y + 0.115, 0.16),
-		Vector3(-0.21, TRAY_TOP_Y + 0.17, 0.15),
-		Vector3(-0.15, TRAY_TOP_Y + 0.19, 0.14),
-	]
-	var oil_spout: MeshInstance3D = MeshInstance3D.new()
-	oil_spout.name = "BrassOilCanSpout"
-	oil_spout.mesh = _build_swept_tube_mesh(oil_spout_pts, 0.0045, 8, true)
-	oil_spout.material_override = _mat_brass
-	cart.add_child(oil_spout)
-
-	# 4) Night-shift operator clipboard + aged log sheet ("ЖУРНАЛ СМЕНЫ") & brushed aluminum thermos on upper tray!
-	var mat_board: StandardMaterial3D = StandardMaterial3D.new()
-	mat_board.albedo_color = Color("#4a3420")
-	mat_board.roughness = 0.78
-	var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
-	mat_paper.albedo_color = Sector84Types.COLOR_TRACTOR_PAPER
-	mat_paper.roughness = 0.86
-	var mat_aluminum: StandardMaterial3D = StandardMaterial3D.new()
-	mat_aluminum.albedo_color = Color("#adb5ba")
-	mat_aluminum.metallic = 0.88
-	mat_aluminum.roughness = 0.30
-
-	var clip_root: Node3D = Node3D.new()
-	clip_root.name = "ShiftClipboard"
-	clip_root.position = Vector3(0.02, TRAY_TOP_Y + 0.006, 0.11)
-	clip_root.rotation_degrees = Vector3(0.0, 18.0, 0.0)
-	cart.add_child(clip_root)
-	_add_mesh_box(clip_root, "ClipboardMasonite", Vector3(0.22, 0.008, 0.29), Vector3.ZERO, mat_board)
-	_add_mesh_box(clip_root, "ClipboardSheet", Vector3(0.19, 0.003, 0.25), Vector3(0.0, 0.006, 0.01), mat_paper)
-	_add_mesh_box(clip_root, "ClipboardSteelClip", Vector3(0.085, 0.016, 0.026), Vector3(0.0, 0.014, -0.125), _mat_forged_steel)
 	var clip_lbl: Label3D = Label3D.new()
 	clip_lbl.name = "ClipboardHeader"
 	clip_lbl.text = "ЖУРНАЛ СМЕНЫ\nПТН-1 • К-500"
@@ -1247,23 +1074,12 @@ func _build_mechanics_cart(parent: Node3D) -> void:
 	clip_lbl.modulate = Color("#1d201e")
 	clip_lbl.outline_size = 0
 	clip_lbl.shaded = true
-	clip_lbl.position = Vector3(0.0, 0.010, -0.055)
-	clip_lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	clip_root.add_child(clip_lbl)
-
-	# Ribbed brushed-aluminum Soviet night-shift vacuum thermos + screw-on Bakelite cup cap
-	var therm_pos: Vector3 = Vector3(0.35, TRAY_TOP_Y, 0.14)
-	_add_mesh_cyl(cart, "AluminumThermosBody", 0.044, 0.21, therm_pos + Vector3(0.0, 0.105, 0.0), mat_aluminum, Vector3.ZERO, 16)
-	_add_mesh_cyl(cart, "AluminumThermosRibA", 0.0465, 0.010, therm_pos + Vector3(0.0, 0.055, 0.0), mat_aluminum, Vector3.ZERO, 16)
-	_add_mesh_cyl(cart, "AluminumThermosRibB", 0.0465, 0.010, therm_pos + Vector3(0.0, 0.155, 0.0), mat_aluminum, Vector3.ZERO, 16)
-	_add_mesh_cone(cart, "AluminumThermosShoulder", 0.030, 0.044, 0.028, therm_pos + Vector3(0.0, 0.224, 0.0), mat_aluminum, Vector3.ZERO, 16)
-	_add_mesh_cyl(cart, "AluminumThermosBakeliteCup", 0.042, 0.062, therm_pos + Vector3(0.0, 0.262, 0.0), _mat_rubber_black, Vector3.ZERO, 16)
-	_add_mesh_box(cart, "AluminumThermosHandle", Vector3(0.016, 0.11, 0.032), therm_pos + Vector3(0.052, 0.12, 0.0), _mat_rubber_black)
-
-	# Lower Tray Clutter (Y = 0.229)
-	const TRAY_BOT_Y: float = 0.229
-	_add_mesh_box(cart, "LowerTrayShopRag", Vector3(0.24, 0.024, 0.18), Vector3(-0.20, TRAY_BOT_Y + 0.012, 0.05), _mat_alarm_red, Vector3(0.0, 12.0, 0.0))
-	_add_mesh_cyl(cart, "LowerTraySpareFlange", 0.115, 0.032, Vector3(0.18, TRAY_BOT_Y + 0.016, -0.04), _mat_rusted_steel, Vector3.ZERO, 16)
+	var yaw_rad: float = deg_to_rad(18.0)
+	var off_local: Vector3 = Vector3(0.0, 0.0, -0.055)
+	var off_rot: Vector3 = Vector3(off_local.x * cos(yaw_rad) + off_local.z * sin(yaw_rad), 0.0, -off_local.x * sin(yaw_rad) + off_local.z * cos(yaw_rad))
+	clip_lbl.position = Vector3(0.02, TRAY_TOP_Y + 0.0155, 0.11) + off_rot
+	clip_lbl.rotation_degrees = Vector3(-90.0, 18.0, 0.0)
+	cart.add_child(clip_lbl)
 
 	_add_box_proxy("MechanicCartProxy", Vector3(0.98, 0.92, 0.58), Vector3(7.15, 0.46, 12.55), Vector3(0.0, -22.0, 0.0))
 
@@ -1301,73 +1117,24 @@ func _build_wall_coiled_hose(parent: Node3D) -> void:
 	# switchgear cabinet Z >= 16.43, clear of drums Z <= 13.94) keeps it 100% collision-free!
 	var hose_root: Node3D = Node3D.new()
 	hose_root.name = "WallMountedCoiledHose"
-	hose_root.position = Vector3(11.94, 1.42, 15.48)
+	hose_root.position = Vector3(11.96, 1.42, 15.48)
 	parent.add_child(hose_root)
 
-	# Cast-iron wall backing plate flush against East dado face (X = 11.96)
-	_add_mesh_box(hose_root, "HoseWallPlate", Vector3(0.032, 0.52, 0.44), Vector3(0.004, 0.0, 0.0), _mat_dark_iron)
-	for by: float in [-0.21, 0.21]:
-		for bz: float in [-0.17, 0.17]:
-			_brass_bolt_transforms.append(
-				Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(11.922, 1.42 + by, 15.48 + bz))
-			)
-
-	# Arched cast-iron hose saddle + outer retainer lip
-	_add_mesh_cyl(hose_root, "SaddleDrum", 0.145, 0.22, Vector3(-0.11, 0.03, 0.0), _mat_dark_iron, Vector3(0.0, 0.0, 90.0), 18)
-	_add_mesh_cyl(hose_root, "SaddleFrontFlange", 0.185, 0.018, Vector3(-0.22, 0.03, 0.0), _mat_dark_iron, Vector3(0.0, 0.0, 90.0), 18)
-
-	# Vertical galvanized steel supply riser pipe grounded at Y = 0.0 + brass angle shutoff valve
-	_add_mesh_cyl(hose_root, "SupplyFloorFlange", 0.068, 0.026, Vector3(-0.04, -1.42 + 0.013, -0.30), _mat_dark_iron, Vector3.ZERO, 14)
-	_add_mesh_cyl(hose_root, "SupplyRiserPipe", 0.020, 1.24, Vector3(-0.04, -1.42 + 0.62, -0.30), _mat_galvanized_steel, Vector3.ZERO, 12)
-	_add_mesh_box(hose_root, "SupplyWallClamp", Vector3(0.075, 0.038, 0.085), Vector3(-0.02, -0.78, -0.30), _mat_dark_iron)
-
-	# Machined brass angle shutoff valve + red cast-iron handwheel
-	_add_mesh_cyl(hose_root, "BrassValveBody", 0.038, 0.11, Vector3(-0.04, -0.18, -0.30), _mat_brass, Vector3.ZERO, 12)
-	_add_mesh_cyl(hose_root, "BrassValveSpindle", 0.014, 0.08, Vector3(-0.09, -0.18, -0.30), _mat_brass, Vector3(0.0, 0.0, 90.0), 10)
-	var wheel_mi: MeshInstance3D = MeshInstance3D.new()
-	wheel_mi.name = "ValveHandwheel"
-	var wtm: TorusMesh = TorusMesh.new()
-	wtm.inner_radius = 0.065
-	wtm.outer_radius = 0.085
-	wtm.rings = 18
-	wtm.ring_segments = 8
-	wheel_mi.mesh = wtm
-	wheel_mi.material_override = _mat_alarm_red
-	wheel_mi.position = Vector3(-0.13, -0.18, -0.30)
-	wheel_mi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	hose_root.add_child(wheel_mi)
-
-	# 7-Turn Helical Black Rubber Hose Coil (SurfaceTool swept tube)
-	var hose_pts: Array[Vector3] = []
-	# Inlet lead from brass shutoff valve up onto saddle
-	hose_pts.append(Vector3(-0.04, -0.13, -0.30))
-	hose_pts.append(Vector3(-0.05, -0.02, -0.26))
-
-	var turns: int = 7
-	var pts_per_turn: int = 20
-	var total_steps: int = turns * pts_per_turn
-	for hi: int in range(total_steps + 1):
-		var t: float = float(hi) / float(total_steps)
-		var ang: float = t * float(turns) * TAU - PI * 0.55
-		var rx: float = lerpf(-0.035, -0.185, t)
-		var ry: float = -0.10 + sin(ang) * 0.245
-		var rz: float = cos(ang) * 0.215
-		hose_pts.append(Vector3(rx, ry, rz))
-
-	# Outlet tail rising to brass jet nozzle clip
-	hose_pts.append(Vector3(-0.14, 0.06, 0.22))
-	hose_pts.append(Vector3(-0.10, 0.14, 0.24))
-
-	var hose_mi: MeshInstance3D = MeshInstance3D.new()
-	hose_mi.name = "CoiledRubberHoseMesh"
-	hose_mi.mesh = _build_swept_tube_mesh(hose_pts, 0.016, 10, false)
-	hose_mi.material_override = _mat_rubber_black
-	hose_root.add_child(hose_mi)
-
-	# Machined brass jet nozzle clipped neatly to saddle side
-	_add_mesh_box(hose_root, "NozzleClipBracket", Vector3(0.04, 0.04, 0.04), Vector3(-0.06, 0.14, 0.24), _mat_forged_steel)
-	_add_mesh_cyl(hose_root, "BrassNozzleGrip", 0.022, 0.09, Vector3(-0.10, 0.19, 0.24), _mat_brass, Vector3.ZERO, 12)
-	_add_mesh_cone(hose_root, "BrassNozzleTip", 0.008, 0.020, 0.11, Vector3(-0.10, 0.29, 0.24), _mat_brass, Vector3.ZERO, 12)
+	var hose_scene: PackedScene = load(PATH_WALL_HOSE_GLB) as PackedScene
+	if hose_scene != null:
+		var h_inst: Node3D = hose_scene.instantiate() as Node3D
+		h_inst.name = "SovietWallCoiledHoseGLB"
+		h_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		hose_root.add_child(h_inst)
+		_apply_cad_material_slots(h_inst, {
+			"alarm_red": _mat_alarm_red,
+			"brass": _mat_brass,
+			"canvas_strap": _mat_wood_cradle,
+			"cast_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"galvanized_steel": _mat_galvanized_steel,
+			"rubber_black": _mat_rubber_black,
+		})
 
 	_add_box_proxy("WallCoiledHoseProxy", Vector3(0.32, 0.90, 0.74), Vector3(11.80, 1.28, 15.48))
 
@@ -1604,85 +1371,124 @@ func _make_analog_clock_dial_texture() -> ImageTexture:
 	return tex
 
 
+func _apply_cad_material_slots(node: Node, slot_map: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for si: int in range(mi.mesh.get_surface_count()):
+				var smat: Material = mi.mesh.surface_get_material(si)
+				var sname: String = smat.resource_name.to_lower() if smat != null else mi.name.to_lower()
+				for key_var: Variant in slot_map.keys():
+					var key: String = str(key_var).to_lower()
+					if sname == key or sname.contains(key):
+						mi.set_surface_override_material(si, slot_map[key_var] as Material)
+						break
+	for ch: Node in node.get_children():
+		_apply_cad_material_slots(ch, slot_map)
+
+
+func _make_clearcoat_glass_mat(
+	col: Color,
+	emissive: Color = Color.BLACK,
+	energy: float = 0.0,
+	alpha: float = 0.22
+) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	if alpha < 0.99:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r, col.g, col.b, alpha)
+	mat.roughness = 0.10
+	mat.metallic = 0.08
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.90
+	mat.clearcoat_roughness = 0.06
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	if energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = emissive
+		mat.emission_energy_multiplier = energy
+	_owned_quad_mats.append(mat)
+	return mat
+
+
 func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
-	# Mounted flush on East dado wall right beside the "ВЫХОД" maintenance door (X = 11.95, Z = 13.10)
-	# Unobstructed above Oil Drum 02 (Y <= 0.90) and clearly visible right beside "ВЫХОД" in Shot 05!
+	# Mounted flush on East dado wall in clear bay between Z=12.0 column (Z<=12.43) and "ВЫХОД" door (Z>=13.32),
+	# cleanly above Oil Drum 02 (Y <= 0.90) using 148-part & 146-part Blender 5.3 CAD assemblies!
 	var panel_root: Node3D = Node3D.new()
 	panel_root.name = "WallIntercomClockDosimeter"
-	panel_root.position = Vector3(11.95, 0.0, 13.10)
+	panel_root.position = Vector3(11.955, 0.0, 12.86)
 	parent.add_child(panel_root)
 
 	var mat_bakelite: StandardMaterial3D = StandardMaterial3D.new()
 	mat_bakelite.albedo_color = Color("#161717")
 	mat_bakelite.roughness = 0.28
 	mat_bakelite.metallic = 0.06
+	_owned_quad_mats.append(mat_bakelite)
 
-	var mat_jewel_green: StandardMaterial3D = StandardMaterial3D.new()
-	mat_jewel_green.albedo_color = Color("#24cc55")
-	mat_jewel_green.emission_enabled = true
-	mat_jewel_green.emission = Color("#24cc55")
-	mat_jewel_green.emission_energy_multiplier = 1.8
+	var mat_cream: StandardMaterial3D = StandardMaterial3D.new()
+	mat_cream.albedo_color = Color("#c8c0a8")
+	mat_cream.roughness = 0.56
+	mat_cream.metallic = 0.08
+	_owned_quad_mats.append(mat_cream)
 
-	var mat_jewel_amber: StandardMaterial3D = StandardMaterial3D.new()
-	mat_jewel_amber.albedo_color = Color("#ffb000")
-	mat_jewel_amber.emission_enabled = true
-	mat_jewel_amber.emission = Color("#ffb000")
-	mat_jewel_amber.emission_energy_multiplier = 1.6
+	var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
+	mat_paper.albedo_color = Color("#d9d0b4")
+	mat_paper.roughness = 0.88
+	mat_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_owned_quad_mats.append(mat_paper)
 
-	# 1. Bakelite Wall Intercom ("ДИСПЕТЧЕР") at Y = 1.32
+	var mat_glass: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.22))
+	var mat_jewel_green: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#1e9c44"), Color("#24cc55"), 1.15, 1.0)
+	var mat_jewel_amber: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#b87c14"), Color("#ffb000"), 1.10, 1.0)
+	var mat_jewel_red: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#a81c18"), Color("#ff2a2a"), 1.15, 1.0)
+
+	# 1. Blender 5.3 CAD ТАШ-1319 Dispatcher Wall Telephone ("ДИСПЕТЧЕР") at Y = 1.38
 	var ic: Node3D = Node3D.new()
 	ic.name = "BakeliteWallIntercom"
-	ic.position = Vector3(0.0, 1.32, 0.0)
+	ic.position = Vector3(0.0, 1.38, 0.0)
 	panel_root.add_child(ic)
 
-	_add_mesh_box(ic, "IntercomBackplate", Vector3(0.022, 0.34, 0.26), Vector3(-0.011, 0.0, 0.0), _mat_dark_iron)
-	_add_mesh_box(ic, "IntercomBakeliteBox", Vector3(0.095, 0.28, 0.20), Vector3(-0.062, 0.0, 0.0), mat_bakelite)
-	_add_mesh_cyl(ic, "IntercomSpeakerGrille", 0.056, 0.016, Vector3(-0.112, 0.045, 0.0), _mat_forged_steel, Vector3(0.0, 0.0, 90.0), 16)
-	_add_mesh_cyl(ic, "IntercomCallButton", 0.014, 0.018, Vector3(-0.114, -0.062, -0.036), _mat_brass, Vector3(0.0, 0.0, 90.0), 12)
-	_add_mesh_sphere(ic, "IntercomPilotJewel", 0.010, Vector3(-0.114, -0.062, 0.036), mat_jewel_amber, 10)
-	# Flush stamped nameplate "ДИСПЕТЧЕР"
-	_add_mesh_box(ic, "IntercomNamePlate", Vector3(0.010, 0.044, 0.165), Vector3(-0.112, -0.106, 0.0), _mat_dark_iron)
+	var phone_scene: PackedScene = load(PATH_TASH_PHONE_GLB) as PackedScene
+	if phone_scene != null:
+		var phone_inst: Node3D = phone_scene.instantiate() as Node3D
+		phone_inst.name = "SovietTash1319PhoneGLB"
+		phone_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		phone_inst.scale = Vector3(0.88, 0.88, 0.88)
+		ic.add_child(phone_inst)
+		_apply_cad_material_slots(phone_inst, {
+			"cast_iron": _mat_dark_iron,
+			"bakelite": mat_bakelite,
+			"brass": _mat_brass,
+			"chrome": _mat_forged_steel,
+			"rubber_cord": _mat_rubber_black,
+			"enamel_cream": mat_cream,
+			"enamel_mug": _mat_drum_blue,
+			"wood_pencil": _mat_wood_cradle,
+			"paper_logbook": mat_paper,
+		})
+
+	var ic_plate: MeshInstance3D = _add_mesh_box(ic, "IntercomNamePlate", Vector3(0.010, 0.052, 0.24), Vector3(-0.005, 0.255, 0.0), _mat_dark_iron)
+	ic_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ic_lbl: Label3D = Label3D.new()
 	ic_lbl.name = "IntercomLabel"
 	ic_lbl.text = "ДИСПЕТЧЕР"
 	ic_lbl.font = _get_cyrillic_font()
-	ic_lbl.font_size = 28
-	ic_lbl.pixel_size = 0.00072
+	ic_lbl.font_size = 24
+	ic_lbl.pixel_size = 0.00068
 	ic_lbl.modulate = Color("#efe2c2")
 	ic_lbl.outline_size = 1
 	ic_lbl.outline_modulate = Color("#0c0d0c")
 	ic_lbl.shaded = true
-	ic_lbl.position = Vector3(-0.119, -0.106, 0.0)
+	ic_lbl.position = Vector3(-0.012, 0.255, 0.0)
 	ic_lbl.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	ic.add_child(ic_lbl)
 
-	# Bakelite Handset resting on steel side cradle + coiled helical cord!
-	_add_mesh_box(ic, "HandsetCradleHook", Vector3(0.035, 0.045, 0.050), Vector3(-0.072, 0.08, -0.112), _mat_forged_steel)
-	_add_mesh_cyl(ic, "HandsetGrip", 0.016, 0.19, Vector3(-0.085, 0.0, -0.128), mat_bakelite, Vector3.ZERO, 12)
-	_add_mesh_cyl(ic, "HandsetEarCap", 0.028, 0.040, Vector3(-0.085, 0.085, -0.118), mat_bakelite, Vector3(0.0, 0.0, 90.0), 12)
-	_add_mesh_cyl(ic, "HandsetMouthCap", 0.028, 0.040, Vector3(-0.085, -0.085, -0.118), mat_bakelite, Vector3(0.0, 0.0, 90.0), 12)
-	var cord_pts: Array[Vector3] = []
-	for ci: int in range(18):
-		var t: float = float(ci) / 17.0
-		var ang: float = t * TAU * 5.0
-		var cx: float = -0.085 + cos(ang) * 0.012
-		var cy: float = lerpf(-0.105, -0.26, t) + sin(t * PI) * (-0.04)
-		var cz: float = lerpf(-0.122, -0.02, t) + sin(ang) * 0.012
-		cord_pts.append(Vector3(cx, cy, cz))
-	var cord_mi: MeshInstance3D = MeshInstance3D.new()
-	cord_mi.name = "IntercomCoiledCord"
-	cord_mi.mesh = _build_swept_tube_mesh(cord_pts, 0.0042, 6, false)
-	cord_mi.material_override = _mat_rubber_black
-	ic.add_child(cord_mi)
-
-	# 2. Wall Dosimeter Panel ("ДП-64") at Y = 1.72 with Real Nearest-Filtered Meter Dial, Toggle Switches & Conduit
+	# 2. Blender 5.3 CAD ДП-6 Wall Dosimeter Cabinet ("ДП-64") at Y = 1.96
 	var dos: Node3D = Node3D.new()
 	dos.name = "WallDosimeterDP64"
-	dos.position = Vector3(0.0, 1.72, 0.0)
+	dos.position = Vector3(0.0, 1.96, 0.0)
 	panel_root.add_child(dos)
 
-	_add_mesh_box(dos, "DosimeterChassis", Vector3(0.085, 0.22, 0.24), Vector3(-0.044, 0.0, 0.0), _mat_soviet_olive)
-	_add_mesh_box(dos, "DosimeterDialBezel", Vector3(0.018, 0.095, 0.115), Vector3(-0.090, 0.032, -0.035), mat_bakelite)
 	var mat_dos_dial: StandardMaterial3D = StandardMaterial3D.new()
 	mat_dos_dial.albedo_texture = _make_dp64_meter_texture()
 	mat_dos_dial.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -1690,27 +1496,32 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 	mat_dos_dial.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	mat_dos_dial.emission_enabled = true
 	mat_dos_dial.emission_texture = mat_dos_dial.albedo_texture
-	mat_dos_dial.emission_energy_multiplier = 0.55
+	mat_dos_dial.emission_energy_multiplier = 0.24
 	_owned_quad_mats.append(mat_dos_dial)
-	var dos_dial_mi: MeshInstance3D = MeshInstance3D.new()
-	dos_dial_mi.name = "DosimeterDialFace"
-	var d_qm: QuadMesh = QuadMesh.new()
-	d_qm.size = Vector2(0.095, 0.075)
-	dos_dial_mi.mesh = d_qm
-	dos_dial_mi.material_override = mat_dos_dial
-	dos_dial_mi.position = Vector3(-0.100, 0.032, -0.035)
-	dos_dial_mi.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	dos.add_child(dos_dial_mi)
 
-	# Knurled brass range selector with pointer bar + twin steel toggle switches + steel conduit pipe
-	_add_mesh_cyl(dos, "DosimeterRangeKnob", 0.018, 0.024, Vector3(-0.094, -0.045, 0.055), _mat_brass, Vector3(0.0, 0.0, 90.0), 12)
-	_add_mesh_box(dos, "DosimeterKnobPointer", Vector3(0.010, 0.028, 0.008), Vector3(-0.107, -0.040, 0.055), _mat_forged_steel, Vector3(0.0, 0.0, -28.0))
-	for sw_z: float in [0.035, 0.072]:
-		_add_mesh_cyl(dos, "ToggleCollar_%d" % int(sw_z * 1000.0), 0.008, 0.010, Vector3(-0.090, 0.008, sw_z), _mat_forged_steel, Vector3(0.0, 0.0, 90.0), 8)
-		_add_mesh_cyl(dos, "ToggleBat_%d" % int(sw_z * 1000.0), 0.0035, 0.024, Vector3(-0.100, 0.014, sw_z), _mat_forged_steel, Vector3(0.0, 0.0, 62.0), 8)
-	_add_mesh_sphere(dos, "DosimeterOKJewel", 0.011, Vector3(-0.092, 0.054, 0.068), mat_jewel_green, 10)
-	_add_mesh_cyl(panel_root, "PanelSteelConduit", 0.015, 2.35, Vector3(-0.036, 2.10, 0.06), _mat_dark_iron, Vector3.ZERO, 10)
-	_add_mesh_box(panel_root, "PanelConduitClamp", Vector3(0.04, 0.028, 0.06), Vector3(-0.025, 2.48, 0.06), _mat_forged_steel)
+	var dp6_scene: PackedScene = load(PATH_DP6_CABINET_GLB) as PackedScene
+	if dp6_scene != null:
+		var dp6_inst: Node3D = dp6_scene.instantiate() as Node3D
+		dp6_inst.name = "SovietDP6CabinetGLB"
+		dp6_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		dp6_inst.scale = Vector3(0.82, 0.82, 0.82)
+		dos.add_child(dp6_inst)
+		_apply_cad_material_slots(dp6_inst, {
+			"enamel_cabinet": _mat_soviet_olive,
+			"cast_iron": _mat_dark_iron,
+			"chrome_bezel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"bakelite": mat_bakelite,
+			"armored_cable": _mat_dark_iron,
+			"meter_dial": mat_dos_dial,
+			"glass_window": mat_glass,
+			"jewel_red": mat_jewel_red,
+			"jewel_amber": mat_jewel_amber,
+			"jewel_green": mat_jewel_green,
+		})
+
+	var dos_plate: MeshInstance3D = _add_mesh_box(dos, "DosimeterPlate", Vector3(0.010, 0.052, 0.28), Vector3(-0.005, 0.265, 0.0), _mat_dark_iron)
+	dos_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dos_lbl: Label3D = Label3D.new()
 	dos_lbl.name = "DosimeterPlateLabel"
 	dos_lbl.text = "ДП-64 • мкР/ч"
@@ -1721,18 +1532,21 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 	dos_lbl.outline_size = 1
 	dos_lbl.outline_modulate = Color("#0c0d0c")
 	dos_lbl.shaded = true
-	dos_lbl.position = Vector3(-0.092, -0.072, -0.025)
+	dos_lbl.position = Vector3(-0.012, 0.265, 0.0)
 	dos_lbl.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	dos.add_child(dos_lbl)
 
-	# 3. Soviet Industrial Analog Wall Clock at Y = 2.12
+	# Offset vertical steel conduit cleanly North of CAD assemblies (local z = -0.26 -> Z = 12.60, clear of Z=12.43 pillar)
+	_add_mesh_cyl(panel_root, "PanelSteelConduit", 0.014, 1.90, Vector3(-0.018, 2.30, -0.26), _mat_dark_iron, Vector3.ZERO, 10)
+	for cy_clamp: float in [1.62, 2.72]:
+		_add_mesh_box(panel_root, "PanelConduitClamp_%d" % int(cy_clamp * 100.0), Vector3(0.036, 0.024, 0.052), Vector3(-0.018, cy_clamp, -0.26), _mat_forged_steel)
+
+	# 3. CAD Soviet Industrial Analog Wall Clock at Y = 2.58 (cleanly above DP-6 & plaque)
 	var clk: Node3D = Node3D.new()
 	clk.name = "SovietAnalogWallClock"
-	clk.position = Vector3(0.0, 2.12, 0.0)
+	clk.position = Vector3(0.0, 2.58, 0.0)
 	panel_root.add_child(clk)
 
-	_add_mesh_cyl(clk, "ClockSteelDrum", 0.168, 0.068, Vector3(-0.034, 0.0, 0.0), _mat_dark_iron, Vector3(0.0, 0.0, 90.0), 24)
-	_add_mesh_cyl(clk, "ClockFrontBezel", 0.174, 0.018, Vector3(-0.068, 0.0, 0.0), _mat_forged_steel, Vector3(0.0, 0.0, 90.0), 24)
 	var mat_clock_face: StandardMaterial3D = StandardMaterial3D.new()
 	mat_clock_face.albedo_texture = _make_analog_clock_dial_texture()
 	mat_clock_face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -1741,15 +1555,23 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 	mat_clock_face.emission_enabled = true
 	mat_clock_face.emission = Color("#5a523e")
 	mat_clock_face.emission_energy_multiplier = 0.24
-	var dial_mi: MeshInstance3D = MeshInstance3D.new()
-	dial_mi.name = "ClockDialFace"
-	var qm: QuadMesh = QuadMesh.new()
-	qm.size = Vector2(0.32, 0.32)
-	dial_mi.mesh = qm
-	dial_mi.material_override = mat_clock_face
-	dial_mi.position = Vector3(-0.075, 0.0, 0.0)
-	dial_mi.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	clk.add_child(dial_mi)
+	_owned_quad_mats.append(mat_clock_face)
+	var clk_scene: PackedScene = load(PATH_ANALOG_CLOCK_GLB) as PackedScene
+	if clk_scene != null:
+		var clk_inst: Node3D = clk_scene.instantiate() as Node3D
+		clk_inst.name = "SovietAnalogWallClockGLB"
+		clk_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		clk.add_child(clk_inst)
+		_apply_cad_material_slots(clk_inst, {
+			"cast_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"chrome_bezel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"bakelite": mat_bakelite,
+			"rubber_black": _mat_rubber_black,
+			"glass_window": mat_glass,
+			"clock_dial": mat_clock_face,
+		})
 
 
 # ==============================================================================
@@ -1835,52 +1657,37 @@ func _build_night_shift_human_traces(parent: Node3D) -> void:
 	mat_pit_wall.roughness = 0.68
 	mat_pit_wall.metallic = 0.04
 
-	# Grounded cast-iron perimeter curb collar flush at Y = 0.0 framing the 0.56m x 0.56m recessed floor opening
-	_add_mesh_box(hatch, "HatchFrameN", Vector3(HW, 0.024, 0.065), Vector3(0.0, 0.012, -HW * 0.5 + 0.0325), _mat_dark_iron)
-	_add_mesh_box(hatch, "HatchFrameS", Vector3(HW, 0.024, 0.065), Vector3(0.0, 0.012, HW * 0.5 - 0.0325), _mat_dark_iron)
-	_add_mesh_box(hatch, "HatchFrameW", Vector3(0.065, 0.024, HW - 0.13), Vector3(-HW * 0.5 + 0.0325, 0.012, 0.0), _mat_dark_iron)
-	_add_mesh_box(hatch, "HatchFrameE", Vector3(0.065, 0.024, HW - 0.13), Vector3(HW * 0.5 - 0.0325, 0.012, 0.0), _mat_dark_iron)
-
-	# Real 0.34m-deep dark concrete utility pit (4 concrete walls + oily sump floor + recessed brass valve BELOW Y=0!)
+	# Real 0.34m-deep dark concrete utility pit (4 concrete walls + oily sump floor BELOW Y=0!)
 	_add_mesh_box(hatch, "HatchPitFloor", Vector3(0.60, 0.04, 0.60), Vector3(0.0, -PIT_D, 0.0), _mat_oil_slick)
 	_add_mesh_box(hatch, "HatchPitWallN", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, -0.29), mat_pit_wall)
 	_add_mesh_box(hatch, "HatchPitWallS", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, 0.29), mat_pit_wall)
 	_add_mesh_box(hatch, "HatchPitWallW", Vector3(0.04, PIT_D, 0.56), Vector3(-0.29, -PIT_D * 0.5, 0.0), mat_pit_wall)
 	_add_mesh_box(hatch, "HatchPitWallE", Vector3(0.04, PIT_D, 0.56), Vector3(0.29, -PIT_D * 0.5, 0.0), mat_pit_wall)
-	# Internal valve & pipe safely recessed below Y = 0.0 so the steel hatch lid can close cleanly!
-	_add_mesh_cyl(hatch, "HatchInternalPipe", 0.034, 0.54, Vector3(-0.08, -0.18, 0.0), _mat_forged_steel, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cyl(hatch, "HatchInternalBrassValve", 0.042, 0.065, Vector3(0.08, -0.15, -0.03), _mat_brass, Vector3.ZERO, 12)
-	_add_mesh_cyl(hatch, "HatchInternalStem", 0.012, 0.08, Vector3(0.08, -0.10, -0.03), _mat_forged_steel, Vector3.ZERO, 8)
-	_add_mesh_cyl(hatch, "HatchInternalWheel", 0.062, 0.016, Vector3(0.08, -0.065, -0.03), _mat_alarm_red, Vector3.ZERO, 14)
 
-	# Hinged diamond-plate steel hatch lid propped half-open at 44° + steel safety prop rod
-	var lid_pivot: Node3D = Node3D.new()
-	lid_pivot.name = "HatchLidPivot"
-	lid_pivot.position = Vector3(0.0, 0.026, -HW * 0.5 + 0.055)
-	lid_pivot.rotation_degrees = Vector3(-44.0, 0.0, 0.0)
-	hatch.add_child(lid_pivot)
-	_add_mesh_box(lid_pivot, "HatchLidPlate", Vector3(HW - 0.10, 0.024, HW - 0.10), Vector3(0.0, 0.012, (HW - 0.10) * 0.5), _mat_dark_iron)
-	_add_mesh_box(lid_pivot, "HatchLidHandle", Vector3(0.14, 0.016, 0.016), Vector3(0.0, 0.032, HW - 0.16), _mat_hazard_yellow)
-	_add_mesh_cyl(hatch, "HatchPropRod", 0.009, 0.44, Vector3(0.24, 0.21, -0.02), _mat_forged_steel, Vector3(14.0, 0.0, 0.0), 8)
-	for hx: float in [-0.20, 0.20]:
-		_add_mesh_cyl(hatch, "HatchHingeBarrel_%d" % int(hx * 100.0), 0.016, 0.075, Vector3(hx, 0.028, -HW * 0.5 + 0.055), _mat_forged_steel, Vector3(0.0, 0.0, 90.0), 10)
-
-	# Ribbed Black Dielectric Rubber Mechanic's Mat right beside the open hatch holding wrenches & flashlight!
-	var mat_pos: Vector3 = Vector3(0.04, 0.0, 0.64)
-	_add_mesh_box(hatch, "MechanicRubberMat", Vector3(0.58, 0.012, 0.40), mat_pos + Vector3(0.0, 0.006, 0.0), _mat_rubber_black)
-	for ri: int in range(6):
-		var rz: float = -0.15 + float(ri) * 0.06
-		_add_mesh_box(hatch, "MatRib_%d" % ri, Vector3(0.54, 0.004, 0.014), mat_pos + Vector3(0.0, 0.014, rz), _mat_dark_iron)
-
-	_build_open_end_wrench(hatch, "MatWrench_Large", mat_pos + Vector3(-0.08, 0.020, -0.05), 18.0, 0.36, 0.044)
-	_build_open_end_wrench(hatch, "MatWrench_Small", mat_pos + Vector3(0.04, 0.020, 0.07), -32.0, 0.26, 0.032)
-	# Soviet olive-steel mechanic's flashlight + 4 loose brass hex nuts on rubber mat
-	_add_mesh_cyl(hatch, "MatFlashlightBody", 0.024, 0.19, mat_pos + Vector3(0.18, 0.036, -0.04), _mat_soviet_olive, Vector3(0.0, 35.0, 90.0), 12)
-	_add_mesh_cyl(hatch, "MatFlashlightHead", 0.034, 0.038, mat_pos + Vector3(0.10, 0.038, 0.02), _mat_forged_steel, Vector3(0.0, 35.0, 90.0), 12)
-	for ni: int in range(4):
-		var nx: float = -0.18 + float(ni) * 0.045
-		var nz: float = 0.11 + (0.02 if ni % 2 == 0 else -0.02)
-		_brass_bolt_transforms.append(Transform3D(Basis.IDENTITY, Vector3(4.78, 0.020, 12.80) + mat_pos + Vector3(nx, 0.0, nz)))
+	var hatch_bakelite: StandardMaterial3D = StandardMaterial3D.new()
+	hatch_bakelite.albedo_color = Color("#121212")
+	hatch_bakelite.roughness = 0.36
+	hatch_bakelite.metallic = 0.08
+	_owned_quad_mats.append(hatch_bakelite)
+	var hatch_glass: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.24))
+	_owned_quad_mats.append(hatch_glass)
+	var hatch_scene: PackedScene = load(PATH_HATCH_KIT_GLB) as PackedScene
+	if hatch_scene != null:
+		var hk_inst: Node3D = hatch_scene.instantiate() as Node3D
+		hk_inst.name = "SovietInspectionHatchKitGLB"
+		hatch.add_child(hk_inst)
+		_apply_cad_material_slots(hk_inst, {
+			"alarm_red": _mat_alarm_red,
+			"bakelite": hatch_bakelite,
+			"brass": _mat_brass,
+			"cast_iron": _mat_dark_iron,
+			"chrome_bezel": _mat_forged_steel,
+			"enamel_olive": _mat_soviet_olive,
+			"forged_steel": _mat_forged_steel,
+			"glass_window": hatch_glass,
+			"hazard_yellow": _mat_hazard_yellow,
+			"rubber_black": _mat_rubber_black,
+		})
 
 	_add_box_proxy("InspectionHatchLidProxy", Vector3(0.70, 0.46, 0.70), Vector3(4.78, 0.23, 12.80))
 
