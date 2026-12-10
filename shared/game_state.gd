@@ -12,6 +12,15 @@ var shift_elapsed_sec: float = 0.0
 var directives_processed: int = 0
 var cia_sabotage_slips: int = 0
 var az5_active: bool = false
+var security_clearance_level: int = 1
+var hv_main_breaker_isolated: bool = false
+var fuse_states: Dictionary = {
+	"ptn1": Sector84Types.FuseState.INTACT,
+	"ptn2": Sector84Types.FuseState.INTACT,
+	"k500": Sector84Types.FuseState.INTACT,
+	"tgsn": Sector84Types.FuseState.INTACT,
+	"rzm_crane": Sector84Types.FuseState.INTACT,
+}
 
 
 func _ready() -> void:
@@ -184,6 +193,60 @@ func set_station_focus(station: Sector84Types.StationFocus) -> void:
 		return
 	active_station = station
 	SignalBus.station_focus_changed.emit(active_station)
+
+
+func set_security_clearance_level(new_level: int) -> void:
+	var clamped: int = clampi(new_level, 1, 3)
+	if security_clearance_level == clamped:
+		return
+	security_clearance_level = clamped
+	SignalBus.security_clearance_changed.emit(security_clearance_level)
+
+
+func set_hv_main_breaker_isolated(isolated: bool) -> void:
+	if hv_main_breaker_isolated == isolated:
+		return
+	hv_main_breaker_isolated = isolated
+	SignalBus.hv_breaker_changed.emit(hv_main_breaker_isolated)
+
+
+func get_fuse_state(circuit_id: String) -> Sector84Types.FuseState:
+	if fuse_states.has(circuit_id):
+		return fuse_states[circuit_id] as Sector84Types.FuseState
+	return Sector84Types.FuseState.INTACT
+
+
+func set_fuse_state(circuit_id: String, new_state: Sector84Types.FuseState) -> void:
+	if not fuse_states.has(circuit_id):
+		return
+	var cur: Sector84Types.FuseState = fuse_states[circuit_id] as Sector84Types.FuseState
+	if cur == new_state:
+		return
+	fuse_states[circuit_id] = new_state
+	SignalBus.fuse_state_changed.emit(circuit_id, new_state)
+
+
+func is_circuit_powered(circuit_id: String) -> bool:
+	return not hv_main_breaker_isolated and get_fuse_state(circuit_id) == Sector84Types.FuseState.INTACT
+
+
+func get_powered_circuit_count() -> int:
+	if hv_main_breaker_isolated:
+		return 0
+	var count: int = 0
+	for cid: String in Sector84Types.FUSE_CIRCUITS:
+		if get_fuse_state(cid) == Sector84Types.FuseState.INTACT:
+			count += 1
+	return count
+
+
+func is_big_fuse_circuit(circuit_id: String) -> bool:
+	return circuit_id == "k500"
+
+
+func reset_all_fuses() -> void:
+	for cid: String in Sector84Types.FUSE_CIRCUITS:
+		set_fuse_state(cid, Sector84Types.FuseState.INTACT)
 
 
 func _emit_power_state() -> void:

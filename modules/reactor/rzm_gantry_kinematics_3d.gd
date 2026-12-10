@@ -9,6 +9,8 @@ signal gantry_motion_changed(bridge_vel: float, trolley_vel: float, hoist_vel: f
 signal snout_clamped_changed(clamped: bool)
 signal pressure_equalizing_changed(active: bool)
 signal drum_index_clanked()
+signal crane_brake_engaged(intensity: float, world_pos: Vector3)
+signal op_cycle_event(event_id: String, world_pos: Vector3)
 
 enum OpCycle {
 	NONE,
@@ -19,11 +21,11 @@ enum OpCycle {
 }
 
 const CRANE_RAIL_Y: float = 10.60
-const DEFAULT_ORIGIN_Z: float = -56.50
+const DEFAULT_ORIGIN_Z: float = -56.50 + RBMKRefuelState.HALL_Z_SHIFT
 const WORLD_X_MIN: float = -7.20
 const WORLD_X_MAX: float = 9.80
-const WORLD_Z_MIN: float = -66.50
-const WORLD_Z_MAX: float = -42.50
+const WORLD_Z_MIN: float = -66.50 + RBMKRefuelState.HALL_Z_SHIFT
+const WORLD_Z_MAX: float = -42.50 + RBMKRefuelState.HALL_Z_SHIFT
 
 const BRIDGE_MAX_SPEED: float = 1.90
 const BRIDGE_ACCEL: float = 2.60
@@ -81,6 +83,7 @@ var _target_hoist: float = 0.0
 var _vel_z: float = 0.0
 var _vel_x: float = 0.0
 var _vel_hoist: float = 0.0
+var _vel_seal: float = 0.0
 var _current_x: float = 0.0
 var _current_z: float = DEFAULT_ORIGIN_Z
 var _current_seal: float = 0.0
@@ -90,6 +93,12 @@ var _pressure_eq_active: bool = false
 var _venting_to_unclamp: bool = false
 
 var _was_clamped: bool = false
+var _was_stowed: bool = true
+var _drive_active: bool = false
+var _peak_drive_speed: float = 0.0
+var _bumper_x_latched: bool = false
+var _bumper_z_latched: bool = false
+var _prev_eq_complete: bool = false
 var _blocked_fault_latched: bool = false
 var _beacon_phase: float = 0.0
 var _fault_flash_timer: float = 0.0
@@ -168,7 +177,7 @@ func setup(p_state: RBMKRefuelState, p_rzm_root: Node3D, p_hall_root: Node3D = n
 		_state.interlock_fault.connect(_on_interlock_fault)
 
 	if _rzm_root != null:
-		_origin_world = _rzm_root.position
+		_origin_world = _rzm_root.global_position if _rzm_root.is_inside_tree() else (_rzm_root.position + Vector3(0.0, 0.0, RBMKRefuelState.HALL_Z_SHIFT))
 		_bridge_assembly = _rzm_root.find_child("RZM_BridgeAssembly", true, false) as Node3D
 		_trolley_assembly = _rzm_root.find_child("RZM_TrolleyAssembly", true, false) as Node3D
 		_snout_assembly = _rzm_root.find_child("RZM_SnoutSkirtAssembly", true, false) as Node3D
@@ -189,9 +198,16 @@ func setup(p_state: RBMKRefuelState, p_rzm_root: Node3D, p_hall_root: Node3D = n
 	_target_seal = _current_seal
 	_target_hoist = _current_hoist
 	_was_clamped = _current_seal >= 0.95
+	_was_stowed = _current_seal <= 0.02
 	_vel_x = 0.0
 	_vel_z = 0.0
 	_vel_hoist = 0.0
+	_vel_seal = 0.0
+	_drive_active = false
+	_peak_drive_speed = 0.0
+	_bumper_x_latched = false
+	_bumper_z_latched = false
+	_prev_eq_complete = _seal_pressure_bar >= TARGET_SEAL_BAR - 0.1
 	_pressure_eq_active = false
 	_venting_to_unclamp = false
 	_op_cycle = OpCycle.NONE
@@ -470,11 +486,13 @@ func request_unclamp_and_raise() -> bool:
 	if _state != null and not _state.can_unclamp_snout():
 		return false
 	if _current_seal >= 0.95 and _seal_pressure_bar > 0.5:
-		_venting_to_unclamp = true
-		_set_eq_active(false)
-		if is_instance_valid(_vent_steam_particles):
-			_vent_steam_particles.restart()
-			_vent_steam_particles.emitting = true
+		if not _venting_to_unclamp:
+			_venting_to_unclamp = true
+			_set_eq_active(false)
+			if is_instance_valid(_vent_steam_particles):
+				_vent_steam_particles.restart()
+				_vent_steam_particles.emitting = true
+			op_cycle_event.emit("pressure_vent_blast", Vector3(_current_x, 0.50, _current_z))
 	else:
 		_venting_to_unclamp = false
 		_target_seal = 0.0
@@ -528,6 +546,7 @@ func start_fresh_insert_cycle() -> bool:
 	if _state != null:
 		_state.set_drum_indexing(true)
 	drum_index_clanked.emit()
+	op_cycle_event.emit("drum_index_start", Vector3(_current_x, _origin_world.y + 2.55, _current_z))
 	return true
 
 
@@ -539,6 +558,7 @@ func start_pool_drop_cycle() -> bool:
 	_target_hoist = 1.0
 	if _state != null:
 		_state.set_grapple_extracting(true)
+	op_cycle_event.emit("pool_drop_start", Vector3(_current_x, RBMKSpentFuelRig3D.CASK_STOWED_WORLD_Y, _current_z))
 	return true
 
 
@@ -552,6 +572,12 @@ func set_world_pose_immediate(world_x: float, world_z: float, seal: float, hoist
 	_vel_x = 0.0
 	_vel_z = 0.0
 	_vel_hoist = 0.0
+	_vel_seal = 0.0
+	_drive_active = false
+	_peak_drive_speed = 0.0
+	_was_stowed = _current_seal <= 0.02
+	_bumper_x_latched = false
+	_bumper_z_latched = false
 	_op_cycle = OpCycle.NONE
 	_op_subphase = 0
 	_drum_index_timer = 0.0
@@ -560,6 +586,7 @@ func set_world_pose_immediate(world_x: float, world_z: float, seal: float, hoist
 
 	var keep_eq: bool = _current_seal >= 0.95 and _state != null and _state.pressure_equalized
 	_seal_pressure_bar = TARGET_SEAL_BAR if keep_eq else 0.0
+	_prev_eq_complete = _seal_pressure_bar >= TARGET_SEAL_BAR - 0.1
 
 	if _state != null:
 		_state.set_grapple_extracting(false)
@@ -569,7 +596,7 @@ func set_world_pose_immediate(world_x: float, world_z: float, seal: float, hoist
 		_state.set_hoist_norm(_current_hoist)
 		_state.set_seal_pressure_bar(_seal_pressure_bar)
 	_apply_transforms()
-	_check_clamp_transition()
+	_check_clamp_transition(false)
 
 
 func get_bridge_assembly() -> Node3D:
@@ -602,6 +629,10 @@ func get_trolley_velocity() -> float:
 
 func get_hoist_velocity() -> float:
 	return _vel_hoist
+
+
+func get_snout_velocity() -> float:
+	return _vel_seal
 
 
 func get_seal_pressure_bar() -> float:
@@ -676,20 +707,48 @@ func _physics_process(delta: float) -> void:
 	var next_z: float = clampf(_current_z + _vel_z * delta, WORLD_Z_MIN, WORLD_Z_MAX)
 	if is_equal_approx(next_z, WORLD_Z_MIN) or is_equal_approx(next_z, WORLD_Z_MAX):
 		if (next_z <= WORLD_Z_MIN and _vel_z < 0.0) or (next_z >= WORLD_Z_MAX and _vel_z > 0.0):
+			if absf(_vel_z) >= 0.25 and not _bumper_z_latched:
+				_bumper_z_latched = true
+				op_cycle_event.emit("crane_rail_bumper", Vector3(_current_x, _origin_world.y, next_z))
 			_vel_z = 0.0
+	elif next_z > WORLD_Z_MIN + 0.05 and next_z < WORLD_Z_MAX - 0.05:
+		_bumper_z_latched = false
 	_current_z = next_z
 
 	var next_x: float = clampf(_current_x + _vel_x * delta, WORLD_X_MIN, WORLD_X_MAX)
 	if is_equal_approx(next_x, WORLD_X_MIN) or is_equal_approx(next_x, WORLD_X_MAX):
 		if (next_x <= WORLD_X_MIN and _vel_x < 0.0) or (next_x >= WORLD_X_MAX and _vel_x > 0.0):
+			if absf(_vel_x) >= 0.25 and not _bumper_x_latched:
+				_bumper_x_latched = true
+				op_cycle_event.emit("crane_rail_bumper", Vector3(next_x, _origin_world.y, _current_z))
 			_vel_x = 0.0
+	elif next_x > WORLD_X_MIN + 0.05 and next_x < WORLD_X_MAX - 0.05:
+		_bumper_x_latched = false
 	_current_x = next_x
+
+	var cur_planar_speed: float = Vector2(_vel_x, _vel_z).length()
+	if wants_drive and can_move and cur_planar_speed > 0.06:
+		if not _drive_active:
+			_drive_active = true
+			op_cycle_event.emit("crane_drive_start", Vector3(_current_x, _origin_world.y, _current_z))
+		_peak_drive_speed = maxf(_peak_drive_speed, cur_planar_speed)
+	elif _drive_active:
+		if (not wants_drive or not can_move) and cur_planar_speed <= 0.22:
+			_drive_active = false
+			if _peak_drive_speed >= 0.25:
+				var brake_int: float = clampf(_peak_drive_speed / BRIDGE_MAX_SPEED, 0.22, 1.0)
+				crane_brake_engaged.emit(brake_int, Vector3(_current_x, _origin_world.y, _current_z))
+			_peak_drive_speed = 0.0
+		else:
+			_peak_drive_speed = maxf(_peak_drive_speed, cur_planar_speed)
 
 	# Vent 70 -> 0 BAR before retracting snout; otherwise ramp 0 -> 70 BAR once sealed on CH 24-41
 	if _venting_to_unclamp:
 		var vent_rate: float = TARGET_SEAL_BAR / PRESSURE_VENT_DURATION_SEC
 		_seal_pressure_bar = move_toward(_seal_pressure_bar, 0.0, vent_rate * delta)
 		_set_eq_active(false)
+		if _seal_pressure_bar < TARGET_SEAL_BAR - 1.0:
+			_prev_eq_complete = false
 		if _seal_pressure_bar <= 0.1:
 			_seal_pressure_bar = 0.0
 			_venting_to_unclamp = false
@@ -703,17 +762,33 @@ func _physics_process(delta: float) -> void:
 		elif effective_target_seal < 0.95 and _current_seal >= 0.95 and not _state.can_unclamp_snout():
 			effective_target_seal = 1.0
 			_target_seal = 1.0
+	var prev_seal: float = _current_seal
 	_current_seal = move_toward(_current_seal, effective_target_seal, SNOUT_SPEED * delta)
+	_vel_seal = (_current_seal - prev_seal) / maxf(delta, 0.0001)
+	if prev_seal <= 0.02 and _current_seal > 0.02:
+		_was_stowed = false
+		op_cycle_event.emit("snout_travel_start_down", Vector3(_current_x, 1.8, _current_z))
+	elif prev_seal >= 0.95 and _current_seal < 0.95:
+		op_cycle_event.emit("snout_travel_start_up", Vector3(_current_x, 0.6, _current_z))
+	if _current_seal <= 0.01 and not _was_stowed:
+		_was_stowed = true
+		op_cycle_event.emit("snout_stowed_stop", Vector3(_current_x, 2.2, _current_z))
 
 	if _current_seal >= 0.95 and not _venting_to_unclamp:
 		if _seal_pressure_bar < TARGET_SEAL_BAR - 0.05:
 			_set_eq_active(true)
 			_seal_pressure_bar = move_toward(_seal_pressure_bar, TARGET_SEAL_BAR, PRESSURE_RAMP_BAR_PER_SEC * delta)
-		else:
+		if _seal_pressure_bar >= TARGET_SEAL_BAR - 0.05:
 			_seal_pressure_bar = TARGET_SEAL_BAR
 			_set_eq_active(false)
+			if not _prev_eq_complete:
+				_prev_eq_complete = true
+				op_cycle_event.emit("pressure_eq_complete", Vector3(_current_x, 1.1, _current_z))
+		elif _seal_pressure_bar < TARGET_SEAL_BAR - 1.0:
+			_prev_eq_complete = false
 	elif _current_seal < 0.95:
 		_seal_pressure_bar = 0.0
+		_prev_eq_complete = false
 		_set_eq_active(false)
 
 	# Option 2 Revolving-Cask Operation State Machine
@@ -728,6 +803,7 @@ func _physics_process(delta: float) -> void:
 			if _state != null:
 				_state.set_drum_indexing(false)
 				_state.set_grapple_extracting(true)
+			op_cycle_event.emit("drum_index_lock", Vector3(_current_x, _origin_world.y + 2.55, _current_z))
 
 	var effective_target_hoist: float = _target_hoist
 	if _op_cycle == OpCycle.NONE and _state != null and effective_target_hoist > _current_hoist:
@@ -752,7 +828,7 @@ func _physics_process(delta: float) -> void:
 			_state.set_hoist_norm(_current_hoist)
 
 	_apply_transforms()
-	_check_clamp_transition()
+	_check_clamp_transition(true)
 	_update_turret_beacon(delta)
 	gantry_motion_changed.emit(_vel_z, _vel_x, _vel_hoist)
 
@@ -763,28 +839,33 @@ func _advance_op_cycle() -> void:
 			if _op_subphase == 1 and _current_hoist >= 0.96:
 				_op_subphase = 2
 				_target_hoist = 0.0
+				op_cycle_event.emit("fresh_grapple_latch", Vector3(_current_x, RBMKSpentFuelRig3D.FRESH_WELL_GRAPPLE_WORLD_Y, _current_z))
 			elif _op_subphase == 2 and _current_hoist <= 0.03:
 				_op_cycle = OpCycle.NONE
 				_op_subphase = 0
 				if _state != null:
 					_state.set_fresh_rod_in_cask(true)
 					_state.set_grapple_extracting(false)
+				op_cycle_event.emit("fresh_cask_seated", Vector3(_current_x, RBMKSpentFuelRig3D.CASK_STOWED_WORLD_Y, _current_z))
 		OpCycle.EXTRACT_SPENT:
 			if _op_subphase == 1 and _current_hoist >= 0.96:
 				_op_subphase = 2
 				_target_hoist = 0.0
+				op_cycle_event.emit("spent_grapple_latch", Vector3(_current_x, RBMKSpentFuelRig3D.CORE_GRAPPLE_WORLD_Y, _current_z))
 			elif _op_subphase == 2 and _current_hoist <= 0.03:
 				_op_cycle = OpCycle.NONE
 				_op_subphase = 0
 				if _state != null:
 					_state.set_rod_in_cask(true)
 					_state.set_grapple_extracting(false)
+				op_cycle_event.emit("spent_extracted_cask", Vector3(_current_x, RBMKSpentFuelRig3D.CASK_STOWED_WORLD_Y, _current_z))
 		OpCycle.INDEX_AND_INSERT_FRESH:
 			if _op_subphase == 1 and _current_hoist >= 0.92:
 				if _state != null:
 					_state.set_fresh_rod_inserted(true)
 				_op_subphase = 2
 				_target_hoist = 0.0
+				op_cycle_event.emit("fresh_rod_seated", Vector3(_current_x, RBMKSpentFuelRig3D.CORE_GRAPPLE_WORLD_Y, _current_z))
 			elif _op_subphase == 2 and _current_hoist <= 0.03:
 				_op_cycle = OpCycle.NONE
 				_op_subphase = 0
@@ -796,6 +877,7 @@ func _advance_op_cycle() -> void:
 					_state.set_rod_submerged(true)
 				_op_subphase = 2
 				_target_hoist = 0.0
+				op_cycle_event.emit("pool_rod_released", Vector3(_current_x, RBMKSpentFuelRig3D.POOL_GRAPPLE_WORLD_Y, _current_z))
 			elif _op_subphase == 2 and _current_hoist <= 0.03:
 				_op_cycle = OpCycle.NONE
 				_op_subphase = 0
@@ -822,11 +904,14 @@ func _apply_transforms() -> void:
 		_moving_proxy_body.global_position = Vector3(_current_x, proxy_center_y, _current_z)
 
 
-func _check_clamp_transition() -> void:
+func _check_clamp_transition(emit_op_event: bool = true) -> void:
 	var clamped_now: bool = _current_seal >= 0.95
 	if clamped_now != _was_clamped:
 		_was_clamped = clamped_now
 		snout_clamped_changed.emit(clamped_now)
+		if emit_op_event:
+			var ev: String = "snout_clamped_slam" if clamped_now else "snout_unclamped_lift"
+			op_cycle_event.emit(ev, Vector3(_current_x, 0.35 if clamped_now else 0.55, _current_z))
 
 
 func _update_turret_beacon(delta: float) -> void:

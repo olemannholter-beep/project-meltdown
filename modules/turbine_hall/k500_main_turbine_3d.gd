@@ -150,8 +150,9 @@ func _process(delta: float) -> void:
 
 	_elapsed_time += delta
 
-	# Smooth rotor spin-down if local emergency trip lever (spaker) is pulled
-	var target_rpm: float = 0.06 if _trip_engaged else 1.0
+	# Smooth rotor spin-down if local emergency trip lever (spaker) is pulled OR K-500 6kV fuse/breaker is out
+	var circuit_ok: bool = GameState.is_circuit_powered("k500")
+	var target_rpm: float = 0.0 if (not circuit_ok) else (0.06 if _trip_engaged else 1.0)
 	_rpm_factor = lerpf(_rpm_factor, target_rpm, clampf(delta * 1.4, 0.0, 1.0))
 
 	# 1. High-speed coaxial shaft & 12-bolt flanged coupling rotation
@@ -171,13 +172,14 @@ func _process(delta: float) -> void:
 
 	# 3. Rotating Fresnel beacon reflector + pulsing crimson OmniLight3D reflecting off wet floor puddles
 	if _beacon_rotor != null:
-		var beacon_speed: float = 7.5 if (_trip_engaged or GameState.is_redline()) else 4.2
+		var beacon_speed: float = 9.5 if (not circuit_ok) else (7.5 if (_trip_engaged or GameState.is_redline()) else 4.2)
 		_beacon_rotor.rotation.y += delta * beacon_speed
 	if _beacon_light != null:
-		var pulse: float = 0.5 + 0.5 * sin(_elapsed_time * (9.5 if _trip_engaged else 5.2))
-		_beacon_light.light_energy = lerpf(2.8, 4.6, pulse)
+		var alarm_fast: bool = (not circuit_ok) or _trip_engaged
+		var pulse: float = 0.5 + 0.5 * sin(_elapsed_time * (11.5 if not circuit_ok else (9.5 if _trip_engaged else 5.2)))
+		_beacon_light.light_energy = lerpf(3.4 if not circuit_ok else 2.8, 5.8 if not circuit_ok else 4.6, pulse)
 		if _mat_beacon_core != null:
-			_mat_beacon_core.emission_energy_multiplier = lerpf(4.8, 8.2, pulse)
+			_mat_beacon_core.emission_energy_multiplier = lerpf(4.8, 9.6 if alarm_fast else 8.2, pulse)
 
 	# 4. Live GameState-driven 3D gauge needles with high-frequency mechanical steam flutter
 	var temp_norm: float = clampf(
@@ -461,7 +463,7 @@ func _init_materials() -> void:
 
 	# 11-12. Weathered Oxide-Red (#6b1d17) & Hand-Worn Chipped Hazard Ochre (#9e6e14)
 	_mat_alarm_red = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#6b1d17", 0.42, 0.24, 0.74, 0.64, 1.40, 4.55, 0.80, 0.62)
-	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.56, 0.16, 0.84, green_diff, green_nor, green_arm, 1.62, 4.0)
+	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.86, 0.08, 0.15, green_diff, green_nor, green_arm, 1.62, 4.0)
 
 	_mat_bakelite = _make_triplanar_pbr_mat("#141414", 1.4, 0.06, 0.26, blue_nor, 0.20)
 	# Matte dark pitted cast-iron/steel tachometer boss face (prevents crimson beacon grazing-angle glare)

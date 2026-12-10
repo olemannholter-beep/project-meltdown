@@ -20,11 +20,11 @@ const BOOTH_RAY_MAX_M: float = 4.5
 const WALK_SPEED_MPS: float = 4.2
 const WALK_GRAVITY: float = 18.0
 
-const STAGING_WRENCH_STAND_POS: Vector3 = Vector3(-6.95, 0.02, -45.20)
-const STAGING_DOLLY_STAND_POS: Vector3 = Vector3(-5.00, 0.02, -45.35)
-const CH_24_41_STAND_POS: Vector3 = Vector3(2.25, 0.02, -49.35)
-const STAIR_FOOT_POS: Vector3 = Vector3(-11.425, 0.05, -41.20)
-const BOOTH_CONSOLE_STAND_POS: Vector3 = Vector3(-11.75, 4.60, -54.50)
+const STAGING_WRENCH_STAND_POS: Vector3 = Vector3(-6.95, 0.02, -45.20 + RBMKRefuelState.HALL_Z_SHIFT)
+const STAGING_DOLLY_STAND_POS: Vector3 = Vector3(-5.00, 0.02, -45.35 + RBMKRefuelState.HALL_Z_SHIFT)
+const CH_24_41_STAND_POS: Vector3 = Vector3(2.25, 0.02, -49.35 + RBMKRefuelState.HALL_Z_SHIFT)
+const STAIR_FOOT_POS: Vector3 = Vector3(-11.425, 0.05, -41.20 + RBMKRefuelState.HALL_Z_SHIFT)
+const BOOTH_CONSOLE_STAND_POS: Vector3 = Vector3(-11.75, 4.60, -54.50 + RBMKRefuelState.HALL_Z_SHIFT)
 
 const BUTTON_IDS: Array[String] = [
 	"forward",
@@ -216,7 +216,7 @@ static func run_all(
 	if wrench_body != null and state.wrench_equipped and vp != null:
 		# 1) Elevated West Observation Booth floor (Y = 4.60m, X = -11.75 — outside old Reactor Hall clamp!)
 		active_player.global_position = BOOTH_CONSOLE_STAND_POS
-		_aim_player_at(active_player, player_cam, Vector3(-11.40, 4.60, -52.80))
+		_aim_player_at(active_player, player_cam, Vector3(-11.40, 4.60, -52.80 + RBMKRefuelState.HALL_Z_SHIFT))
 		var drop_booth_ok: bool = floor_prep.try_drop_held_item() and not state.wrench_equipped and not state.wrench_slotted
 		_complete_floor_prep_wrench_tween(floor_prep)
 		_sync_static_body_to_jolt(wrench_body)
@@ -365,7 +365,7 @@ static func run_all(
 		)
 
 		var hit_load: Dictionary = _raycast_from_standing_eye(
-			world, active_player, player_cam, Vector3(2.25, 0.02, -49.10), dolly_body.to_global(Vector3(0.0, 0.16, 0.0)), FLOOR_RAY_MAX_M
+			world, active_player, player_cam, Vector3(2.25, 0.02, -49.10 + RBMKRefuelState.HALL_Z_SHIFT), dolly_body.to_global(Vector3(0.0, 0.16, 0.0)), FLOOR_RAY_MAX_M
 		)
 		var col_load: CollisionObject3D = hit_load.get("collider") as CollisionObject3D
 		var load_ok: bool = (
@@ -825,8 +825,8 @@ static func _run_staircase_walk_test(player: CharacterBody3D) -> Dictionary:
 
 	var dt: float = 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
 	var waypoints: Array[Vector3] = [
-		Vector3(-11.425, 4.60, -49.85),   # Top of 29.9 deg WestBoothIndustrialStaircase landing
-		Vector3(-11.35, 4.60, -51.60),    # Through 1.15m South doorway (Z = -50.52)
+		Vector3(-11.425, 4.60, -49.85 + RBMKRefuelState.HALL_Z_SHIFT),   # Top of 29.9 deg WestBoothIndustrialStaircase landing
+		Vector3(-11.35, 4.60, -51.60 + RBMKRefuelState.HALL_Z_SHIFT),    # Through 1.15m South doorway (Z = -50.52)
 		BOOTH_CONSOLE_STAND_POS,          # Standing station inside WestOperatorObservationBooth
 	]
 	var wp_idx: int = 0
@@ -869,7 +869,7 @@ static func _run_staircase_walk_test(player: CharacterBody3D) -> Dictionary:
 	var reached_booth: bool = (
 		wp_idx >= waypoints.size()
 		and end_pos.y >= 4.55
-		and end_pos.z <= -53.50
+		and end_pos.z <= (-53.50 + RBMKRefuelState.HALL_Z_SHIFT)
 		and player.is_on_floor()
 		and stalled_steps < 25
 	)

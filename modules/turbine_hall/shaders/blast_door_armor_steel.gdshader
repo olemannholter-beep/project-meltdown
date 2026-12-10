@@ -108,7 +108,7 @@ void fragment() {
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float edge_dist_fade = 1.0 - smoothstep(4.5, 16.0, cam_dist);
 	float curv = length(dFdx(wn)) + length(dFdy(wn));
-	float edge_proxy = smoothstep(0.024, 0.135, curv) * edge_dist_fade;
+	float edge_proxy = smoothstep(0.040, 0.160, curv) * edge_dist_fade;
 
 	// Crisp rolled-plate steel base (zero vertical shutter stripes, zero neon orange!)
 	float grain_mod = clamp(luma_p / 0.46, 0.66, 1.24) * mix(0.90, 1.10, fine_luma_p * 1.32) * mix(0.95, 1.05, brush_n);
@@ -135,8 +135,9 @@ void fragment() {
 	rough = mix(rough, 0.92, rust_mask * 0.86);
 	metal = mix(metal, 0.12, rust_mask * 0.84);
 
-	// Burnished bare-steel edges, fine scratches & handwheel/latch rubbing (calibrated to [0.32..0.68] noise range)
-	float hand_zone = exp(-pow((v_world_pos.y - 1.24) / 0.42, 2.0)) * 0.18;
+	// Burnished bare-steel edges, fine scratches & handwheel/latch rubbing (locked to v_sample_pos when use_world_space == 0.0!)
+	float sample_y = mix(v_sample_pos.y + 1.15, v_world_pos.y, use_world_space);
+	float hand_zone = exp(-pow((sample_y - 1.24) / 0.42, 2.0)) * 0.18;
 	float scratch_field = edge_proxy * 0.68
 		+ clamp((brush_n - 0.36) * 1.6, 0.0, 1.0) * 0.34
 		+ clamp((micro_n - 0.36) * 1.4, 0.0, 1.0) * 0.24
@@ -148,8 +149,8 @@ void fragment() {
 	metal = mix(metal, 0.90, steel_mask * 0.86);
 
 	// Bottom kick-scuff grime, waist-height handwheel/handle grease-rub zone & hinge/bolt oily rust-soot drips
-	float kick_grime = (1.0 - smoothstep(0.0, 0.44, v_world_pos.y)) * grime_strength;
-	float handle_grime = exp(-pow((v_world_pos.y - 1.18) / 0.36, 2.0))
+	float kick_grime = (1.0 - smoothstep(0.0, 0.44, sample_y)) * grime_strength;
+	float handle_grime = exp(-pow((sample_y - 1.18) / 0.36, 2.0))
 		* smoothstep(0.44, 0.62, macro_n * 0.6 + micro_n * 0.4) * grime_strength * 0.78;
 	float drip_n = grad_noise(vec2(dom_p.x * 7.6 + macro_n * 0.40, dom_p.y * 0.52));
 	float drip_streak = smoothstep(0.49, 0.65, drip_n * 0.72 + micro_n * 0.28) * (1.0 - abs(wn.y)) * grime_strength * 0.88;

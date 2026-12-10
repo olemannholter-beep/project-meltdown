@@ -110,43 +110,43 @@ func _configure_shots() -> void:
 		{
 			"id": "opt2_fresh",
 			"file": "res://.qa_shots/opt2_01_fresh_well_load.png",
-			"pos": Vector3(0.40, 2.15, -59.20),
-			"target": Vector3(-4.25, 1.25, -64.00),
+			"pos": Vector3(0.40, 2.15, -59.20 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(-4.25, 1.25, -64.00 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 62.0,
 		},
 		{
 			"id": "opt2_booth_wide",
 			"file": "res://.qa_shots/opt2_02_booth_pov_170m_crt_window.png",
-			"pos": Vector3(-11.75, 6.30, -54.50),
-			"target": Vector3(-10.55, 5.48, -54.45),
+			"pos": Vector3(-11.75, 6.30, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(-10.55, 5.48, -54.45 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 74.0,
 		},
 		{
 			"id": "opt2_booth_eq",
 			"file": "res://.qa_shots/opt2_03_booth_70bar_equalized.png",
-			"pos": Vector3(-11.48, 6.08, -54.50),
-			"target": Vector3(-10.85, 5.55, -54.50),
+			"pos": Vector3(-11.48, 6.08, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(-10.85, 5.55, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 62.0,
 		},
 		{
 			"id": "opt2_core_swap",
 			"file": "res://.qa_shots/opt2_04_core_swap_fresh_insert.png",
-			"pos": Vector3(5.65, 1.95, -46.80),
-			"target": Vector3(1.85, 1.45, -51.10),
+			"pos": Vector3(5.65, 1.95, -46.80 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(1.85, 1.45, -51.10 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 56.0,
 		},
 		{
 			"id": "opt2_pool",
 			"file": "res://.qa_shots/opt2_05_pool_drop_cherenkov.png",
-			"pos": Vector3(5.30, 2.55, -48.10),
-			"target": Vector3(9.45, 0.65, -54.50),
+			"pos": Vector3(5.30, 2.55, -48.10 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(9.45, 0.65, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 60.0,
 		},
 		{
 			"id": "opt2_closeup",
 			"file": "res://.qa_shots/opt2_06_closeup_plug_relock_rack.png",
-			"pos": Vector3(-1.10, 1.95, -43.20),
-			"target": Vector3(-2.60, 0.45, -49.00),
+			"pos": Vector3(-1.10, 1.95, -43.20 + RBMKRefuelState.HALL_Z_SHIFT),
+			"target": Vector3(-2.60, 0.45, -49.00 + RBMKRefuelState.HALL_Z_SHIFT),
 			"fov": 74.0,
 		},
 	]
@@ -282,7 +282,7 @@ func _prepare_shot_stage(shot_id: String) -> bool:
 			if state != null:
 				state.set_grapple_extracting(false)
 			if gantry != null:
-				gantry.set_world_pose_immediate(-3.20, -62.50, 0.0, 0.0)
+				gantry.set_world_pose_immediate(-3.20, -62.50 + RBMKRefuelState.HALL_Z_SHIFT, 0.0, 0.0)
 			if booth_console != null:
 				booth_console.force_crt_refresh()
 			return true

@@ -19,6 +19,9 @@ const Z_AIRLOCK_N: float = -36.00
 const Z_HALL_NORTH: float = -74.00
 const AIRLOCK_HALF_W: float = 2.20
 const AIRLOCK_H: float = 3.60
+const ELEV_PORTAL_Z_MIN: float = -34.86
+const ELEV_PORTAL_Z_MAX: float = -33.62
+const ELEV_PORTAL_H: float = 2.38
 
 const HALL_HALF_W: float = 13.00
 const HALL_HEIGHT: float = 18.50
@@ -65,13 +68,38 @@ const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_she
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png"
 const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_DOOR_CLANK_SFX: String = "res://assets/audio/turbine_hall/hv_door_clank_v01.wav"
-const PATH_DOOR_LATCH_SFX: String = "res://assets/audio/turbine_hall/hv_knife_clank_v01.wav"
+const PATH_DOOR_WHEEL_SPIN: Array[String] = [
+	"res://assets/audio/doors/blast_wheel_spin_v01.wav",
+	"res://assets/audio/doors/blast_wheel_spin_v02.wav",
+]
+const PATH_DOOR_BOLT_UNLATCH: Array[String] = [
+	"res://assets/audio/doors/blast_bolt_unlatch_v01.wav",
+	"res://assets/audio/doors/blast_bolt_unlatch_v02.wav",
+]
+const PATH_DOOR_SEAL_HISS: Array[String] = [
+	"res://assets/audio/doors/blast_seal_hiss_v01.wav",
+	"res://assets/audio/doors/blast_seal_hiss_v02.wav",
+]
+const PATH_DOOR_HINGE_LOOP: String = "res://assets/audio/doors/blast_hinge_creak_loop.wav"
+const PATH_DOOR_SLAM: Array[String] = [
+	"res://assets/audio/doors/blast_door_slam_v01.wav",
+	"res://assets/audio/doors/blast_door_slam_v02.wav",
+]
+const PATH_DOOR_STOP: Array[String] = [
+	"res://assets/audio/doors/blast_door_stop_v01.wav",
+	"res://assets/audio/doors/blast_door_stop_v02.wav",
+]
+const PATH_DOOR_BLOCKED: Array[String] = [
+	"res://assets/audio/doors/blast_door_blocked_v01.wav",
+	"res://assets/audio/doors/blast_door_blocked_v02.wav",
+]
 const PATH_REFUELING_LOOP_SCRIPT: String = "res://modules/reactor/rbmk_refueling_loop_3d.gd"
 const STAGING_BAY_WORLD: Vector3 = Vector3(-6.20, 0.0, -47.00)
 const AIRLOCK_DOOR_MAX_DEG: float = 82.0
 const AIRLOCK_DOOR_DRAG_PIXELS: float = 240.0
 const AIRLOCK_INTERACT_RANGE_M: float = 4.4
+
+@export var use_external_north_hallway: bool = false
 
 const MAT_DIR: String = "res://modules/turbine_hall/materials/"
 
@@ -160,27 +188,40 @@ var _airlock_doors: Array[Dictionary] = []
 var _dragging_door_idx: int = -1
 var _dragging_leaf_sign: float = 1.0
 var _dragging_screen_dir: Vector2 = Vector2(-1.0, 0.0)
-var _airlock_sfx_player: AudioStreamPlayer3D = null
-var _airlock_sfx_poly: AudioStreamPolyphonic = null
-var _airlock_clank_stream: AudioStream = null
-var _airlock_latch_stream: AudioStream = null
+var _drag_moved: bool = false
+var _door_wheel_streams: Array[AudioStream] = []
+var _door_bolt_streams: Array[AudioStream] = []
+var _door_seal_streams: Array[AudioStream] = []
+var _door_hinge_stream: AudioStream = null
+var _door_slam_streams: Array[AudioStream] = []
+var _door_stop_streams: Array[AudioStream] = []
+var _door_blocked_streams: Array[AudioStream] = []
+var _door_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _exit_tree() -> void:
 	for entry: Dictionary in _airlock_doors:
-		for key_t: String in ["tween", "tween_r", "wheel_tween", "wheel_tween_r"]:
-			var tw: Tween = entry.get(key_t) as Tween
-			if tw != null and tw.is_valid():
-				tw.kill()
+		_kill_airlock_door_tweens(entry)
+		var sp: AudioStreamPlayer3D = entry.get("sfx_player") as AudioStreamPlayer3D
+		if is_instance_valid(sp):
+			sp.stop()
+			sp.stream = null
+		var hp: AudioStreamPlayer3D = entry.get("hinge_player") as AudioStreamPlayer3D
+		if is_instance_valid(hp):
+			hp.stop()
+			hp.stream = null
+		entry["sfx_player"] = null
+		entry["sfx_poly"] = null
+		entry["hinge_player"] = null
 	_airlock_doors.clear()
 	_dragging_door_idx = -1
-	if is_instance_valid(_airlock_sfx_player):
-		_airlock_sfx_player.stop()
-		_airlock_sfx_player.stream = null
-	_airlock_sfx_player = null
-	_airlock_sfx_poly = null
-	_airlock_clank_stream = null
-	_airlock_latch_stream = null
+	_door_wheel_streams.clear()
+	_door_bolt_streams.clear()
+	_door_seal_streams.clear()
+	_door_hinge_stream = null
+	_door_slam_streams.clear()
+	_door_stop_streams.clear()
+	_door_blocked_streams.clear()
 	for d: Decal in _airlock_decals:
 		if is_instance_valid(d):
 			d.texture_albedo = null
@@ -301,7 +342,8 @@ func _ready() -> void:
 
 	_init_materials()
 	_setup_collision_root()
-	_build_radiation_airlock()
+	if not use_external_north_hallway:
+		_build_radiation_airlock()
 	_build_reactor_hall_shell_and_trusses()
 	_build_west_operator_observation_booth()
 	_build_north_signboard_and_vent_ducts()
@@ -407,11 +449,15 @@ func get_wrench_rack_body() -> StaticBody3D:
 
 
 func get_wrench_rack_world_transform() -> Transform3D:
-	return _wrench_rack_world_xf
+	if is_inside_tree():
+		return global_transform * _wrench_rack_world_xf
+	return transform * _wrench_rack_world_xf
 
 
 func get_dolly_bay_world_transform() -> Transform3D:
-	return _dolly_bay_world_xf
+	if is_inside_tree():
+		return global_transform * _dolly_bay_world_xf
+	return transform * _dolly_bay_world_xf
 
 
 func get_booth_root() -> Node3D:
@@ -492,11 +538,42 @@ func _is_player_blocking_airlock_door_close(idx: int) -> bool:
 
 
 func _kill_airlock_door_tweens(entry: Dictionary) -> void:
-	for key_t: String in ["tween", "tween_r", "wheel_tween", "wheel_tween_r"]:
+	for key_t: String in ["tween", "tween_r", "wheel_tween", "wheel_tween_r", "sfx_tween"]:
 		var tw: Tween = entry.get(key_t) as Tween
 		if tw != null and tw.is_valid():
 			tw.kill()
 		entry[key_t] = null
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or _airlock_doors.is_empty() or delta <= 0.0:
+		return
+	var playback_ok: bool = TurbineHallAudioRig3D.is_audio_playback_supported()
+	var smooth_step: float = clampf(delta * 12.0, 0.0, 1.0)
+	for entry: Dictionary in _airlock_doors:
+		var pivot_l: Node3D = entry.get("pivot") as Node3D
+		var hp: AudioStreamPlayer3D = entry.get("hinge_player") as AudioStreamPlayer3D
+		if not is_instance_valid(pivot_l):
+			continue
+		var cur_deg: float = pivot_l.rotation_degrees.y
+		var prev_deg: float = float(entry.get("prev_rot_deg", cur_deg))
+		entry["prev_rot_deg"] = cur_deg
+		var inst_vel: float = absf(cur_deg - prev_deg) / delta
+		var smoothed_vel: float = lerpf(float(entry.get("ang_vel_smoothed", 0.0)), inst_vel, smooth_step)
+		entry["ang_vel_smoothed"] = smoothed_vel
+
+		if not is_instance_valid(hp):
+			continue
+		if smoothed_vel > 4.0:
+			var speed_norm: float = clampf((smoothed_vel - 4.0) / 140.0, 0.0, 1.0)
+			hp.volume_db = lerpf(-34.0, -5.5, speed_norm)
+			hp.pitch_scale = lerpf(0.85, 1.16, speed_norm)
+			if playback_ok and hp.stream != null and not hp.playing:
+				hp.play()
+		else:
+			hp.volume_db = move_toward(hp.volume_db, -60.0, delta * 90.0)
+			if hp.volume_db <= -59.5 and hp.playing:
+				hp.stop()
 
 
 func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
@@ -507,6 +584,8 @@ func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
 	var frac: float = clampf(open_frac, 0.0, 1.0)
 	entry["open_frac"] = frac
 	var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac)
+	entry["prev_rot_deg"] = deg
+	entry["ang_vel_smoothed"] = 0.0
 	var wheel_deg: float = lerpf(0.0, 180.0, clampf(frac / 0.16, 0.0, 1.0))
 	var pivot_l: Node3D = entry.get("pivot") as Node3D
 	var pivot_r: Node3D = entry.get("pivot_r") as Node3D
@@ -520,6 +599,11 @@ func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
 		wheel_l.rotation_degrees.z = wheel_deg
 	if wheel_r != null:
 		wheel_r.rotation_degrees.z = -wheel_deg
+	var hp: AudioStreamPlayer3D = entry.get("hinge_player") as AudioStreamPlayer3D
+	if is_instance_valid(hp):
+		hp.volume_db = -60.0
+		if hp.playing:
+			hp.stop()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -607,8 +691,13 @@ func _begin_airlock_door_drag(idx: int, leaf_sign: float = 1.0) -> void:
 	_kill_airlock_door_tweens(entry)
 	_dragging_door_idx = idx
 	_dragging_leaf_sign = leaf_sign
+	_drag_moved = false
 	_dragging_screen_dir = _compute_airlock_door_screen_dir(idx, leaf_sign)
-	_play_airlock_door_sfx(_airlock_latch_stream, -4.5, 0.94)
+	var cur_frac: float = float(entry.get("open_frac", 0.0))
+	entry["drag_hiss_armed"] = cur_frac < 0.06
+	_play_airlock_variant(idx, _door_bolt_streams, -3.5, 0.94)
+	if cur_frac < 0.12:
+		_play_airlock_variant(idx, _door_wheel_streams, -5.5, 0.92)
 
 
 func _update_airlock_door_drag(relative: Vector2) -> void:
@@ -620,7 +709,14 @@ func _update_airlock_door_drag(relative: Vector2) -> void:
 	var cur_frac: float = float(entry["open_frac"])
 	var min_frac: float = 0.56 if (_is_player_blocking_airlock_door_close(_dragging_door_idx) and cur_frac >= 0.52) else 0.0
 	var frac: float = clampf(cur_frac + relative.dot(_dragging_screen_dir) / AIRLOCK_DOOR_DRAG_PIXELS, min_frac, 1.0)
+	if absf(frac - cur_frac) > 0.004:
+		_drag_moved = true
 	entry["open_frac"] = frac
+	if bool(entry.get("drag_hiss_armed", false)) and frac >= 0.06:
+		entry["drag_hiss_armed"] = false
+		_play_airlock_variant(_dragging_door_idx, _door_seal_streams, -3.0, 1.0)
+	elif frac <= 0.03:
+		entry["drag_hiss_armed"] = true
 	var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac)
 	var wheel_deg: float = lerpf(0.0, 180.0, clampf(frac / 0.16, 0.0, 1.0))
 	var pivot_l: Node3D = entry.get("pivot") as Node3D
@@ -657,6 +753,10 @@ func _end_airlock_door_drag() -> void:
 	if pivot_l != null:
 		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(pivot_l, "rotation_degrees:y", deg, 0.25)
+		if frac <= 0.01:
+			tw.tween_callback(_on_airlock_door_snap_shut.bind(idx))
+		elif _drag_moved:
+			tw.tween_callback(_play_airlock_variant.bind(idx, _door_stop_streams, -5.5, 0.96))
 		entry["tween"] = tw
 	if pivot_r != null:
 		var tw_r: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -670,7 +770,11 @@ func _end_airlock_door_drag() -> void:
 		var wtw_r: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		wtw_r.tween_property(wheel_r, "rotation_degrees:z", -wheel_deg, 0.22)
 		entry["wheel_tween_r"] = wtw_r
-	_play_airlock_door_sfx(_airlock_clank_stream, -2.5, 0.84 if frac <= 0.01 else 0.96)
+
+
+func _on_airlock_door_snap_shut(idx: int) -> void:
+	_play_airlock_variant(idx, _door_slam_streams, 0.0, 0.94)
+	_play_airlock_variant(idx, _door_bolt_streams, -2.5, 0.88)
 
 
 func _toggle_airlock_door(idx: int) -> void:
@@ -685,7 +789,7 @@ func _toggle_airlock_door(idx: int) -> void:
 	var wheel_r: Node3D = entry.get("wheel_r") as Node3D
 
 	if not opening and _is_player_blocking_airlock_door_close(idx):
-		_play_airlock_door_sfx(_airlock_clank_stream, -2.5, 0.72)
+		_play_airlock_variant(idx, _door_blocked_streams, -1.5, 0.95)
 		if pivot_l != null:
 			var cur_d: float = pivot_l.rotation_degrees.y
 			var b_d: float = maxf(cur_d - 4.5, 42.0)
@@ -705,20 +809,28 @@ func _toggle_airlock_door(idx: int) -> void:
 	var target_frac: float = (80.0 / AIRLOCK_DOOR_MAX_DEG) if opening else 0.0
 	var target_deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, target_frac)
 	entry["open_frac"] = target_frac
-	_play_airlock_door_sfx(_airlock_latch_stream, -3.5, 0.95 if opening else 0.85)
+	if opening:
+		_play_airlock_variant(idx, _door_wheel_streams, -2.5, 1.0)
+		var stw: Tween = create_tween()
+		stw.tween_interval(0.11)
+		stw.tween_callback(_play_airlock_variant.bind(idx, _door_bolt_streams, -2.0, 1.02))
+		stw.tween_interval(0.07)
+		stw.tween_callback(_play_airlock_variant.bind(idx, _door_seal_streams, -3.0, 1.0))
+		entry["sfx_tween"] = stw
 	if pivot_l != null:
 		var ntw: Tween = create_tween()
 		if opening:
 			if wheel_l != null:
 				ntw.tween_property(wheel_l, "rotation_degrees:z", 180.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			ntw.tween_property(pivot_l, "rotation_degrees:y", target_deg, 0.56).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			ntw.tween_callback(_play_airlock_door_sfx.bind(_airlock_clank_stream, -2.0, 0.92))
+			ntw.tween_callback(_play_airlock_variant.bind(idx, _door_stop_streams, -3.0, 0.96))
 		else:
 			ntw.tween_property(pivot_l, "rotation_degrees:y", 0.0, 0.52).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-			ntw.tween_callback(_play_airlock_door_sfx.bind(_airlock_clank_stream, -1.2, 0.80))
+			ntw.tween_callback(_play_airlock_variant.bind(idx, _door_slam_streams, 0.0, 0.94))
 			if wheel_l != null:
+				ntw.tween_callback(_play_airlock_variant.bind(idx, _door_wheel_streams, -3.0, 0.92))
 				ntw.tween_property(wheel_l, "rotation_degrees:z", 0.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-				ntw.tween_callback(_play_airlock_door_sfx.bind(_airlock_latch_stream, -2.5, 0.82))
+				ntw.tween_callback(_play_airlock_variant.bind(idx, _door_bolt_streams, -2.0, 0.86))
 		entry["tween"] = ntw
 	if pivot_r != null:
 		var ntw_r: Tween = create_tween()
@@ -733,19 +845,48 @@ func _toggle_airlock_door(idx: int) -> void:
 		entry["tween_r"] = ntw_r
 
 
-func _play_airlock_door_sfx(stream: AudioStream, vol_db: float, pitch_scale: float) -> void:
-	if Engine.is_editor_hint() or stream == null or _airlock_sfx_player == null:
+func _resolve_airlock_bus() -> StringName:
+	if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_REACTOR_HALL) != -1:
+		return TurbineHallAudioRig3D.BUS_REACTOR_HALL
+	if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1:
+		return TurbineHallAudioRig3D.BUS_TURBINE_HALL
+	return &"Master"
+
+
+func _load_airlock_variants(paths: Array[String]) -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for p: String in paths:
+		if ResourceLoader.exists(p):
+			var s: AudioStream = load(p) as AudioStream
+			if s != null:
+				out.append(s)
+	return out
+
+
+func _load_airlock_loop(path: String) -> AudioStream:
+	if not ResourceLoader.exists(path):
+		return null
+	var s: AudioStream = load(path) as AudioStream
+	if s is AudioStreamWAV:
+		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return s
+
+
+func _play_airlock_variant(idx: int, variants: Array[AudioStream], vol_db: float, pitch_scale: float) -> void:
+	if Engine.is_editor_hint() or variants.is_empty() or idx < 0 or idx >= _airlock_doors.size():
 		return
 	if not TurbineHallAudioRig3D.is_audio_playback_supported():
 		return
-	var bus_idx: int = AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL)
-	if bus_idx != -1:
-		_airlock_sfx_player.bus = TurbineHallAudioRig3D.BUS_TURBINE_HALL
-	if not _airlock_sfx_player.playing:
-		_airlock_sfx_player.play()
-	var pb: AudioStreamPlaybackPolyphonic = _airlock_sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	var sp: AudioStreamPlayer3D = _airlock_doors[idx].get("sfx_player") as AudioStreamPlayer3D
+	if not is_instance_valid(sp):
+		return
+	if not sp.playing:
+		sp.play()
+	var pb: AudioStreamPlaybackPolyphonic = sp.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	if pb != null:
-		pb.play_stream(stream, 0.0, vol_db, pitch_scale)
+		var clip: AudioStream = variants[_door_rng.randi_range(0, variants.size() - 1)]
+		if clip != null:
+			pb.play_stream(clip, 0.0, vol_db, pitch_scale * _door_rng.randf_range(0.97, 1.03))
 
 
 func _get_cyrillic_font() -> Font:
@@ -1417,14 +1558,41 @@ func _build_radiation_airlock() -> void:
 
 	for side_sign: float in [-1.0, 1.0]:
 		var tag: String = "W" if side_sign < 0.0 else "E"
-		_add_mesh_box(al, "AirlockWall_%s" % tag, Vector3(0.55, AIRLOCK_H, al_len), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz), _mat_airlock_wall)
-		# Heavy concrete floor baseboard kick-curb + weathered matte sea-green dado + dark-steel dado cap rail + dusty ochre stripe
-		_add_mesh_box(al, "AirlockBaseboard_%s" % tag, Vector3(0.09, 0.14, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.045), 0.07, al_cz), _mat_airlock_rib)
-		_add_mesh_box(al, "AirlockDado_%s" % tag, Vector3(0.04, 1.84, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.02), 1.06, al_cz), _mat_airlock_dado)
-		_add_mesh_box(al, "AirlockDadoCapRail_%s" % tag, Vector3(0.068, 0.048, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.034), 1.98, al_cz), _mat_doorframe_iron)
-		_add_mesh_box(al, "AirlockStripe_%s" % tag, Vector3(0.048, 0.095, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.024), 2.055, al_cz), _mat_airlock_stripe)
-		_add_box_proxy("AirlockWallProxy_%s" % tag, Vector3(0.55, AIRLOCK_H, al_len), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz))
-		_add_box_occluder(al, "AirlockWallOcc_%s" % tag, Vector3(0.32, AIRLOCK_H - 0.12, al_len - 0.16), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz))
+		if side_sign < 0.0:
+			_add_mesh_box(al, "AirlockWall_%s" % tag, Vector3(0.55, AIRLOCK_H, al_len), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz), _mat_airlock_wall)
+			# Heavy concrete floor baseboard kick-curb + weathered matte sea-green dado + dark-steel dado cap rail + dusty ochre stripe
+			_add_mesh_box(al, "AirlockBaseboard_%s" % tag, Vector3(0.09, 0.14, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.045), 0.07, al_cz), _mat_airlock_rib)
+			_add_mesh_box(al, "AirlockDado_%s" % tag, Vector3(0.04, 1.84, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.02), 1.06, al_cz), _mat_airlock_dado)
+			_add_mesh_box(al, "AirlockDadoCapRail_%s" % tag, Vector3(0.068, 0.048, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.034), 1.98, al_cz), _mat_doorframe_iron)
+			_add_mesh_box(al, "AirlockStripe_%s" % tag, Vector3(0.048, 0.095, al_len), Vector3(side_sign * (AIRLOCK_HALF_W - 0.024), 2.055, al_cz), _mat_airlock_stripe)
+			_add_box_proxy("AirlockWallProxy_%s" % tag, Vector3(0.55, AIRLOCK_H, al_len), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz))
+			_add_box_occluder(al, "AirlockWallOcc_%s" % tag, Vector3(0.32, AIRLOCK_H - 0.12, al_len - 0.16), Vector3(side_sign * (AIRLOCK_HALF_W + 0.275), AIRLOCK_H * 0.5, al_cz))
+		else:
+			# East Airlock wall split cleanly around Elevator Portal (Z = -34.86..-33.62, Y = 0.0..2.38)
+			var seg_defs: Array[Array] = [
+				["S", ELEV_PORTAL_Z_MAX, Z_AIRLOCK_S],
+				["N", Z_AIRLOCK_N, ELEV_PORTAL_Z_MIN],
+			]
+			for sdef: Array in seg_defs:
+				var stag: String = str(sdef[0])
+				var sz0: float = float(sdef[1])
+				var sz1: float = float(sdef[2])
+				var slen: float = sz1 - sz0
+				var scz: float = (sz0 + sz1) * 0.5
+				_add_mesh_box(al, "AirlockWall_E_%s" % stag, Vector3(0.55, AIRLOCK_H, slen), Vector3(AIRLOCK_HALF_W + 0.275, AIRLOCK_H * 0.5, scz), _mat_airlock_wall)
+				_add_mesh_box(al, "AirlockBaseboard_E_%s" % stag, Vector3(0.09, 0.14, slen), Vector3(AIRLOCK_HALF_W - 0.045, 0.07, scz), _mat_airlock_rib)
+				_add_mesh_box(al, "AirlockDado_E_%s" % stag, Vector3(0.04, 1.84, slen), Vector3(AIRLOCK_HALF_W - 0.02, 1.06, scz), _mat_airlock_dado)
+				_add_mesh_box(al, "AirlockDadoCapRail_E_%s" % stag, Vector3(0.068, 0.048, slen), Vector3(AIRLOCK_HALF_W - 0.034, 1.98, scz), _mat_doorframe_iron)
+				_add_mesh_box(al, "AirlockStripe_E_%s" % stag, Vector3(0.048, 0.095, slen), Vector3(AIRLOCK_HALF_W - 0.024, 2.055, scz), _mat_airlock_stripe)
+				_add_box_proxy("AirlockWallProxy_E_%s" % stag, Vector3(0.55, AIRLOCK_H, slen), Vector3(AIRLOCK_HALF_W + 0.275, AIRLOCK_H * 0.5, scz))
+				_add_box_occluder(al, "AirlockWallOcc_E_%s" % stag, Vector3(0.32, AIRLOCK_H - 0.12, slen - 0.12), Vector3(AIRLOCK_HALF_W + 0.275, AIRLOCK_H * 0.5, scz))
+			var el_w: float = ELEV_PORTAL_Z_MAX - ELEV_PORTAL_Z_MIN
+			var el_cz: float = (ELEV_PORTAL_Z_MIN + ELEV_PORTAL_Z_MAX) * 0.5
+			var el_lh: float = AIRLOCK_H - ELEV_PORTAL_H
+			var el_lcy: float = ELEV_PORTAL_H + el_lh * 0.5
+			_add_mesh_box(al, "AirlockWall_E_ElevLintel", Vector3(0.55, el_lh, el_w), Vector3(AIRLOCK_HALF_W + 0.275, el_lcy, el_cz), _mat_airlock_wall)
+			_add_box_proxy("AirlockWallProxy_E_ElevLintel", Vector3(0.55, el_lh, el_w), Vector3(AIRLOCK_HALF_W + 0.275, el_lcy, el_cz))
+			_add_box_occluder(al, "AirlockWallOcc_E_ElevLintel", Vector3(0.32, el_lh - 0.12, el_w - 0.08), Vector3(AIRLOCK_HALF_W + 0.275, el_lcy, el_cz))
 
 	# Recessed Ceiling Structural Ribs, Bolted Bottom Flanges, Corner Haunches & Matching Slim Wall Pilasters
 	# Symmetric 4-rib layout frames 3 clean bays centered at Z=-31.80, -33.00 (decon), -34.20 (interlock/alarm), zero banner or prop occlusion!
@@ -1437,9 +1605,10 @@ func _build_radiation_airlock() -> void:
 		_add_mesh_box(al, "AirlockCeilRibFlange_%d" % r_idx, Vector3(AIRLOCK_HALF_W * 2.0 - 0.10, 0.034, 0.26), Vector3(0.0, AIRLOCK_H - 0.228, rz), _mat_doorframe_iron)
 		for side_sign: float in [-1.0, 1.0]:
 			var tag: String = "W" if side_sign < 0.0 else "E"
-			# Slim architectural wall pilaster (projects 0.14m -> inner face X=±2.06, 0.38m clear of open blast doors!)
-			_add_mesh_box(al, "AirlockPilaster_%s_%d" % [tag, r_idx], Vector3(0.14, AIRLOCK_H - 0.16, 0.22), Vector3(side_sign * (AIRLOCK_HALF_W - 0.07), (AIRLOCK_H - 0.16) * 0.5, rz), _mat_airlock_rib)
-			_add_mesh_box(al, "AirlockPilasterBase_%s_%d" % [tag, r_idx], Vector3(0.18, 0.28, 0.26), Vector3(side_sign * (AIRLOCK_HALF_W - 0.09), 0.14, rz), _mat_doorframe_iron)
+			# Slim architectural wall pilaster (omit East pilasters 2 & 3 to leave elevator portal jambs unobstructed)
+			if not (side_sign > 0.0 and (r_idx == 2 or r_idx == 3)):
+				_add_mesh_box(al, "AirlockPilaster_%s_%d" % [tag, r_idx], Vector3(0.14, AIRLOCK_H - 0.16, 0.22), Vector3(side_sign * (AIRLOCK_HALF_W - 0.07), (AIRLOCK_H - 0.16) * 0.5, rz), _mat_airlock_rib)
+				_add_mesh_box(al, "AirlockPilasterBase_%s_%d" % [tag, r_idx], Vector3(0.18, 0.28, 0.26), Vector3(side_sign * (AIRLOCK_HALF_W - 0.09), 0.14, rz), _mat_doorframe_iron)
 			# 45-degree structural ceiling-to-wall haunch knee bracket
 			_add_mesh_box(al, "AirlockHaunch_%s_%d" % [tag, r_idx], Vector3(0.32, 0.13, 0.20), Vector3(side_sign * (AIRLOCK_HALF_W - 0.17), AIRLOCK_H - 0.30, rz), _mat_doorframe_iron, Vector3(0.0, 0.0, side_sign * 42.0))
 			_bolt_xf.append(Transform3D(Basis.IDENTITY, Vector3(side_sign * (AIRLOCK_HALF_W - 0.42), AIRLOCK_H - 0.255, rz)))
@@ -1499,11 +1668,15 @@ func _build_radiation_airlock() -> void:
 	for side_sign: float in [-1.0, 1.0]:
 		var tag: String = "W" if side_sign < 0.0 else "E"
 		var wx: float = side_sign * (AIRLOCK_HALF_W - 0.04)
-		for cy_c: float in [2.46, 2.60]:
+		var c_heights: Array[float] = [2.46, 2.60]
+		if side_sign > 0.0:
+			c_heights = [2.84, 2.96]
+		var jb_y: float = 2.53 if side_sign < 0.0 else 2.90
+		for cy_c: float in c_heights:
 			_add_mesh_cyl(al, "AirlockWallConduit_%s_%d" % [tag, int(cy_c * 100.0)], 0.016, al_len - 0.85, Vector3(wx, cy_c, al_cz), _mat_galvanized, Vector3(90.0, 0.0, 0.0), 10)
 		for jz: float in [-31.40, -34.60]:
-			_add_mesh_box(al, "AirlockWallJBox_%s_%d" % [tag, int(-jz * 10.0)], Vector3(0.08, 0.18, 0.16), Vector3(side_sign * (AIRLOCK_HALF_W - 0.04), 2.53, jz), _mat_cast_iron)
-			_bolt_xf.append(Transform3D(rot_z90, Vector3(side_sign * (AIRLOCK_HALF_W - 0.085), 2.53, jz)))
+			_add_mesh_box(al, "AirlockWallJBox_%s_%d" % [tag, int(-jz * 10.0)], Vector3(0.08, 0.18, 0.16), Vector3(side_sign * (AIRLOCK_HALF_W - 0.04), jb_y, jz), _mat_cast_iron)
+			_bolt_xf.append(Transform3D(rot_z90, Vector3(side_sign * (AIRLOCK_HALF_W - 0.085), jb_y, jz)))
 
 	# West Wall Mounted Radiation Interlock & Airlock Control Panel ("ШЛЮЗ-84 • БЛОКИРОВКА") centered in clear North bay Z = -34.20 (between pilasters at -33.65 & -34.75!)
 	var ctrl_dial_a: ImageTexture = _make_dp_dial_texture(0.28, 0.72)
@@ -1540,11 +1713,11 @@ func _build_radiation_airlock() -> void:
 		_add_mesh_cyl(ctrl, "CabConduitUp_%d" % int(cx_c * 100.0), 0.018, 0.62, Vector3(cx_c, 0.77, 0.07), _mat_airlock_duct, Vector3.ZERO, 10)
 		_add_mesh_cyl(ctrl, "CabConduitDown_%d" % int(cx_c * 100.0), 0.018, 1.02, Vector3(cx_c, -0.97, 0.07), _mat_airlock_duct, Vector3.ZERO, 10)
 
-	# East Wall Emergency Manual Radiation Alarm Pull Box ("ТРЕВОГА") + Dosimetry Procedure Plaque centered in clear North bay Z = -34.20!
+	# Relocated Emergency Manual Radiation Alarm Pull Box ("ТРЕВОГА") + Dosimetry Procedure Plaque to Reactor Hall South wall (clear of East elevator portal!)
 	var alarm_box: Node3D = Node3D.new()
 	alarm_box.name = "AirlockEastAlarmStation"
-	alarm_box.position = Vector3(AIRLOCK_HALF_W - 0.02, 1.46, -34.20)
-	alarm_box.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+	alarm_box.position = Vector3(3.10, 1.46, Z_AIRLOCK_N - 0.03)
+	alarm_box.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	al.add_child(alarm_box)
 	_add_mesh_box(alarm_box, "AlarmBackBoard", Vector3(0.72, 0.88, 0.028), Vector3(0.0, 0.08, 0.014), _mat_doorframe_iron)
 	_add_chamfered_panel(alarm_box, "AlarmPullHousing", Vector3(0.22, 0.30, 0.10), Vector3(-0.20, -0.04, 0.068), _mat_door_crimson, 0.012)
@@ -1625,34 +1798,65 @@ func _build_radiation_airlock() -> void:
 			"collider_r": built_leaves[1]["collider"],
 			"wheel_collider_r": built_leaves[1]["wheel_collider"],
 			"open_frac": clampf(open_deg / AIRLOCK_DOOR_MAX_DEG, 0.0, 1.0),
+			"prev_rot_deg": open_deg,
+			"ang_vel_smoothed": 0.0,
+			"drag_hiss_armed": open_deg < 5.0,
 			"tween": null,
 			"tween_r": null,
 			"wheel_tween": null,
 			"wheel_tween_r": null,
+			"sfx_tween": null,
+			"sfx_player": null,
+			"sfx_poly": null,
+			"hinge_player": null,
 		})
 
 	if not Engine.is_editor_hint():
-		_airlock_clank_stream = load(PATH_DOOR_CLANK_SFX) as AudioStream
-		_airlock_latch_stream = load(PATH_DOOR_LATCH_SFX) as AudioStream
-		_airlock_sfx_poly = AudioStreamPolyphonic.new()
-		_airlock_sfx_poly.polyphony = 4
+		_door_rng.randomize()
 		TurbineHallAudioRig3D.ensure_hall_reverb_bus()
-		_airlock_sfx_player = AudioStreamPlayer3D.new()
-		_airlock_sfx_player.name = "AirlockBlastDoorPolySFX"
-		_airlock_sfx_player.position = Vector3(0.0, 1.50, al_cz)
-		_airlock_sfx_player.stream = _airlock_sfx_poly
-		_airlock_sfx_player.bus = (
-			TurbineHallAudioRig3D.BUS_TURBINE_HALL
-			if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1
-			else &"Master"
-		)
-		_airlock_sfx_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-		_airlock_sfx_player.unit_size = 2.4
-		_airlock_sfx_player.max_distance = 18.0
-		_airlock_sfx_player.volume_db = -1.5
-		al.add_child(_airlock_sfx_player)
-		if TurbineHallAudioRig3D.is_audio_playback_supported():
-			_airlock_sfx_player.play()
+		_door_wheel_streams = _load_airlock_variants(PATH_DOOR_WHEEL_SPIN)
+		_door_bolt_streams = _load_airlock_variants(PATH_DOOR_BOLT_UNLATCH)
+		_door_seal_streams = _load_airlock_variants(PATH_DOOR_SEAL_HISS)
+		_door_hinge_stream = _load_airlock_loop(PATH_DOOR_HINGE_LOOP)
+		_door_slam_streams = _load_airlock_variants(PATH_DOOR_SLAM)
+		_door_stop_streams = _load_airlock_variants(PATH_DOOR_STOP)
+		_door_blocked_streams = _load_airlock_variants(PATH_DOOR_BLOCKED)
+
+		var playback_ok: bool = TurbineHallAudioRig3D.is_audio_playback_supported()
+		var bus_name: StringName = _resolve_airlock_bus()
+		for d_i: int in range(_airlock_doors.size()):
+			var d_entry: Dictionary = _airlock_doors[d_i]
+			var dz: float = float(d_entry.get("door_z", -30.40))
+			var poly: AudioStreamPolyphonic = AudioStreamPolyphonic.new()
+			poly.polyphony = 8
+			var sp: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+			sp.name = "AirlockBlastDoorPolySFX_%d" % d_i
+			sp.position = Vector3(0.0, 1.45, dz)
+			sp.stream = poly
+			sp.bus = bus_name
+			sp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+			sp.unit_size = 3.2
+			sp.max_distance = 24.0
+			sp.volume_db = 0.0
+			al.add_child(sp)
+			if playback_ok:
+				sp.play()
+
+			var hp: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+			hp.name = "AirlockBlastDoorHingeLoop_%d" % d_i
+			hp.position = Vector3(0.0, 1.45, dz)
+			hp.stream = _door_hinge_stream
+			hp.bus = bus_name
+			hp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+			hp.unit_size = 3.2
+			hp.max_distance = 24.0
+			hp.volume_db = -60.0
+			hp.pitch_scale = 0.90
+			al.add_child(hp)
+
+			d_entry["sfx_poly"] = poly
+			d_entry["sfx_player"] = sp
+			d_entry["hinge_player"] = hp
 
 	# Subtle Analytical Gaussian Dust Motes Drifting Gently Inside the Spawn Airlock (zero square quads, zero Texture RIDs!)
 	var dust_sh: Shader = load("res://modules/turbine_hall/shaders/dust_mote_soft.gdshader") as Shader
@@ -2240,7 +2444,6 @@ func _build_airlock_decals(al: Node3D) -> void:
 		["AirlockRustWall_W3300", Vector3(-2.18, 1.94, -33.00), Vector3(0.58, 0.20, 1.10), Vector3(90.0, 90.0, 0.0), 0.80],
 		["AirlockRustWall_E3300", Vector3(2.18, 1.96, -33.00), Vector3(0.62, 0.20, 1.12), Vector3(90.0, -90.0, 0.0), 0.82],
 		["AirlockRustWall_W3420", Vector3(-2.18, 1.98, -34.20), Vector3(0.54, 0.16, 1.02), Vector3(90.0, 90.0, 0.0), 0.74],
-		["AirlockRustWall_E3420", Vector3(2.18, 1.98, -34.20), Vector3(0.54, 0.16, 1.02), Vector3(90.0, -90.0, 0.0), 0.74],
 	]:
 		var dr: Decal = Decal.new()
 		dr.name = str(wp[0])
@@ -4074,18 +4277,23 @@ func _build_reactor_hall_lighting_rig() -> void:
 	elena_hero_spot.position = Vector3(2.20, 15.80, -52.50)
 	elena_hero_spot.look_at_from_position(elena_hero_spot.position, Vector3(0.40, 0.0, -53.80), Vector3.UP)
 	elena_hero_spot.light_color = Color("#ff9836")
-	elena_hero_spot.light_energy = 175.0
+	elena_hero_spot.light_energy = 200.0
 	elena_hero_spot.spot_range = 27.0
 	elena_hero_spot.spot_angle = 48.0
 	elena_hero_spot.spot_attenuation = 1.35
 	elena_hero_spot.light_specular = 1.55
 	elena_hero_spot.light_volumetric_fog_energy = 2.4
+	var highbay_gobo: Texture2D = Sector84Volumetrics.load_highbay_cage_gobo()
+	if highbay_gobo != null:
+		elena_hero_spot.light_projector = highbay_gobo
 	elena_hero_spot.shadow_enabled = true
 	elena_hero_spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 	elena_hero_spot.shadow_bias = 0.05
+	elena_hero_spot.light_size = 0.30
+	elena_hero_spot.shadow_blur = 1.45
 	_apply_light_distance_fade(elena_hero_spot, 48.0, 12.0, 44.0)
 	lr.add_child(elena_hero_spot)
-	_facility_lights.append({"light": elena_hero_spot, "base": 175.0})
+	_facility_lights.append({"light": elena_hero_spot, "base": 200.0})
 
 	# 3. Secondary High-Bay Sodium, Dim Warm Airlock Chiaroscuro & Non-Shadow Architectural Fills (60 FPS native 4K)
 	var fill_specs: Array[Array] = [
@@ -4103,8 +4311,10 @@ func _build_reactor_hall_lighting_rig() -> void:
 		["EastPoolApronSodiumSpot", Vector3(7.2, 13.5, -53.5), Vector3(10.2, 0.2, -54.5), "#ff9e3b", 95.0, 24.0, 52.0, 1.4],
 	]
 	for sp: Array in fill_specs:
-		var s: SpotLight3D = SpotLight3D.new()
 		var sname: String = str(sp[0])
+		if use_external_north_hallway and (sname.begins_with("Airlock") or sname == "ReactorPortalBannerSpot"):
+			continue
+		var s: SpotLight3D = SpotLight3D.new()
 		s.name = sname
 		var pos_v: Vector3 = sp[1] as Vector3
 		var tgt_v: Vector3 = sp[2] as Vector3
@@ -4179,6 +4389,8 @@ func _build_reactor_hall_lighting_rig() -> void:
 		var bname: String = str(b_cfg[0])
 		var bp: Vector3 = b_cfg[1] as Vector3
 		var is_airlock_b: bool = bname.begins_with("AirlockBeacon")
+		if use_external_north_hallway and is_airlock_b:
+			continue
 		_add_mesh_cyl(lr, "%s_MountBase" % bname, 0.105, 0.055, bp + Vector3(0.0, 0.095, 0.0), _mat_doorframe_iron, Vector3.ZERO, 14)
 		_add_mesh_cyl(lr, "%s_Globe" % bname, 0.072, 0.15, bp, _mat_beacon_red, Vector3.ZERO, 14)
 		_add_mesh_cyl(lr, "%s_Cap" % bname, 0.088, 0.028, bp - Vector3(0.0, 0.085, 0.0), _mat_doorframe_iron, Vector3.ZERO, 14)

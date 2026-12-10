@@ -36,7 +36,23 @@ const PATH_KNIFE_SFX: Array[String] = [
 	"res://assets/audio/turbine_hall/hv_knife_clank_v01.wav",
 	"res://assets/audio/turbine_hall/hv_knife_clank_v02.wav",
 ]
-const PATH_DOOR_SFX: String = "res://assets/audio/turbine_hall/hv_door_clank_v01.wav"
+const PATH_CABINET_LATCH_SFX: Array[String] = [
+	"res://assets/audio/doors/cabinet_latch_v01.wav",
+	"res://assets/audio/doors/cabinet_latch_v02.wav",
+]
+const PATH_CABINET_CREAK_SFX: Array[String] = [
+	"res://assets/audio/doors/cabinet_hinge_creak_v01.wav",
+	"res://assets/audio/doors/cabinet_hinge_creak_v02.wav",
+]
+const PATH_CABINET_CLOSE_SFX: Array[String] = [
+	"res://assets/audio/doors/cabinet_door_close_v01.wav",
+	"res://assets/audio/doors/cabinet_door_close_v02.wav",
+]
+const PATH_CHUTE_SFX: Array[String] = [
+	"res://assets/audio/turbine_hall/chute_disposal_v01.wav",
+	"res://assets/audio/turbine_hall/chute_disposal_v02.wav",
+]
+const CHUTE_POS_X: float = 1.05
 
 const DOOR_MAX_OPEN_DEG: float = -112.0
 const DOOR_DRAG_PIXELS: float = 210.0
@@ -54,6 +70,7 @@ var _mat_bakelite_red: StandardMaterial3D
 var _mat_copper: StandardMaterial3D
 var _mat_brass: StandardMaterial3D
 var _mat_porcelain: StandardMaterial3D
+var _mat_porcelain_blown: StandardMaterial3D
 var _mat_ceramic: StandardMaterial3D
 var _mat_cloth_cable: StandardMaterial3D
 var _mat_cloth_cable_ochre: StandardMaterial3D
@@ -90,6 +107,7 @@ var _knife_tween: Tween
 
 var _ammeter_needles: Array[Node3D] = []
 var _spark_particles: GPUParticles3D
+var _fuse_spark_particles: GPUParticles3D
 var _arc_filaments: Array[MeshInstance3D] = []
 var _arc_flash_light: OmniLight3D
 var _arc_micro_light: OmniLight3D
@@ -99,12 +117,25 @@ var _arc_burst_timer: float = 0.25
 var _arc_flash_decay: float = 0.0
 var _force_arc_showcase: bool = false
 
+var _fuse_bays: Dictionary = {}  # circuit_id -> Dictionary
+var _fuse_socket_shapes: Array[CollisionShape3D] = []
+var _fuse_insert_tweens: Dictionary = {}  # circuit_id -> Tween
+var _owned_fuse_mats: Array[StandardMaterial3D] = []
+
 var _audio_anchor: Marker3D
 var _sfx_player: AudioStreamPlayer3D
 var _sfx_poly: AudioStreamPolyphonic
 var _arc_streams: Array[AudioStream] = []
 var _knife_streams: Array[AudioStream] = []
-var _door_stream: AudioStream
+var _cabinet_latch_streams: Array[AudioStream] = []
+var _cabinet_creak_streams: Array[AudioStream] = []
+var _cabinet_close_streams: Array[AudioStream] = []
+var _chute_streams: Array[AudioStream] = []
+var _chute_flap_pivot: Node3D = null
+var _chute_tween: Tween = null
+var _chute_sfx_player: AudioStreamPlayer3D = null
+var _chute_sfx_poly: AudioStreamPolyphonic = null
+var _door_creak_cooldown: float = 0.0
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _elapsed: float = 0.0
@@ -122,6 +153,10 @@ func _ready() -> void:
 	_rng.randomize()
 	_ammeter_needles.clear()
 	_arc_filaments.clear()
+	_fuse_bays.clear()
+	_fuse_socket_shapes.clear()
+	_fuse_insert_tweens.clear()
+	_owned_fuse_mats.clear()
 	_proxy_count = 0
 	_bolt_count = 0
 
@@ -129,25 +164,71 @@ func _ready() -> void:
 	_instance_switchgear_glb()
 	_build_multimesh_rivets_and_bolts()
 	_build_flush_plaques_and_markings()
+	_build_five_circuit_fuse_bank()
 	_build_square_analog_ammeters()
 	_build_arc_sparks_and_lights()
 	_build_analytical_jolt_proxies_and_interactables()
+	_build_fuse_disposal_chute()
 	_build_spatial_sfx_emitter()
 	_sync_knife_collider_gate()
 
+	if not Engine.is_editor_hint():
+		if not SignalBus.hv_breaker_changed.is_connected(_on_hv_breaker_changed):
+			SignalBus.hv_breaker_changed.connect(_on_hv_breaker_changed)
+		if not SignalBus.fuse_state_changed.is_connected(_on_fuse_state_changed):
+			SignalBus.fuse_state_changed.connect(_on_fuse_state_changed)
+		set_knife_throw_immediate(1.0 if GameState.hv_main_breaker_isolated else 0.0)
+		set_all_fuses_visual_sync()
+
 
 func _exit_tree() -> void:
+	if not Engine.is_editor_hint():
+		if SignalBus.hv_breaker_changed.is_connected(_on_hv_breaker_changed):
+			SignalBus.hv_breaker_changed.disconnect(_on_hv_breaker_changed)
+		if SignalBus.fuse_state_changed.is_connected(_on_fuse_state_changed):
+			SignalBus.fuse_state_changed.disconnect(_on_fuse_state_changed)
+	if _door_tween != null and _door_tween.is_valid():
+		_door_tween.kill()
+	_door_tween = null
+	if _knife_tween != null and _knife_tween.is_valid():
+		_knife_tween.kill()
+	_knife_tween = null
+	for tw_id: String in _fuse_insert_tweens.keys():
+		var tw: Tween = _fuse_insert_tweens[tw_id] as Tween
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_fuse_insert_tweens.clear()
+	if _chute_tween != null and _chute_tween.is_valid():
+		_chute_tween.kill()
+	_chute_tween = null
+	_chute_flap_pivot = null
 	if is_instance_valid(_spark_particles):
 		_spark_particles.emitting = false
 		_spark_particles.process_material = null
+	if is_instance_valid(_fuse_spark_particles):
+		_fuse_spark_particles.emitting = false
+		_fuse_spark_particles.process_material = null
+	_fuse_spark_particles = null
 	if is_instance_valid(_sfx_player):
 		_sfx_player.stop()
 		_sfx_player.stream = null
 	_sfx_player = null
 	_sfx_poly = null
+	if is_instance_valid(_chute_sfx_player):
+		_chute_sfx_player.stop()
+		_chute_sfx_player.stream = null
+	_chute_sfx_player = null
+	_chute_sfx_poly = null
 	_arc_streams.clear()
 	_knife_streams.clear()
-	_door_stream = null
+	_cabinet_latch_streams.clear()
+	_cabinet_creak_streams.clear()
+	_cabinet_close_streams.clear()
+	_chute_streams.clear()
+	_fuse_bays.clear()
+	_fuse_socket_shapes.clear()
+	_owned_fuse_mats.clear()
+	_mat_porcelain_blown = null
 	_cached_ammeter_dial_tex = null
 
 
@@ -194,6 +275,9 @@ func set_knife_throw_immediate(open_frac: float) -> void:
 	_knife_isolated = _knife_open_frac > 0.5
 	if _knife_pivot != null:
 		_knife_pivot.rotation_degrees.x = lerpf(0.0, KNIFE_MAX_OPEN_DEG, _knife_open_frac)
+	if not Engine.is_editor_hint():
+		GameState.set_hv_main_breaker_isolated(_knife_isolated)
+		set_all_fuses_visual_sync()
 
 
 func set_arc_showcase_mode(enabled: bool) -> void:
@@ -215,10 +299,13 @@ func _process(delta: float) -> void:
 		return
 
 	_elapsed += delta
+	if _door_creak_cooldown > 0.0:
+		_door_creak_cooldown = maxf(0.0, _door_creak_cooldown - delta)
 
-	# 1. Drive twin recessed #e6dec3 square analog ammeter needles live from GameState MW load
+	# 1. Drive twin recessed #e6dec3 square analog ammeter needles live from GameState MW load & 5-circuit fuse state
 	var load_norm: float = clampf(GameState.get_total_mw() / Sector84Types.MAX_REDLINE_MW, 0.0, 1.0)
-	var active_frac: float = 0.0 if _knife_isolated else (0.28 + load_norm * 0.68)
+	var circuit_ratio: float = float(GameState.get_powered_circuit_count()) / float(maxi(1, Sector84Types.FUSE_CIRCUITS.size()))
+	var active_frac: float = 0.0 if _knife_isolated else ((0.28 + load_norm * 0.68) * circuit_ratio)
 	for idx: int in range(_ammeter_needles.size()):
 		var needle: Node3D = _ammeter_needles[idx]
 		var phase_offset: float = float(idx) * 0.045
@@ -277,8 +364,8 @@ func _process(delta: float) -> void:
 		if _arc_flash_light != null:
 			_arc_flash_light.light_energy = 0.50 * _arc_flash_decay * hi_flicker
 		if _arc_micro_light != null:
-			# Synchronized cold-blue electric arc micro-light deep inside the steel cabinet box (lights porcelain fuses & copper busbars!)
-			_arc_micro_light.light_energy = 2.6 * _arc_flash_decay * hi_flicker
+			# Synchronized cold-blue electric arc micro-light deep inside the steel cabinet box (restrained so charred fuses stay dark!)
+			_arc_micro_light.light_energy = 0.55 * _arc_flash_decay * hi_flicker
 		if not _force_arc_showcase:
 			var show_fil: bool = _arc_flash_decay > 0.45
 			for fil: MeshInstance3D in _arc_filaments:
@@ -370,12 +457,19 @@ func _begin_door_drag() -> void:
 		_door_tween.kill()
 	_door_dragging = true
 	_door_drag_screen_dir = _compute_door_open_screen_dir()
+	_play_stream_pool(_cabinet_latch_streams, -2.5, _rng.randf_range(0.95, 1.05))
 
 
 func _update_door_drag(relative: Vector2) -> void:
 	# Incremental relative drag projected along the door's actual on-screen swing chord (works in Visible & Captured!)
+	var prev_frac: float = _door_open_frac
 	var delta_frac: float = relative.dot(_door_drag_screen_dir) / DOOR_DRAG_PIXELS
 	_door_open_frac = clampf(_door_open_frac + delta_frac, 0.0, 1.0)
+	var moved: float = absf(_door_open_frac - prev_frac)
+	if moved > 0.008 and _door_creak_cooldown <= 0.0:
+		var creak_pitch: float = clampf(0.86 + moved * 8.0, 0.86, 1.24)
+		_play_stream_pool(_cabinet_creak_streams, -7.5, creak_pitch)
+		_door_creak_cooldown = 0.55
 	if _door_pivot != null:
 		_door_pivot.rotation_degrees.y = lerpf(0.0, DOOR_MAX_OPEN_DEG, _door_open_frac)
 	_sync_knife_collider_gate()
@@ -383,14 +477,23 @@ func _update_door_drag(relative: Vector2) -> void:
 
 func _end_door_drag() -> void:
 	_door_dragging = false
+	var prev_frac: float = _door_open_frac
 	var target_frac: float = 1.0 if _door_open_frac >= 0.38 else 0.0
+	var travel: float = absf(target_frac - prev_frac)
 	_door_open_frac = target_frac
 	var target_deg: float = lerpf(0.0, DOOR_MAX_OPEN_DEG, target_frac)
 	_sync_knife_collider_gate()
 	if _door_pivot != null:
 		_door_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_door_tween.tween_property(_door_pivot, "rotation_degrees:y", target_deg, 0.24)
-	_play_poly_sfx(_door_stream, -2.0, _rng.randf_range(0.94, 1.06))
+	if target_frac <= 0.01:
+		if _door_tween != null:
+			_door_tween.tween_callback(_play_stream_pool.bind(_cabinet_close_streams, -1.5, _rng.randf_range(0.94, 1.06)))
+		else:
+			_play_stream_pool(_cabinet_close_streams, -1.5, _rng.randf_range(0.94, 1.06))
+	elif travel > 0.25:
+		_play_stream_pool(_cabinet_latch_streams, -4.5, 0.90)
+		_play_stream_pool(_cabinet_creak_streams, -7.5, _rng.randf_range(0.92, 1.04))
 
 
 func _begin_knife_drag() -> void:
@@ -426,11 +529,40 @@ func _end_knife_drag() -> void:
 		_play_poly_sfx(clip, -1.0, _rng.randf_range(0.95, 1.06))
 	if was_isolated != _knife_isolated:
 		_trigger_electrical_arc_burst(false)
+	GameState.set_hv_main_breaker_isolated(_knife_isolated)
+	set_all_fuses_visual_sync()
+
+
+func _on_hv_breaker_changed(isolated: bool) -> void:
+	set_all_fuses_visual_sync()
+	if isolated == _knife_isolated:
+		return
+	if _knife_tween != null and _knife_tween.is_valid():
+		_knife_tween.kill()
+	_knife_isolated = isolated
+	_knife_open_frac = 1.0 if isolated else 0.0
+	var target_deg: float = KNIFE_MAX_OPEN_DEG if isolated else 0.0
+	if _knife_pivot != null:
+		_knife_tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_knife_tween.tween_property(_knife_pivot, "rotation_degrees:x", target_deg, 0.16)
+	if not _knife_streams.is_empty():
+		_play_stream_pool(_knife_streams, -1.5, _rng.randf_range(0.95, 1.05))
+	_trigger_electrical_arc_burst(false)
+
+
+func _on_fuse_state_changed(circuit_id: String, new_state: Sector84Types.FuseState) -> void:
+	_sync_fuse_bay_visual(circuit_id)
+	if new_state == Sector84Types.FuseState.BLOWN:
+		trigger_live_touch_spark_at_circuit(circuit_id)
 
 
 func _sync_knife_collider_gate() -> void:
+	var door_open: bool = is_door_open()
 	if _knife_col_shape != null:
-		_knife_col_shape.disabled = not is_door_open()
+		_knife_col_shape.disabled = not door_open
+	for cs: CollisionShape3D in _fuse_socket_shapes:
+		if is_instance_valid(cs):
+			cs.disabled = not door_open
 
 
 func _trigger_electrical_arc_burst(silent: bool) -> void:
@@ -440,7 +572,25 @@ func _trigger_electrical_arc_burst(silent: bool) -> void:
 	_arc_flash_decay = 1.0
 	if not silent and not _arc_streams.is_empty():
 		var clip: AudioStream = _arc_streams[_rng.randi_range(0, _arc_streams.size() - 1)]
-		_play_poly_sfx(clip, -3.5, _rng.randf_range(0.90, 1.14))
+		_play_poly_sfx(clip, 0.5, _rng.randf_range(0.92, 1.12))
+
+
+func _load_sfx_pool(paths: Array[String]) -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for p: String in paths:
+		if not ResourceLoader.exists(p):
+			continue
+		var s: AudioStream = load(p) as AudioStream
+		if s != null:
+			out.append(s)
+	return out
+
+
+func _play_stream_pool(pool: Array[AudioStream], vol_db: float, pitch: float) -> void:
+	if pool.is_empty():
+		return
+	var clip: AudioStream = pool[_rng.randi_range(0, pool.size() - 1)]
+	_play_poly_sfx(clip, vol_db, pitch)
 
 
 func _play_poly_sfx(clip: AudioStream, vol_db: float, pitch: float) -> void:
@@ -596,7 +746,7 @@ func _init_materials() -> void:
 	_mat_brass.normal_texture = rusty_nor
 	_mat_brass.normal_scale = 0.95
 
-	# Glazed white porcelain HV fuse barrels
+	# Glazed white porcelain HV fuse barrels + charred blown porcelain
 	_mat_porcelain = StandardMaterial3D.new()
 	_mat_porcelain.albedo_color = Color("#ede9de")
 	_mat_porcelain.roughness = 0.16
@@ -604,6 +754,12 @@ func _init_materials() -> void:
 	_mat_porcelain.clearcoat_enabled = true
 	_mat_porcelain.clearcoat = 0.85
 	_mat_porcelain.clearcoat_roughness = 0.12
+
+	_mat_porcelain_blown = StandardMaterial3D.new()
+	_mat_porcelain_blown.albedo_color = Color("#1c1916")
+	_mat_porcelain_blown.roughness = 0.92
+	_mat_porcelain_blown.metallic = 0.08
+	_owned_fuse_mats.append(_mat_porcelain_blown)
 
 	_mat_ceramic = StandardMaterial3D.new()
 	_mat_ceramic.albedo_color = Color("#5e2c1b")
@@ -686,6 +842,10 @@ func _apply_pbr_overrides_and_find_pivots(node: Node) -> void:
 
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.name.to_lower().contains("porcelain"):
+			mi.visible = false
+		if mi.mesh is ArrayMesh and mi.name.begins_with("HV_Static_"):
+			_strip_legacy_fuse_region_from_mesh(mi)
 		if mi.name.begins_with("Ammeter_Glass_"):
 			mi.position.z += 0.014
 		if mi.mesh != null:
@@ -697,6 +857,67 @@ func _apply_pbr_overrides_and_find_pivots(node: Node) -> void:
 						mi.set_surface_override_material(si, ov)
 	for child: Node in node.get_children():
 		_apply_pbr_overrides_and_find_pivots(child)
+
+
+func _get_transform_relative_to_self(node: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != self:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func _strip_legacy_fuse_region_from_mesh(mi: MeshInstance3D) -> void:
+	## Strips legacy 2-fuse cartridges, clips, standoffs & RT-40 relay from batched HV_Static_* GLB meshes
+	## using self-relative world coordinates (handles Blender joined mesh origins cleanly!).
+	var src_mesh: ArrayMesh = mi.mesh as ArrayMesh
+	if src_mesh == null:
+		return
+	var to_self: Transform3D = _get_transform_relative_to_self(mi)
+	var new_mesh: ArrayMesh = ArrayMesh.new()
+	var removed_any: bool = false
+	for si: int in range(src_mesh.get_surface_count()):
+		var arrays: Array = src_mesh.surface_get_arrays(si)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		if verts.is_empty() or indices.is_empty():
+			continue
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var tans: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var has_nrm: bool = norms.size() == verts.size()
+		var has_tan: bool = tans.size() == verts.size() * 4
+		var has_uv: bool = uvs.size() == verts.size()
+
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var kept: int = 0
+		for ti: int in range(0, indices.size(), 3):
+			var i0: int = indices[ti]
+			var i1: int = indices[ti + 1]
+			var i2: int = indices[ti + 2]
+			var c_self: Vector3 = to_self * ((verts[i0] + verts[i1] + verts[i2]) / 3.0)
+			if absf(c_self.x) < 0.258 and c_self.y > 1.075 and c_self.y < 1.44 and c_self.z > 0.075:
+				removed_any = true
+				continue
+			for vi: int in [i0, i1, i2]:
+				if has_nrm:
+					st.set_normal(norms[vi])
+				if has_tan:
+					st.set_tangent(Plane(tans[vi * 4], tans[vi * 4 + 1], tans[vi * 4 + 2], tans[vi * 4 + 3]))
+				if has_uv:
+					st.set_uv(uvs[vi])
+				st.add_vertex(verts[vi])
+			kept += 1
+		if kept > 0:
+			var smat: Material = src_mesh.surface_get_material(si)
+			st.commit(new_mesh)
+			if smat != null:
+				new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, smat)
+	if removed_any:
+		mi.mesh = new_mesh
 
 
 func _resolve_pbr_slot(mat_name: String) -> Material:
@@ -843,7 +1064,7 @@ func _build_flush_plaques_and_markings() -> void:
 		_add_flush_label(_door_pivot, "InnerWarnTop", "HIGH VOLTAGE 6KV", kremlin, 34, 0.00095, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(cx, 0.278, -0.011), Vector3(0.0, 180.0, 0.0))
 		_add_flush_label(_door_pivot, "InnerWarnMid", "ВЫСОКОЕ НАПРЯЖЕНИЕ", cyrillic, 36, 0.00095, Color("#961410"), Vector3(cx, 0.215, -0.011), Vector3(0.0, 180.0, 0.0))
 		_add_flush_label(_door_pivot, "InnerWarnSub", "ОТКЛЮЧИ РУБИЛЬНИК ПЕРЕД РАБОТОЙ", cyrillic, 22, 0.00084, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(cx, 0.158, -0.011), Vector3(0.0, 180.0, 0.0))
-		_add_flush_label(_door_pivot, "InnerSchematicText", "СХЕМА ЯКНО-6кВ\nL1/L2/L3 • ПК-6\nСЕКТОР 84", cyrillic, 28, 0.00085, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(cx, -0.22, -0.021), Vector3(0.0, 180.0, 0.0))
+		_add_flush_label(_door_pivot, "InnerSchematicText", "СХЕМА ЯКНО-6кВ\nПТН-1 • ПТН-2 • К-500\nТГ-СН • РЗМ-488", cyrillic, 25, 0.00080, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(cx, -0.22, -0.021), Vector3(0.0, 180.0, 0.0))
 
 	# Top cabinet header fascia plaque above interior (dark enameled steel + crisp amber Cyrillic, zero glare!)
 	var top_fascia: MeshInstance3D = MeshInstance3D.new()
@@ -856,11 +1077,8 @@ func _build_flush_plaques_and_markings() -> void:
 	add_child(top_fascia)
 	_add_flush_label(self, "FasciaTitle", "ВЫСОКОЕ НАПРЯЖЕНИЕ  •  6 кВ", cyrillic, 46, 0.00105, Sector84Types.COLOR_HAZARD_YELLOW, Vector3(0.0, 2.355, 0.466), Vector3.ZERO)
 
-	# 2. Interior Twin White Porcelain Cylindrical HV Fuse Stamped Markings (flush 0.003m proud of barrel Z=0.227!)
-	for fi: int in range(2):
-		var fx: float = -0.20 if fi == 0 else 0.20
-		var code: String = "ПК-6\n6 кВ\n100 А"
-		_add_flush_label(self, "FuseStamp_%d" % fi, code, cyrillic, 28, 0.00072, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(fx, 1.24, 0.230), Vector3.ZERO)
+	# 2. Main Breaker Plaque above 3-phase knife-switch jaws (unobstructed in both UP & DOWN poses!)
+	_add_flush_label(self, "MainBreakerLabel", "ГЛАВНЫЙ РУБИЛЬНИК  6 кВ", cyrillic, 24, 0.00072, Sector84Types.COLOR_TRACTOR_PAPER, Vector3(0.0, 1.965, 0.132), Vector3.ZERO)
 
 	# 3. Interior Phase Busbar Stamped Labels (L1 / L2 / L3) flush on phenolic panel above jaws
 	for pi: int in range(3):
@@ -904,6 +1122,7 @@ func _add_flush_label(
 	lbl.pixel_size = px_size
 	lbl.modulate = col
 	lbl.outline_size = 0
+	lbl.shaded = true
 	lbl.position = pos
 	lbl.rotation_degrees = rot_deg
 	parent.add_child(lbl)
@@ -1086,7 +1305,21 @@ func _build_arc_sparks_and_lights() -> void:
 	_spark_particles.draw_pass_1 = spark_mesh
 	add_child(_spark_particles)
 
-	# 1B. Crisp Electric Blue-White Jagged Zigzag Arc Filaments flashing across live 3-phase copper jaws!
+	# 1B. Dedicated Fuse-Bay Live-Touch Spark Burst GPUParticles3D (repositions onto touched fuse bay!)
+	_fuse_spark_particles = GPUParticles3D.new()
+	_fuse_spark_particles.name = "HVFuseTouchSparks"
+	_fuse_spark_particles.position = Vector3(0.0, 1.24, 0.235)
+	_fuse_spark_particles.amount = 38
+	_fuse_spark_particles.lifetime = 0.42
+	_fuse_spark_particles.one_shot = true
+	_fuse_spark_particles.explosiveness = 0.85
+	_fuse_spark_particles.emitting = false
+	_fuse_spark_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fuse_spark_particles.process_material = pm
+	_fuse_spark_particles.draw_pass_1 = spark_mesh
+	add_child(_fuse_spark_particles)
+
+	# 1C. Crisp Electric Blue-White Jagged Zigzag Arc Filaments flashing across live 3-phase copper jaws!
 	var arc_mat: StandardMaterial3D = StandardMaterial3D.new()
 	arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	arc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1233,7 +1466,309 @@ func _build_analytical_jolt_proxies_and_interactables() -> void:
 		_knife_collider.collision_layer = 1 << 1
 		_knife_collider.collision_mask = 0
 		_knife_pivot.add_child(_knife_collider)
-		_knife_col_shape = _add_box_shape(_knife_collider, "KnifeSwitchSpakerProxy", Vector3(0.68, 0.40, 0.20), Vector3(0.0, 0.20, 0.09))
+		_knife_col_shape = _add_box_shape(_knife_collider, "KnifeSwitchSpakerProxy", Vector3(0.68, 0.34, 0.11), Vector3(0.0, 0.20, 0.045))
+
+
+func _build_five_circuit_fuse_bank() -> void:
+	var bank_root: Node3D = Node3D.new()
+	bank_root.name = "FiveCircuitFuseBank"
+	add_child(bank_root)
+
+	# Phenolic insulating fuse bank backing plate bridging cleanly across interior
+	var panel_mi: MeshInstance3D = MeshInstance3D.new()
+	panel_mi.name = "FuseBankPhenolicPanel"
+	var pbm: BoxMesh = BoxMesh.new()
+	pbm.size = Vector3(0.90, 0.39, 0.024)
+	panel_mi.mesh = pbm
+	panel_mi.material_override = _mat_bakelite_red
+	panel_mi.position = Vector3(0.0, 1.24, 0.132)
+	bank_root.add_child(panel_mi)
+
+	var cyrillic: Font = _get_cyrillic_font()
+	var specs: Array[Array] = [
+		["ptn1", -0.36, false, "ПТН-1"],
+		["ptn2", -0.20, false, "ПТН-2"],
+		["k500", 0.00, true, "К-500"],
+		["tgsn", 0.20, false, "ТГ-СН"],
+		["rzm_crane", 0.36, false, "РЗМ-488"],
+	]
+
+	for spec: Array in specs:
+		var cid: String = str(spec[0])
+		var fx: float = float(spec[1])
+		var is_big: bool = bool(spec[2])
+		var label_txt: String = str(spec[3])
+
+		var bay: Node3D = Node3D.new()
+		bay.name = "FuseBay_%s" % cid
+		bay.position = Vector3(fx, 1.24, 0.144)
+		bank_root.add_child(bay)
+
+		var clip_off_y: float = 0.148 if is_big else 0.112
+		var clip_w: float = 0.096 if is_big else 0.062
+		var clip_d: float = 0.072 if is_big else 0.056
+		var barrel_r: float = 0.044 if is_big else 0.025
+		var barrel_h: float = 0.215 if is_big else 0.155
+		var cap_h: float = 0.052 if is_big else 0.036
+		var fuse_z: float = 0.062 if is_big else 0.052
+
+		# Ceramic standoffs + heavy copper spring clips
+		for end_s: float in [-1.0, 1.0]:
+			var etag: String = "Bot" if end_s < 0.0 else "Top"
+			var st_mi: MeshInstance3D = MeshInstance3D.new()
+			st_mi.name = "Standoff_%s" % etag
+			var st_cm: CylinderMesh = CylinderMesh.new()
+			st_cm.top_radius = 0.022 if is_big else 0.015
+			st_cm.bottom_radius = 0.024 if is_big else 0.017
+			st_cm.height = 0.042
+			st_cm.radial_segments = 12
+			st_mi.mesh = st_cm
+			st_mi.material_override = _mat_ceramic
+			st_mi.position = Vector3(0.0, end_s * clip_off_y, 0.020)
+			st_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			bay.add_child(st_mi)
+
+			var cl_mi: MeshInstance3D = MeshInstance3D.new()
+			cl_mi.name = "CopperClip_%s" % etag
+			var cl_bm: BoxMesh = BoxMesh.new()
+			cl_bm.size = Vector3(clip_w, 0.038 if is_big else 0.030, clip_d)
+			cl_mi.mesh = cl_bm
+			cl_mi.material_override = _mat_copper
+			cl_mi.position = Vector3(0.0, end_s * clip_off_y, fuse_z - 0.008)
+			bay.add_child(cl_mi)
+
+		# Cartridge root (animates in/out cleanly, swaps porcelain/blown/hidden)
+		var cart: Node3D = Node3D.new()
+		cart.name = "CartridgeRoot"
+		cart.position = Vector3(0.0, 0.0, fuse_z)
+		bay.add_child(cart)
+
+		var barrel_mi: MeshInstance3D = MeshInstance3D.new()
+		barrel_mi.name = "PorcelainBarrel"
+		var b_cm: CylinderMesh = CylinderMesh.new()
+		b_cm.top_radius = barrel_r
+		b_cm.bottom_radius = barrel_r
+		b_cm.height = barrel_h
+		b_cm.radial_segments = 20
+		barrel_mi.mesh = b_cm
+		barrel_mi.material_override = _mat_porcelain
+		cart.add_child(barrel_mi)
+		var porcelain_parts: Array[MeshInstance3D] = [barrel_mi]
+
+		if is_big:
+			for ry: float in [-0.055, 0.0, 0.055]:
+				var rib_mi: MeshInstance3D = MeshInstance3D.new()
+				rib_mi.name = "BigRib_%d" % int((ry + 0.1) * 100.0)
+				var r_cm: CylinderMesh = CylinderMesh.new()
+				r_cm.top_radius = barrel_r + 0.005
+				r_cm.bottom_radius = barrel_r + 0.005
+				r_cm.height = 0.014
+				r_cm.radial_segments = 20
+				rib_mi.mesh = r_cm
+				rib_mi.material_override = _mat_porcelain
+				rib_mi.position = Vector3(0.0, ry, 0.0)
+				cart.add_child(rib_mi)
+				porcelain_parts.append(rib_mi)
+			var band_mi: MeshInstance3D = MeshInstance3D.new()
+			band_mi.name = "BigHazardBand"
+			var hb_cm: CylinderMesh = CylinderMesh.new()
+			hb_cm.top_radius = barrel_r + 0.002
+			hb_cm.bottom_radius = barrel_r + 0.002
+			hb_cm.height = 0.022
+			hb_cm.radial_segments = 20
+			band_mi.mesh = hb_cm
+			band_mi.material_override = _mat_hazard_yellow
+			band_mi.position = Vector3(0.0, -0.088, 0.0)
+			cart.add_child(band_mi)
+
+		var red_band: MeshInstance3D = MeshInstance3D.new()
+		red_band.name = "RatingBandRed"
+		var rb_cm: CylinderMesh = CylinderMesh.new()
+		rb_cm.top_radius = barrel_r + 0.0018
+		rb_cm.bottom_radius = barrel_r + 0.0018
+		rb_cm.height = 0.016 if is_big else 0.012
+		rb_cm.radial_segments = 18
+		red_band.mesh = rb_cm
+		red_band.material_override = _mat_alarm_red
+		red_band.position = Vector3(0.0, barrel_h * 0.40, 0.0)
+		cart.add_child(red_band)
+
+		for end_s: float in [-1.0, 1.0]:
+			var etag: String = "Bot" if end_s < 0.0 else "Top"
+			var cap_mi: MeshInstance3D = MeshInstance3D.new()
+			cap_mi.name = "BrassCap_%s" % etag
+			var cap_cm: CylinderMesh = CylinderMesh.new()
+			cap_cm.top_radius = barrel_r + 0.003
+			cap_cm.bottom_radius = barrel_r + 0.003
+			cap_cm.height = cap_h
+			cap_cm.radial_segments = 18
+			cap_mi.mesh = cap_cm
+			cap_mi.material_override = _mat_brass
+			cap_mi.position = Vector3(0.0, end_s * (barrel_h * 0.5 + cap_h * 0.45), 0.0)
+			cart.add_child(cap_mi)
+
+		# Pop-out red striker pin (rises when BLOWN!)
+		var striker_base_y: float = barrel_h * 0.5 + cap_h * 0.85
+		var str_mi: MeshInstance3D = MeshInstance3D.new()
+		str_mi.name = "RedStrikerPin"
+		var str_cm: CylinderMesh = CylinderMesh.new()
+		str_cm.top_radius = 0.011 if is_big else 0.0075
+		str_cm.bottom_radius = 0.011 if is_big else 0.0075
+		str_cm.height = 0.024
+		str_cm.radial_segments = 12
+		str_mi.mesh = str_cm
+		str_mi.material_override = _mat_alarm_red
+		str_mi.position = Vector3(0.0, striker_base_y, 0.0)
+		cart.add_child(str_mi)
+
+		var code_txt: String = "К-500\n250 А" if is_big else "ПК-6\n40 А"
+		var stamp_z: float = (barrel_r + 0.0065) if is_big else (barrel_r + 0.003)
+		_add_flush_label(cart, "CartridgeStamp", code_txt, cyrillic, 24 if is_big else 18, 0.00055, Sector84Types.COLOR_BAKELITE_BLACK, Vector3(0.0, 0.0, stamp_z), Vector3.ZERO)
+
+		# Circuit nameplate & glowing status pilot jewel proud on phenolic panel
+		var plate_mi: MeshInstance3D = MeshInstance3D.new()
+		plate_mi.name = "BayNameplate"
+		var np_bm: BoxMesh = BoxMesh.new()
+		np_bm.size = Vector3(0.115 if is_big else 0.095, 0.036, 0.042)
+		plate_mi.mesh = np_bm
+		plate_mi.material_override = _mat_dark_steel
+		plate_mi.position = Vector3(0.0, -0.175, 0.021)
+		bay.add_child(plate_mi)
+		_add_flush_label(bay, "BayTitle", label_txt, cyrillic, 20, 0.00062, Sector84Types.COLOR_HAZARD_YELLOW if is_big else Sector84Types.COLOR_TRACTOR_PAPER, Vector3(0.0, -0.175, 0.044), Vector3.ZERO)
+
+		var jewel_mat: StandardMaterial3D = _make_jewel_mat(Sector84Types.COLOR_CRT_PHOSPHOR, 2.2)
+		_owned_fuse_mats.append(jewel_mat)
+		var jewel_mi: MeshInstance3D = MeshInstance3D.new()
+		jewel_mi.name = "StatusJewel"
+		var j_sm: SphereMesh = SphereMesh.new()
+		j_sm.radius = 0.013 if is_big else 0.010
+		j_sm.height = j_sm.radius * 2.0
+		j_sm.radial_segments = 10
+		j_sm.rings = 6
+		jewel_mi.mesh = j_sm
+		jewel_mi.material_override = jewel_mat
+		jewel_mi.position = Vector3(0.0, 0.172, 0.024)
+		bay.add_child(jewel_mi)
+
+		# Layer-2 StaticBody3D interact collider
+		var sock_body: StaticBody3D = StaticBody3D.new()
+		sock_body.name = "FuseSocketBody_%s" % cid
+		sock_body.collision_layer = 1 << 1
+		sock_body.collision_mask = 0
+		sock_body.set_meta("hv_fuse_circuit_id", cid)
+		sock_body.set_meta("hv_fuse_is_big", is_big)
+		bay.add_child(sock_body)
+		var sock_cs: CollisionShape3D = _add_box_shape(
+			sock_body,
+			"FuseSocketProxy_%s" % cid,
+			Vector3(0.145 if is_big else 0.115, 0.34, 0.14),
+			Vector3(0.0, 0.0, fuse_z)
+		)
+		_fuse_socket_shapes.append(sock_cs)
+
+		_fuse_bays[cid] = {
+			"bay": bay,
+			"cartridge": cart,
+			"barrel": barrel_mi,
+			"porcelain_parts": porcelain_parts,
+			"striker": str_mi,
+			"striker_base_y": striker_base_y,
+			"jewel_mat": jewel_mat,
+			"fuse_x": fx,
+			"fuse_z": 0.144 + fuse_z,
+			"is_big": is_big,
+		}
+
+
+func _sync_fuse_bay_visual(circuit_id: String) -> void:
+	if not _fuse_bays.has(circuit_id):
+		return
+	var entry: Dictionary = _fuse_bays[circuit_id] as Dictionary
+	var cart: Node3D = entry["cartridge"] as Node3D
+	var barrel: MeshInstance3D = entry["barrel"] as MeshInstance3D
+	var porcelain_parts: Array = entry.get("porcelain_parts", []) as Array
+	var striker: MeshInstance3D = entry["striker"] as MeshInstance3D
+	var striker_base_y: float = float(entry["striker_base_y"])
+	var jewel_mat: StandardMaterial3D = entry["jewel_mat"] as StandardMaterial3D
+
+	var fstate: Sector84Types.FuseState = GameState.get_fuse_state(circuit_id)
+	match fstate:
+		Sector84Types.FuseState.INTACT:
+			cart.visible = true
+			barrel.material_override = _mat_porcelain
+			for part_v: Variant in porcelain_parts:
+				var part_mi: MeshInstance3D = part_v as MeshInstance3D
+				if part_mi != null:
+					part_mi.material_override = _mat_porcelain
+			striker.position.y = striker_base_y
+			if _knife_isolated:
+				jewel_mat.albedo_color = Color("#b87c14")
+				jewel_mat.emission = Color("#b87c14")
+				jewel_mat.emission_energy_multiplier = 0.65
+			else:
+				jewel_mat.albedo_color = Sector84Types.COLOR_CRT_PHOSPHOR
+				jewel_mat.emission = Sector84Types.COLOR_CRT_PHOSPHOR
+				jewel_mat.emission_energy_multiplier = 2.2
+		Sector84Types.FuseState.BLOWN:
+			cart.visible = true
+			barrel.material_override = _mat_porcelain_blown
+			for part_v: Variant in porcelain_parts:
+				var part_mi: MeshInstance3D = part_v as MeshInstance3D
+				if part_mi != null:
+					part_mi.material_override = _mat_porcelain_blown
+			striker.position.y = striker_base_y + 0.024
+			jewel_mat.albedo_color = Sector84Types.COLOR_ALARM_RED
+			jewel_mat.emission = Sector84Types.COLOR_ALARM_RED
+			jewel_mat.emission_energy_multiplier = 2.8
+		Sector84Types.FuseState.EMPTY:
+			cart.visible = false
+			jewel_mat.albedo_color = Sector84Types.COLOR_ALARM_RED
+			jewel_mat.emission = Sector84Types.COLOR_ALARM_RED
+			jewel_mat.emission_energy_multiplier = 2.6
+
+
+func set_all_fuses_visual_sync() -> void:
+	for cid: String in _fuse_bays.keys():
+		_sync_fuse_bay_visual(str(cid))
+
+
+func trigger_live_touch_spark_at_circuit(circuit_id: String) -> void:
+	var fx: float = 0.0
+	if _fuse_bays.has(circuit_id):
+		fx = float((_fuse_bays[circuit_id] as Dictionary).get("fuse_x", 0.0))
+	if _fuse_spark_particles != null:
+		_fuse_spark_particles.position = Vector3(fx, 1.24, 0.235)
+		_fuse_spark_particles.restart()
+		_fuse_spark_particles.emitting = true
+	if _arc_micro_light != null:
+		_arc_micro_light.position = Vector3(fx, 1.40, 0.30)
+	_trigger_electrical_arc_burst(false)
+
+
+func animate_fuse_insert(circuit_id: String) -> void:
+	if not _fuse_bays.has(circuit_id):
+		return
+	var entry: Dictionary = _fuse_bays[circuit_id] as Dictionary
+	var cart: Node3D = entry["cartridge"] as Node3D
+	var target_z: float = float(entry["fuse_z"]) - 0.144
+	if _fuse_insert_tweens.has(circuit_id):
+		var old_tw: Tween = _fuse_insert_tweens[circuit_id] as Tween
+		if old_tw != null and old_tw.is_valid():
+			old_tw.kill()
+	cart.visible = true
+	cart.position.z = target_z + 0.085
+	var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cart, "position:z", target_z, 0.18)
+	_fuse_insert_tweens[circuit_id] = tw
+	_play_stream_pool(_knife_streams, -2.5, 1.18)
+
+
+func play_fuse_pull_sfx() -> void:
+	_play_stream_pool(_cabinet_latch_streams, -2.5, 1.12)
+
+
+func play_fuse_reject_sfx() -> void:
+	_play_stream_pool(_cabinet_close_streams, -3.5, 0.78)
 
 
 func _add_box_shape(body: StaticBody3D, sname: String, size: Vector3, pos: Vector3) -> CollisionShape3D:
@@ -1257,17 +1792,12 @@ func _build_spatial_sfx_emitter() -> void:
 	_audio_anchor.position = Vector3(0.0, 1.68, 0.32)
 	add_child(_audio_anchor)
 
-	_arc_streams.clear()
-	for p: String in PATH_ARC_SFX:
-		var s: AudioStream = load(p) as AudioStream
-		if s != null:
-			_arc_streams.append(s)
-	_knife_streams.clear()
-	for p: String in PATH_KNIFE_SFX:
-		var s: AudioStream = load(p) as AudioStream
-		if s != null:
-			_knife_streams.append(s)
-	_door_stream = load(PATH_DOOR_SFX) as AudioStream
+	_arc_streams = _load_sfx_pool(PATH_ARC_SFX)
+	_knife_streams = _load_sfx_pool(PATH_KNIFE_SFX)
+	_cabinet_latch_streams = _load_sfx_pool(PATH_CABINET_LATCH_SFX)
+	_cabinet_creak_streams = _load_sfx_pool(PATH_CABINET_CREAK_SFX)
+	_cabinet_close_streams = _load_sfx_pool(PATH_CABINET_CLOSE_SFX)
+	_chute_streams = _load_sfx_pool(PATH_CHUTE_SFX)
 
 	_sfx_poly = AudioStreamPolyphonic.new()
 	_sfx_poly.polyphony = 8
@@ -1289,3 +1819,158 @@ func _build_spatial_sfx_emitter() -> void:
 	_audio_anchor.add_child(_sfx_player)
 	if TurbineHallAudioRig3D.is_audio_playback_supported():
 		_sfx_player.play()
+
+	var chute_anchor: Marker3D = Marker3D.new()
+	chute_anchor.name = "DisposalChuteAudioAnchor"
+	chute_anchor.position = Vector3(CHUTE_POS_X, 1.18, 0.20)
+	add_child(chute_anchor)
+	_chute_sfx_poly = AudioStreamPolyphonic.new()
+	_chute_sfx_poly.polyphony = 4
+	_chute_sfx_player = AudioStreamPlayer3D.new()
+	_chute_sfx_player.name = "DisposalChutePolySFX"
+	_chute_sfx_player.stream = _chute_sfx_poly
+	_chute_sfx_player.bus = _sfx_player.bus
+	_chute_sfx_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	_chute_sfx_player.unit_size = 1.5
+	_chute_sfx_player.max_distance = 16.0
+	_chute_sfx_player.volume_db = -1.0
+	chute_anchor.add_child(_chute_sfx_player)
+	if TurbineHallAudioRig3D.is_audio_playback_supported():
+		_chute_sfx_player.play()
+
+
+func _build_fuse_disposal_chute() -> void:
+	## Wall-mounted Soviet steel waste fuse chute (СБРОС БРАКА • ПК-6) beside the 6kV switchgear.
+	var chute: Node3D = Node3D.new()
+	chute.name = "BrokenFuseDisposalChute"
+	chute.position = Vector3(CHUTE_POS_X, 0.0, 0.0)
+	add_child(chute)
+
+	var make_box: Callable = func(p: Node3D, bname: String, bsize: Vector3, bpos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = bname
+		var bm: BoxMesh = BoxMesh.new()
+		bm.size = bsize
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = bpos
+		mi.rotation_degrees = rot_deg
+		p.add_child(mi)
+		return mi
+
+	var mat_throat_dark: StandardMaterial3D = StandardMaterial3D.new()
+	mat_throat_dark.albedo_color = Color("#08090a")
+	mat_throat_dark.roughness = 0.96
+	mat_throat_dark.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_owned_fuse_mats.append(mat_throat_dark)
+
+	# Heavy floor-grounded chute trunk & bolted steel wall backing flange
+	make_box.call(chute, "ChuteTrunkBasePlate", Vector3(0.48, 0.03, 0.28), Vector3(0.0, 0.015, 0.14), _mat_cast_iron)
+	make_box.call(chute, "ChuteTrunkShaft", Vector3(0.42, 0.88, 0.22), Vector3(0.0, 0.44, 0.11), _mat_dark_steel)
+	make_box.call(chute, "ChuteWallBackingPlate", Vector3(0.60, 0.72, 0.025), Vector3(0.0, 1.20, 0.0125), _mat_cast_iron)
+
+	# Sloped intake hopper collar framing a real recessed dark throat opening
+	make_box.call(chute, "HopperSideW", Vector3(0.055, 0.48, 0.28), Vector3(-0.222, 1.18, 0.14), _mat_chipped_green)
+	make_box.call(chute, "HopperSideE", Vector3(0.055, 0.48, 0.28), Vector3(0.222, 1.18, 0.14), _mat_chipped_green)
+	make_box.call(chute, "HopperTopHood", Vector3(0.50, 0.14, 0.29), Vector3(0.0, 1.38, 0.145), _mat_chipped_green)
+	make_box.call(chute, "HopperBottomSill", Vector3(0.50, 0.10, 0.28), Vector3(0.0, 0.98, 0.14), _mat_cast_iron)
+	make_box.call(chute, "HopperHazardLip", Vector3(0.46, 0.038, 0.04), Vector3(0.0, 1.03, 0.275), _mat_hazard_yellow)
+	make_box.call(chute, "ChuteInteriorThroat", Vector3(0.38, 0.30, 0.18), Vector3(0.0, 1.17, 0.11), mat_throat_dark)
+
+	# Grounded nameplate placard mounted flush onto wall backing above hopper
+	make_box.call(chute, "ChuteSignPlate", Vector3(0.54, 0.14, 0.022), Vector3(0.0, 1.49, 0.024), _mat_bakelite)
+	var cyrillic: Font = _get_cyrillic_font()
+	_add_flush_label(chute, "ChuteSignTitle", "СБРОС БРАКА  •  ПК-6", cyrillic, 24, 0.00072, Sector84Types.COLOR_HAZARD_YELLOW, Vector3(0.0, 1.515, 0.038), Vector3.ZERO)
+	_add_flush_label(chute, "ChuteSignSub", "ОТРАБОТАННЫЕ ПРЕДОХРАНИТЕЛИ [E]", cyrillic, 16, 0.00056, Sector84Types.COLOR_TRACTOR_PAPER, Vector3(0.0, 1.462, 0.038), Vector3.ZERO)
+
+	# Top-hinged swinging steel chute flap
+	_chute_flap_pivot = Node3D.new()
+	_chute_flap_pivot.name = "ChuteFlapPivot"
+	_chute_flap_pivot.position = Vector3(0.0, 1.315, 0.275)
+	chute.add_child(_chute_flap_pivot)
+	make_box.call(_chute_flap_pivot, "ChuteHingeRod", Vector3(0.42, 0.026, 0.026), Vector3(0.0, 0.0, 0.0), _mat_cast_iron)
+	make_box.call(_chute_flap_pivot, "ChuteFlapLeaf", Vector3(0.38, 0.28, 0.022), Vector3(0.0, -0.14, 0.006), _mat_chipped_green)
+	make_box.call(_chute_flap_pivot, "ChuteFlapStripe", Vector3(0.36, 0.032, 0.026), Vector3(0.0, -0.25, 0.008), _mat_hazard_yellow)
+	make_box.call(_chute_flap_pivot, "ChuteFlapHandle", Vector3(0.18, 0.022, 0.036), Vector3(0.0, -0.21, 0.026), _mat_cast_iron)
+
+	# Layer-1 solid body behind Z = 0.22 so player can't walk through trunk while Layer-2 front collider stays unobstructed
+	var chute_solid: StaticBody3D = StaticBody3D.new()
+	chute_solid.name = "DisposalChuteSolidProxy"
+	chute_solid.collision_layer = 1
+	chute_solid.collision_mask = 0
+	chute.add_child(chute_solid)
+	_add_box_shape(chute_solid, "ChuteTrunkShape", Vector3(0.50, 1.56, 0.22), Vector3(0.0, 0.78, 0.11))
+
+	# Layer-2 interact collider proud in front of hopper/flap (Z = 0.24..0.41)
+	var chute_interact: StaticBody3D = StaticBody3D.new()
+	chute_interact.name = "DisposalChuteInteractBody"
+	chute_interact.collision_layer = 1 << 1
+	chute_interact.collision_mask = 0
+	chute_interact.set_meta("hv_fuse_disposal_chute", true)
+	chute.add_child(chute_interact)
+	_add_box_shape(chute_interact, "DisposalChuteInteractShape", Vector3(0.56, 0.64, 0.34), Vector3(0.0, 1.18, 0.24))
+
+
+func get_disposal_chute_throat_world_pos() -> Vector3:
+	return to_global(Vector3(CHUTE_POS_X, 1.18, 0.24))
+
+
+func animate_chute_disposal(is_big: bool, is_blown: bool, start_world_pos: Vector3) -> void:
+	var proj: Node3D = Node3D.new()
+	proj.name = "ChuteThrownFuseProj"
+	add_child(proj)
+	proj.position = to_local(start_world_pos)
+
+	var barrel_mat: Material = _mat_porcelain_blown if is_blown else _mat_porcelain
+	var r: float = 0.044 if is_big else 0.025
+	var h: float = 0.22 if is_big else 0.16
+	var p_mi: MeshInstance3D = MeshInstance3D.new()
+	var p_cm: CylinderMesh = CylinderMesh.new()
+	p_cm.top_radius = r
+	p_cm.bottom_radius = r
+	p_cm.height = h
+	p_cm.radial_segments = 12
+	p_mi.mesh = p_cm
+	p_mi.material_override = barrel_mat
+	proj.add_child(p_mi)
+
+	for end_s: float in [-1.0, 1.0]:
+		var c_mi: MeshInstance3D = MeshInstance3D.new()
+		var c_cm: CylinderMesh = CylinderMesh.new()
+		c_cm.top_radius = r + 0.003
+		c_cm.bottom_radius = r + 0.003
+		c_cm.height = 0.04
+		c_cm.radial_segments = 12
+		c_mi.mesh = c_cm
+		c_mi.material_override = _mat_brass
+		c_mi.position = Vector3(0.0, end_s * (h * 0.5 + 0.015), 0.0)
+		proj.add_child(c_mi)
+
+	var target_local: Vector3 = Vector3(CHUTE_POS_X, 1.16, 0.12)
+	var p_tw: Tween = create_tween().set_parallel(true)
+	p_tw.tween_property(proj, "position", target_local, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	p_tw.tween_property(proj, "rotation_degrees", Vector3(320.0, 190.0, 95.0), 0.20)
+	p_tw.chain().tween_callback(proj.queue_free)
+
+	if _chute_tween != null and _chute_tween.is_valid():
+		_chute_tween.kill()
+	if _chute_flap_pivot != null:
+		_chute_tween = create_tween()
+		_chute_tween.tween_interval(0.08)
+		_chute_tween.tween_property(_chute_flap_pivot, "rotation_degrees:x", 52.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_chute_tween.tween_property(_chute_flap_pivot, "rotation_degrees:x", 0.0, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+	_play_chute_disposal_sfx()
+
+
+func _play_chute_disposal_sfx() -> void:
+	if _chute_streams.is_empty() or _chute_sfx_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	var clip: AudioStream = _chute_streams[_rng.randi_range(0, _chute_streams.size() - 1)]
+	if clip == null:
+		return
+	if not _chute_sfx_player.playing:
+		_chute_sfx_player.play()
+	var pb: AudioStreamPlaybackPolyphonic = _chute_sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if pb != null:
+		pb.play_stream(clip, 0.0, -1.0, _rng.randf_range(0.94, 1.06))

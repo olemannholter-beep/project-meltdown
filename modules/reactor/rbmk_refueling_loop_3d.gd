@@ -42,8 +42,13 @@ func _exit_tree() -> void:
 
 
 func _disconnect_console_signals() -> void:
-	if is_instance_valid(_booth_console) and _booth_console.button_pressed_clanked.is_connected(_on_booth_button_clanked):
-		_booth_console.button_pressed_clanked.disconnect(_on_booth_button_clanked)
+	if is_instance_valid(_booth_console):
+		if _booth_console.button_pressed_clanked.is_connected(_on_booth_button_clanked):
+			_booth_console.button_pressed_clanked.disconnect(_on_booth_button_clanked)
+		if _booth_console.button_released_clanked.is_connected(_on_booth_button_released):
+			_booth_console.button_released_clanked.disconnect(_on_booth_button_released)
+		if _booth_console.lever_detent_clanked.is_connected(_on_booth_lever_detent_clanked):
+			_booth_console.lever_detent_clanked.disconnect(_on_booth_lever_detent_clanked)
 
 
 func _disconnect_state_signals() -> void:
@@ -120,6 +125,10 @@ func setup(p_reactor_hall: ReactorHall3D) -> void:
 	_booth_console.setup(_state, _gantry, booth_root, {})
 	if not _booth_console.button_pressed_clanked.is_connected(_on_booth_button_clanked):
 		_booth_console.button_pressed_clanked.connect(_on_booth_button_clanked)
+	if not _booth_console.button_released_clanked.is_connected(_on_booth_button_released):
+		_booth_console.button_released_clanked.connect(_on_booth_button_released)
+	if not _booth_console.lever_detent_clanked.is_connected(_on_booth_lever_detent_clanked):
+		_booth_console.lever_detent_clanked.connect(_on_booth_lever_detent_clanked)
 
 	_spent_fuel_rig = RBMKSpentFuelRig3D.new()
 	_spent_fuel_rig.name = "RBMKSpentFuelRig3D"
@@ -167,18 +176,19 @@ func _on_crane_pose_changed(_wx: float, _wz: float, _seal: float, _hoist: float)
 func _on_booth_button_clanked(btn_id: String) -> void:
 	if not is_instance_valid(_audio_rig) or not TurbineHallAudioRig3D.is_audio_playback_supported():
 		return
-	var vol_db: float = -4.5
-	var pitch: float = 1.0
-	if btn_id.contains("FAULT") or btn_id.contains("BLOCK"):
-		vol_db = -2.2
-		pitch = 0.80
-	elif btn_id == "clamp_seal" or btn_id == "unclamp_raise" or btn_id == "seal":
-		vol_db = -3.0
-		pitch = 0.88
-	elif btn_id in ["load_fresh", "extract_spent", "insert_fresh", "drop_pool", "hoist_up", "hoist_down"]:
-		vol_db = -3.6
-		pitch = 0.94
-	_audio_rig._play_contactor_clack(vol_db, pitch)
+	_audio_rig.play_booth_button_press(btn_id)
+
+
+func _on_booth_button_released(btn_id: String) -> void:
+	if not is_instance_valid(_audio_rig) or not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	_audio_rig.play_booth_button_release(btn_id)
+
+
+func _on_booth_lever_detent_clanked(lever_id: String) -> void:
+	if not is_instance_valid(_audio_rig) or not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	_audio_rig.play_booth_lever_detent(lever_id)
 
 
 func _on_radiation_pulse_changed(_level: float, _pos: Vector3) -> void:

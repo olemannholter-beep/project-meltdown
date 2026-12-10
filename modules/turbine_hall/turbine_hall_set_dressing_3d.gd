@@ -540,109 +540,111 @@ func _build_north_safety_banner_and_lamps() -> void:
 	sub_lbl.position = Vector3(0.0, SIGN_Y - 0.30, SIGN_FRONT_Z + 0.006)
 	root.add_child(sub_lbl)
 
-	# Single Small Caged Gooseneck Sign Lamp centered at X = 0.0, Y = 8.65, Z = -29.94 -> -28.92
-	var lx: float = 0.0
-	var lamp_root: Node3D = Node3D.new()
-	lamp_root.name = "BannerGooseneckLamp"
-	root.add_child(lamp_root)
+	# Three Caged Gooseneck Sign Lamps spanning the full North Wall Banner (X = -3.15, 0.0, +3.15)
+	var lamp_xs: Array[float] = [-3.15, 0.0, 3.15]
+	for lamp_idx: int in range(lamp_xs.size()):
+		var lx: float = lamp_xs[lamp_idx]
+		var lamp_root: Node3D = Node3D.new()
+		lamp_root.name = "BannerGooseneckLamp_%d" % lamp_idx
+		root.add_child(lamp_root)
 
-	# Wall mounting rosette flange anchored flush into Z = -30.00
-	_add_mesh_cyl(
-		lamp_root,
-		"WallFlange",
-		0.082,
-		0.032,
-		Vector3(lx, 8.65, -29.984),
-		_mat_dark_iron,
-		Vector3(90.0, 0.0, 0.0),
-		14
-	)
-	_add_mesh_cyl(
-		lamp_root,
-		"ConduitHub",
-		0.036,
-		0.075,
-		Vector3(lx, 8.65, -29.94),
-		_mat_dark_iron,
-		Vector3(90.0, 0.0, 0.0),
-		12
-	)
-	for b_ang_i: int in range(4):
-		var ba: float = PI * 0.25 + float(b_ang_i) * PI * 0.5
-		_bolt_transforms.append(Transform3D(rot_z90, Vector3(lx + cos(ba) * 0.060, 8.65 + sin(ba) * 0.060, -29.965)))
+		# Wall mounting rosette flange anchored flush into Z = -30.00
+		_add_mesh_cyl(
+			lamp_root,
+			"WallFlange",
+			0.082,
+			0.032,
+			Vector3(lx, 8.65, -29.984),
+			_mat_dark_iron,
+			Vector3(90.0, 0.0, 0.0),
+			14
+		)
+		_add_mesh_cyl(
+			lamp_root,
+			"ConduitHub",
+			0.036,
+			0.075,
+			Vector3(lx, 8.65, -29.94),
+			_mat_dark_iron,
+			Vector3(90.0, 0.0, 0.0),
+			12
+		)
+		for b_ang_i: int in range(4):
+			var ba: float = PI * 0.25 + float(b_ang_i) * PI * 0.5
+			_bolt_transforms.append(Transform3D(rot_z90, Vector3(lx + cos(ba) * 0.060, 8.65 + sin(ba) * 0.060, -29.965)))
 
-	# Smooth SurfaceTool swept gooseneck pipe arching from Z = -29.94 out to Z = -28.92
-	var neck_pts: Array[Vector3] = []
-	var neck_steps: int = 18
-	for ni: int in range(neck_steps + 1):
-		var t: float = float(ni) / float(neck_steps)
-		var nz: float = lerpf(-29.94, -28.92, t)
-		var ny: float = 8.65 + sin(t * PI) * 0.38 - t * 0.04
-		neck_pts.append(Vector3(lx, ny, nz))
+		# Smooth SurfaceTool swept gooseneck pipe arching from Z = -29.94 out to Z = -28.92
+		var neck_pts: Array[Vector3] = []
+		var neck_steps: int = 18
+		for ni: int in range(neck_steps + 1):
+			var t: float = float(ni) / float(neck_steps)
+			var nz: float = lerpf(-29.94, -28.92, t)
+			var ny: float = 8.65 + sin(t * PI) * 0.38 - t * 0.04
+			neck_pts.append(Vector3(lx, ny, nz))
 
-	var neck_mi: MeshInstance3D = MeshInstance3D.new()
-	neck_mi.name = "GooseneckPipe"
-	neck_mi.mesh = _build_swept_tube_mesh(neck_pts, 0.020, 12, true)
-	neck_mi.material_override = _mat_dark_iron
-	lamp_root.add_child(neck_mi)
+		var neck_mi: MeshInstance3D = MeshInstance3D.new()
+		neck_mi.name = "GooseneckPipe"
+		neck_mi.mesh = _build_swept_tube_mesh(neck_pts, 0.020, 12, true)
+		neck_mi.material_override = _mat_dark_iron
+		lamp_root.add_child(neck_mi)
 
-	# Compact socket + green enamel hood collar + muted caged WarmTungstenBulb
-	var shade_pivot: Node3D = Node3D.new()
-	shade_pivot.name = "LampShadePivot"
-	shade_pivot.position = Vector3(lx, 8.61, -28.92)
-	shade_pivot.look_at_from_position(shade_pivot.position, Vector3(lx, SIGN_Y - 0.10, SIGN_FRONT_Z), Vector3.UP)
-	lamp_root.add_child(shade_pivot)
+		# Compact socket + green enamel hood collar + muted caged WarmTungstenBulb
+		var shade_pivot: Node3D = Node3D.new()
+		shade_pivot.name = "LampShadePivot"
+		shade_pivot.position = Vector3(lx, 8.61, -28.92)
+		shade_pivot.look_at_from_position(shade_pivot.position, Vector3(lx, SIGN_Y - 0.10, SIGN_FRONT_Z), Vector3.UP)
+		lamp_root.add_child(shade_pivot)
 
-	# Note: look_at aims -Z toward target; orient cone so its open mouth faces -Z (toward banner)
-	_add_mesh_cyl(shade_pivot, "SocketNeck", 0.032, 0.075, Vector3(0.0, 0.0, 0.035), _mat_dark_iron, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cone(shade_pivot, "EnamelConeShade", 0.038, 0.115, 0.095, Vector3(0.0, 0.0, -0.042), _mat_lamp_shade_green, Vector3(90.0, 0.0, 0.0), 18)
-	_add_mesh_sphere(shade_pivot, "WarmTungstenBulb", 0.042, Vector3(0.0, 0.0, -0.092), _mat_lamp_bulb, 12)
+		# Note: look_at aims -Z toward target; orient cone so its open mouth faces -Z (toward banner)
+		_add_mesh_cyl(shade_pivot, "SocketNeck", 0.032, 0.075, Vector3(0.0, 0.0, 0.035), _mat_dark_iron, Vector3(90.0, 0.0, 0.0), 12)
+		_add_mesh_cone(shade_pivot, "EnamelConeShade", 0.038, 0.115, 0.095, Vector3(0.0, 0.0, -0.042), _mat_lamp_shade_green, Vector3(90.0, 0.0, 0.0), 18)
+		_add_mesh_sphere(shade_pivot, "WarmTungstenBulb", 0.042, Vector3(0.0, 0.0, -0.092), _mat_lamp_bulb, 12)
 
-	# Compact dark-steel wire bulb cage: 4 curved guard ribs + 1 lower guard hoop around the bulb
-	var cage_collar: MeshInstance3D = MeshInstance3D.new()
-	cage_collar.name = "BulbCageCollarRing"
-	var cage_tm: TorusMesh = TorusMesh.new()
-	cage_tm.inner_radius = 0.062
-	cage_tm.outer_radius = 0.068
-	cage_tm.rings = 16
-	cage_tm.ring_segments = 6
-	cage_collar.mesh = cage_tm
-	cage_collar.material_override = _mat_dark_iron
-	cage_collar.position = Vector3(0.0, 0.0, -0.108)
-	cage_collar.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	shade_pivot.add_child(cage_collar)
+		# Compact dark-steel wire bulb cage: 4 curved guard ribs + 1 lower guard hoop around the bulb
+		var cage_collar: MeshInstance3D = MeshInstance3D.new()
+		cage_collar.name = "BulbCageCollarRing"
+		var cage_tm: TorusMesh = TorusMesh.new()
+		cage_tm.inner_radius = 0.062
+		cage_tm.outer_radius = 0.068
+		cage_tm.rings = 16
+		cage_tm.ring_segments = 6
+		cage_collar.mesh = cage_tm
+		cage_collar.material_override = _mat_dark_iron
+		cage_collar.position = Vector3(0.0, 0.0, -0.108)
+		cage_collar.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		shade_pivot.add_child(cage_collar)
 
-	for rib_i: int in range(4):
-		var rib_ang: float = float(rib_i) * PI * 0.5
-		var dir_xy: Vector3 = Vector3(cos(rib_ang), sin(rib_ang), 0.0)
-		var rib_pts: Array[Vector3] = [
-			dir_xy * 0.056 + Vector3(0.0, 0.0, -0.046),
-			dir_xy * 0.068 + Vector3(0.0, 0.0, -0.088),
-			dir_xy * 0.058 + Vector3(0.0, 0.0, -0.128),
-			dir_xy * 0.018 + Vector3(0.0, 0.0, -0.152),
-		]
-		var rib_mi: MeshInstance3D = MeshInstance3D.new()
-		rib_mi.name = "BulbCageGuardRib_%d" % rib_i
-		rib_mi.mesh = _build_swept_tube_mesh(rib_pts, 0.0042, 6, true)
-		rib_mi.material_override = _mat_dark_iron
-		shade_pivot.add_child(rib_mi)
+		for rib_i: int in range(4):
+			var rib_ang: float = float(rib_i) * PI * 0.5
+			var dir_xy: Vector3 = Vector3(cos(rib_ang), sin(rib_ang), 0.0)
+			var rib_pts: Array[Vector3] = [
+				dir_xy * 0.056 + Vector3(0.0, 0.0, -0.046),
+				dir_xy * 0.068 + Vector3(0.0, 0.0, -0.088),
+				dir_xy * 0.058 + Vector3(0.0, 0.0, -0.128),
+				dir_xy * 0.018 + Vector3(0.0, 0.0, -0.152),
+			]
+			var rib_mi: MeshInstance3D = MeshInstance3D.new()
+			rib_mi.name = "BulbCageGuardRib_%d" % rib_i
+			rib_mi.mesh = _build_swept_tube_mesh(rib_pts, 0.0042, 6, true)
+			rib_mi.material_override = _mat_dark_iron
+			shade_pivot.add_child(rib_mi)
 
-	# ONE dim downward SpotLight3D aimed gently at the weathered crimson plaque
-	var spot: SpotLight3D = SpotLight3D.new()
-	spot.name = "GooseneckBannerSpot"
-	spot.shadow_enabled = false
-	spot.light_color = Color("#ffbe6b")
-	spot.light_energy = 9.0
-	spot.spot_range = 6.5
-	spot.spot_angle = 58.0
-	spot.spot_attenuation = 1.35
-	spot.light_volumetric_fog_energy = 1.2
-	spot.light_specular = 0.65
-	spot.distance_fade_enabled = true
-	spot.distance_fade_begin = 42.0
-	spot.distance_fade_length = 10.0
-	spot.look_at_from_position(Vector3(lx, 8.52, -29.02), Vector3(lx, SIGN_Y, SIGN_FRONT_Z), Vector3.UP)
-	lamp_root.add_child(spot)
+		# Warm downward SpotLight3D illuminating left, center & right spans of the crimson banner
+		var spot: SpotLight3D = SpotLight3D.new()
+		spot.name = "GooseneckBannerSpot_%d" % lamp_idx
+		spot.shadow_enabled = false
+		spot.light_color = Color("#ffbe6b")
+		spot.light_energy = 10.5
+		spot.spot_range = 7.2
+		spot.spot_angle = 62.0
+		spot.spot_attenuation = 1.25
+		spot.light_volumetric_fog_energy = 1.0
+		spot.light_specular = 0.55
+		spot.distance_fade_enabled = true
+		spot.distance_fade_begin = 42.0
+		spot.distance_fade_length = 10.0
+		spot.look_at_from_position(Vector3(lx, 8.52, -29.02), Vector3(lx, SIGN_Y, SIGN_FRONT_Z), Vector3.UP)
+		lamp_root.add_child(spot)
 
 	_add_box_proxy("NorthBannerProxy", Vector3(SIGN_W + 0.08, SIGN_H + 0.08, 0.24), Vector3(0.0, SIGN_Y, -29.88))
 

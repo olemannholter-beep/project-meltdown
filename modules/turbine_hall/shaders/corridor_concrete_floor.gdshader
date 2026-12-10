@@ -116,11 +116,11 @@ void fragment() {
 		sign(slab_rel.y) * (1.0 - smoothstep(0.005, 0.030, slab_abs.y)) * smoothstep(0.002, 0.012, slab_abs.y)
 	);
 
-	// Restrained damp sheen strictly localized near drainage grates (Z=27.3 Vestibule, Z=38.0 Mid-Corr, Z=-33.0 Airlock)
+	// Restrained damp sheen strictly localized near drainage grates (Z=27.3 Vestibule, Z=38.0 Mid-Corr, Z=-32.2/-44.0 North)
 	// ZERO random dark camo patches scattered across dry corridor slabs!
 	float drain_vest = exp(-pow((v_world_pos.z - 27.30) / 1.45, 2.0));
 	float drain_mid = exp(-pow((v_world_pos.z - 38.00) / 1.35, 2.0));
-	float drain_airlock = exp(-pow((v_world_pos.z + 33.00) / 1.45, 2.0));
+	float drain_airlock = max(exp(-pow((v_world_pos.z + 32.20) / 1.45, 2.0)), exp(-pow((v_world_pos.z + 44.00) / 1.45, 2.0)));
 	float drain_zone = clamp(max(max(drain_vest, drain_mid), drain_airlock), 0.0, 1.0);
 
 	float n_damp = fbm2(v_world_pos.xz * 0.42 + vec2(-3.2, 5.1)) * 0.68 + grad_noise(v_world_pos.xz * 1.10 + vec2(7.4, -1.9)) * 0.32;
@@ -142,10 +142,13 @@ void fragment() {
 	final_albedo = max(final_albedo, vec3(0.0045, 0.0052, 0.0058));
 
 	// Natural PBR roughness driven by painted_concrete's 2K ARM map + boot dirt, dry grime & joint spall breakup
+	float burnish_n = fbm2(vec2(v_world_pos.x * 2.1, v_world_pos.z * 0.30) + vec2(2.7, -4.3));
+	float burnish_mask = smoothstep(0.34, 0.68, burnish_n) * center_wear * (1.0 - boot_dirt_mask * 0.88) * (1.0 - wall_grime * 0.90) * (1.0 - joint_line * 0.85);
 	float dry_r = clamp(mix(dry_roughness - 0.16, dry_roughness + 0.16, arm.g), 0.46, 0.90);
 	dry_r = mix(dry_r, max(dry_r - 0.08, 0.42), center_wear * (1.0 - boot_dirt_mask) * 0.65);
-	dry_r = clamp(dry_r + boot_dirt_mask * 0.09, 0.44, 0.94);
-	dry_r = mix(dry_r, clamp(dry_r - 0.10, 0.52, 0.84), floor_grime * 0.60);
+	dry_r = mix(dry_r, mix(0.24, 0.36, arm.g), burnish_mask);
+	dry_r = clamp(dry_r + boot_dirt_mask * 0.09, 0.24, 0.94);
+	dry_r = mix(dry_r, clamp(dry_r - 0.10, 0.48, 0.84), floor_grime * 0.60);
 	dry_r = mix(dry_r, 0.93, joint_spall * 0.85);
 	dry_r = mix(dry_r, min(dry_r + 0.10, 0.94), wall_grime_var * 0.75);
 	float damp_r = mix(dry_r, clamp(puddle_roughness + 0.16, 0.28, 0.52), damp_mask);
@@ -165,6 +168,6 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(1.0, 0.38, puddle_mask * 0.65);
 	ROUGHNESS = clamp(final_rough, 0.06, 0.94);
 	METALLIC = puddle_mask * oil_sheen_strength * 0.10;
-	SPECULAR = mix(0.46, 0.74, max(damp_mask * 0.55, puddle_mask));
+	SPECULAR = mix(mix(0.46, 0.64, burnish_mask), 0.78, max(damp_mask * 0.55, puddle_mask));
 	AO = clamp(mix(arm.r * (1.0 - joint_line * 0.40) * (1.0 - wall_grime * 0.22), arm.r, puddle_mask * 0.30), 0.45, 1.0);
 }

@@ -24,6 +24,14 @@ Fifty meters of screaming steel, oil-slicked concrete, and pressurized steam ble
 
 ---
 
+### The Service Lift
+
+![The Service Lift — Sector 84](docs/screenshots/service_lift.jpg)
+
+Halfway down the long radiation corridor, a steel service lift waits with its doors half-lit in the dark. The battered panel lists floors above you—**Lobby**, **Control Room A**, and a **Server Room** sealed behind Clearance Level 3.
+
+---
+
 ### The Central Hall
 
 ![The Central Hall — Sector 84](docs/screenshots/reactor_hall_cinematic.jpg)
@@ -54,7 +62,7 @@ godot --path .
 **Controls**
 - `WASD` — Move (`C` crouch, `F` flashlight)
 - `Mouse` — Look (`ESC` release cursor, `F11` fullscreen)
-- `Left Click / Drag` — Operate physical doors, levers, valves & controls
+- `Left Click / Drag / E` — Operate physical doors, levers, valves, lift & controls
 - `Right Click (Hold)` — Lean in to inspect
 
 ---

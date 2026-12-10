@@ -21,10 +21,11 @@ enum Stage {
 	REFUEL_CYCLE_COMPLETE,    # Full RBMK-1000 refueling shift complete
 }
 
+const HALL_Z_SHIFT: float = -18.0
 const CHANNEL_ID_HERO: String = "24-41"
-const FRESH_WELL_WORLD: Vector3 = Vector3(-4.25, 0.0, -64.00)
-const CHANNEL_24_41_WORLD: Vector3 = Vector3(2.25, 0.0, -50.75)
-const POOL_DROP_WORLD: Vector3 = Vector3(9.55, 0.0, -54.50)
+const FRESH_WELL_WORLD: Vector3 = Vector3(-4.25, 0.0, -64.00 + HALL_Z_SHIFT)
+const CHANNEL_24_41_WORLD: Vector3 = Vector3(2.25, 0.0, -50.75 + HALL_Z_SHIFT)
+const POOL_DROP_WORLD: Vector3 = Vector3(9.55, 0.0, -54.50 + HALL_Z_SHIFT)
 
 const FRESH_ALIGN_TOLERANCE_M: float = 0.24
 const CORE_ALIGN_TOLERANCE_M: float = 0.16
@@ -65,7 +66,7 @@ var plug_reinstalled: bool = false
 var plug_relocked: bool = false
 
 var crane_world_x: float = 0.0
-var crane_world_z: float = -56.50
+var crane_world_z: float = -56.50 + HALL_Z_SHIFT
 var snout_seal: float = 0.0
 var hoist_norm: float = 0.0  # 0.0 = raised inside cask, 1.0 = lowered
 var seal_pressure_bar: float = 0.0
@@ -97,7 +98,7 @@ func reset_state() -> void:
 	plug_relocked = false
 
 	crane_world_x = 0.0
-	crane_world_z = -56.50
+	crane_world_z = -56.50 + HALL_Z_SHIFT
 	snout_seal = 0.0
 	hoist_norm = 0.0
 	seal_pressure_bar = 0.0

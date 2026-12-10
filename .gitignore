@@ -1,5 +1,6 @@
 .godot/
 .qa_shots/
+docs/screenshots/*.import
 .env
 .env.*
 __pycache__/

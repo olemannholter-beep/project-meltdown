@@ -9,22 +9,34 @@ const OUT_DIR: String = "res://shared/volumetrics"
 const PATH_FOG_NOISE_3D_PNG: String = "res://shared/volumetrics/fog_noise_3d_64.png"
 const PATH_GOBO_128: String = "res://shared/volumetrics/soviet_clerestory_mullion_gobo_128.png"
 const PATH_STEAM_256: String = "res://shared/volumetrics/steam_billow_erosion_256.png"
+const PATH_LOUVER_GOBO_256: String = "res://shared/volumetrics/soviet_louver_fluorescent_gobo_256.png"
+const PATH_HIGHBAY_GOBO_256: String = "res://shared/volumetrics/soviet_highbay_cage_gobo_256.png"
+const PATH_DESK_IES_GOBO_256: String = "res://shared/volumetrics/soviet_desk_lamp_ies_256.png"
 
 
 func _initialize() -> void:
 	var abs_dir: String = ProjectSettings.globalize_path(OUT_DIR)
 	DirAccess.make_dir_recursive_absolute(abs_dir)
 
-	print("[BAKE-VOL] 1/3 Baking 64^3 seamless 3D volumetric fog noise...")
+	print("[BAKE-VOL] 1/6 Baking 64^3 seamless 3D volumetric fog noise...")
 	_bake_fog_noise_3d_64()
 
-	print("[BAKE-VOL] 2/3 Baking 128x128 dusty Soviet clerestory window-mullion gobo...")
+	print("[BAKE-VOL] 2/6 Baking 128x128 dusty Soviet clerestory window-mullion gobo...")
 	_bake_clerestory_gobo_128()
 
-	print("[BAKE-VOL] 3/3 Baking 256x256 seamless RGBA8 steam billow/erosion texture...")
+	print("[BAKE-VOL] 3/6 Baking 256x256 seamless RGBA8 steam billow/erosion texture...")
 	_bake_steam_billow_256()
 
-	print("[BAKE-VOL] All 3 textures baked successfully.")
+	print("[BAKE-VOL] 4/6 Baking 256x256 Soviet louver fluorescent gobo...")
+	_bake_louver_fluorescent_gobo_256()
+
+	print("[BAKE-VOL] 5/6 Baking 256x256 Soviet RSP high-bay cage gobo...")
+	_bake_highbay_cage_gobo_256()
+
+	print("[BAKE-VOL] 6/6 Baking 256x256 Soviet desk lamp IES gobo...")
+	_bake_desk_lamp_ies_gobo_256()
+
+	print("[BAKE-VOL] All 6 textures baked successfully.")
 	quit(0)
 
 
@@ -463,3 +475,124 @@ func _bake_steam_billow_256() -> void:
 	var img: Image = Image.create_from_data(S, S, false, Image.FORMAT_RGBA8, bytes)
 	var err: Error = img.save_png(ProjectSettings.globalize_path(PATH_STEAM_256))
 	print("[BAKE-VOL] saved ", PATH_STEAM_256, " err=", err)
+
+
+static func _save_gobo_rgb8(buf: PackedFloat32Array, size: int, edge_start: float, edge_end: float, out_path: String) -> void:
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(size * size * 3)
+	for iy: int in range(size):
+		var v: float = (float(iy) + 0.5) / float(size)
+		var dy: float = (v - 0.5) * 2.0
+		for ix: int in range(size):
+			var u: float = (float(ix) + 0.5) / float(size)
+			var dx: float = (u - 0.5) * 2.0
+			var edge_clamp: float = 1.0 - smoothstep(edge_start, edge_end, sqrt(dx * dx + dy * dy))
+			var lum: float = clampf(buf[iy * size + ix] * edge_clamp, 0.0, 1.0)
+			var b: int = int(round(lum * 255.0))
+			var p: int = (iy * size + ix) * 3
+			bytes[p] = b
+			bytes[p + 1] = b
+			bytes[p + 2] = b
+	var img: Image = Image.create_from_data(size, size, false, Image.FORMAT_RGB8, bytes)
+	var err: Error = img.save_png(ProjectSettings.globalize_path(out_path))
+	print("[BAKE-VOL] saved ", out_path, " err=", err)
+
+
+func _bake_louver_fluorescent_gobo_256() -> void:
+	const S: int = 256
+	var buf: PackedFloat32Array = PackedFloat32Array()
+	buf.resize(S * S)
+
+	var dust_lo: PackedFloat32Array = _build_periodic_grid_2d(6, 9101)
+	var dust_hi: PackedFloat32Array = _build_periodic_grid_2d(16, 9102)
+
+	for iy: int in range(S):
+		var v: float = (float(iy) + 0.5) / float(S)
+		var dy: float = (v - 0.5) * 2.0
+		for ix: int in range(S):
+			var u: float = (float(ix) + 0.5) / float(S)
+			var dx: float = (u - 0.5) * 2.0
+
+			var r: float = sqrt(dx * dx + dy * dy)
+			var outer_mask: float = 1.0 - smoothstep(0.86, 0.98, r)
+
+			# Broad dual-tube reflector aperture preserving side-wall illumination
+			var rect_x: float = 1.0 - smoothstep(0.68, 0.96, absf(dx))
+			var rect_y: float = 1.0 - smoothstep(0.76, 0.98, absf(dy))
+			var dual_tube: float = 0.88 + 0.12 * cos(clampf(dx * 4.4, -PI, PI))
+
+			# 4 subtle transverse wire-cage rib dips (~0.76 transmission)
+			var rib_phase: float = absf(dy - round(dy / 0.36) * 0.36)
+			var rib_mask: float = lerpf(0.76, 1.0, smoothstep(0.014, 0.060, rib_phase))
+
+			var dust_n: float = _sample_periodic_2d(dust_lo, 6, u, v) * 0.60 + _sample_periodic_2d(dust_hi, 16, u, v) * 0.40
+			var grime: float = lerpf(0.88, 1.0, dust_n)
+
+			buf[iy * S + ix] = clampf(outer_mask * rect_x * rect_y * dual_tube * rib_mask * grime, 0.0, 1.0)
+
+	buf = _blur_separable_2d(buf, S, 2)
+	_save_gobo_rgb8(buf, S, 0.86, 0.96, PATH_LOUVER_GOBO_256)
+
+
+func _bake_highbay_cage_gobo_256() -> void:
+	const S: int = 256
+	var buf: PackedFloat32Array = PackedFloat32Array()
+	buf.resize(S * S)
+
+	var dust_lo: PackedFloat32Array = _build_periodic_grid_2d(6, 9201)
+	var dust_hi: PackedFloat32Array = _build_periodic_grid_2d(14, 9202)
+
+	for iy: int in range(S):
+		var v: float = (float(iy) + 0.5) / float(S)
+		var dy: float = (v - 0.5) * 2.0
+		for ix: int in range(S):
+			var u: float = (float(ix) + 0.5) / float(S)
+			var dx: float = (u - 0.5) * 2.0
+
+			var r: float = sqrt(dx * dx + dy * dy)
+			var bell_falloff: float = 1.0 - smoothstep(0.86, 0.98, r)
+			var core_hot: float = 0.92 + 0.08 * exp(-r * r * 3.5)
+
+			# Subtle 6-spoke wire-guard + concentric guard ring (~0.86 transmission dips)
+			var ang: float = atan2(dy, dx)
+			var spoke_phase: float = absf(sin(ang * 3.0))
+			var spoke_mask: float = lerpf(0.86, 1.0, smoothstep(0.03, 0.14, spoke_phase))
+			spoke_mask = lerpf(1.0, spoke_mask, smoothstep(0.16, 0.32, r))
+			var ring_dist: float = absf(r - 0.56)
+			var ring_mask: float = lerpf(0.86, 1.0, smoothstep(0.015, 0.065, ring_dist))
+
+			var dust_n: float = _sample_periodic_2d(dust_lo, 6, u, v) * 0.62 + _sample_periodic_2d(dust_hi, 14, u, v) * 0.38
+			var grime: float = lerpf(0.92, 1.0, dust_n)
+
+			buf[iy * S + ix] = clampf(bell_falloff * core_hot * spoke_mask * ring_mask * grime, 0.0, 1.0)
+
+	buf = _blur_separable_2d(buf, S, 2)
+	_save_gobo_rgb8(buf, S, 0.90, 0.98, PATH_HIGHBAY_GOBO_256)
+
+
+func _bake_desk_lamp_ies_gobo_256() -> void:
+	const S: int = 256
+	var buf: PackedFloat32Array = PackedFloat32Array()
+	buf.resize(S * S)
+
+	var dust_lo: PackedFloat32Array = _build_periodic_grid_2d(5, 9301)
+	var dust_hi: PackedFloat32Array = _build_periodic_grid_2d(12, 9302)
+
+	for iy: int in range(S):
+		var v: float = (float(iy) + 0.5) / float(S)
+		var dy: float = (v - 0.5) * 2.0
+		for ix: int in range(S):
+			var u: float = (float(ix) + 0.5) / float(S)
+			var dx: float = (u - 0.5) * 2.0
+
+			var r: float = sqrt(dx * dx + dy * dy)
+			var ies_falloff: float = 1.0 - smoothstep(0.62, 0.97, r)
+			var hot_core: float = 0.90 + 0.10 * exp(-r * r * 4.0)
+
+			var dust_n: float = _sample_periodic_2d(dust_lo, 5, u, v) * 0.65 + _sample_periodic_2d(dust_hi, 12, u, v) * 0.35
+			var grime: float = lerpf(0.93, 1.0, dust_n)
+
+			buf[iy * S + ix] = clampf(ies_falloff * hot_core * grime, 0.0, 1.0)
+
+	buf = _blur_separable_2d(buf, S, 2)
+	_save_gobo_rgb8(buf, S, 0.90, 0.98, PATH_DESK_IES_GOBO_256)

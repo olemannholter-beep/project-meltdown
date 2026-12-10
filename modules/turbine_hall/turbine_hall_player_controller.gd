@@ -10,7 +10,7 @@ extends CharacterBody3D
 ##   - F toggles handheld operator flashlight (off by default — preserves Chiaroscuro lighting & QA shots!)
 ##   - V toggles Inspection Fly Mode (3D look-aligned flight to inspect catwalks, 125T crane hook & trusses)
 ##   - R resets operator to the South bulkhead doorway overlooking the K-500 main turbine
-##   - Stride-synced spatial heavy echoed concrete footsteps + landing thud (footstep_concrete_v01..04.wav)
+##   - Stride-synced spatial 6-surface footsteps, acoustic zone routing & fall-scaled landing impacts
 ##   - Yields cleanly to --qa-smoke auto-camera tour & 3D door/spaker pointer-dragging (never traps OS cursor!)
 
 const WALK_SPEED: float = 4.2
@@ -35,11 +35,15 @@ const CROUCH_EYE_HEIGHT: float = 1.02
 const STAND_CAPSULE_HEIGHT: float = 1.72
 const CROUCH_CAPSULE_HEIGHT: float = 1.08
 const CAPSULE_RADIUS: float = 0.34
-const STRIDE_DISTANCE_M: float = 1.75
+const STRIDE_CROUCH_M: float = 1.30
+const STRIDE_WALK_M: float = 1.72
+const STRIDE_SPRINT_M: float = 2.05
 
 const BASE_FOV: float = 72.0
 const SPRINT_FOV: float = 78.0
 const ZOOM_FOV: float = 40.0
+const INTERACT_POINTER_RANGE_M: float = 4.2
+const INTERACT_POINTER_HALO_RANGE_M: float = 3.8
 const ZOOM_DOF_RAY_MAX_DIST: float = 32.0
 const ZOOM_DOF_FALLBACK_DIST: float = 2.5
 const ZOOM_DOF_TARGET_MARGIN: float = 0.35
@@ -48,21 +52,66 @@ const ZOOM_DOF_MAX_DIST: float = 22.0
 const ZOOM_DOF_FADE_IN_SEC: float = 0.24
 const ZOOM_DOF_FADE_OUT_SEC: float = 0.20
 
-const SPAWN_POS: Vector3 = Vector3(0.0, 0.02, -33.00)
-const SPAWN_LOOK_TARGET: Vector3 = Vector3(0.0, 1.75, -55.0)
+const SPAWN_POS: Vector3 = Vector3(0.0, 0.02, -40.00)
+const SPAWN_LOOK_TARGET: Vector3 = Vector3(0.0, 1.75, -54.00)
 const BOOKMARK_HALLWAY_POS: Vector3 = Vector3(0.0, 0.02, 47.60)
 const BOOKMARK_HALLWAY_LOOK: Vector3 = Vector3(0.0, 1.75, 24.0)
 const BOOKMARK_TURBINE_POS: Vector3 = Vector3(0.05, 0.02, 26.28)
 const BOOKMARK_TURBINE_LOOK: Vector3 = Vector3(1.10, 2.55, 4.0)
-const BOOKMARK_REACTOR_POS: Vector3 = Vector3(0.0, 0.02, -37.20)
-const BOOKMARK_REACTOR_LOOK: Vector3 = Vector3(-0.6, 2.20, -55.0)
+const BOOKMARK_REACTOR_POS: Vector3 = Vector3(0.0, 0.02, -55.20)
+const BOOKMARK_REACTOR_LOOK: Vector3 = Vector3(-0.6, 2.20, -73.0)
 
-const PATH_FOOTSTEPS: Array[String] = [
-	"res://assets/audio/turbine_hall/footstep_concrete_v01.wav",
-	"res://assets/audio/turbine_hall/footstep_concrete_v02.wav",
-	"res://assets/audio/turbine_hall/footstep_concrete_v03.wav",
-	"res://assets/audio/turbine_hall/footstep_concrete_v04.wav",
-]
+const SURFACE_FOOTSTEP_PATHS: Dictionary = {
+	FootstepSurfaceDetector.SurfaceType.CONCRETE_DRY: [
+		"res://assets/audio/footsteps/concrete_dry_v01.wav",
+		"res://assets/audio/footsteps/concrete_dry_v02.wav",
+		"res://assets/audio/footsteps/concrete_dry_v03.wav",
+		"res://assets/audio/footsteps/concrete_dry_v04.wav",
+		"res://assets/audio/footsteps/concrete_dry_v05.wav",
+	],
+	FootstepSurfaceDetector.SurfaceType.CONCRETE_WET: [
+		"res://assets/audio/footsteps/concrete_wet_v01.wav",
+		"res://assets/audio/footsteps/concrete_wet_v02.wav",
+		"res://assets/audio/footsteps/concrete_wet_v03.wav",
+		"res://assets/audio/footsteps/concrete_wet_v04.wav",
+		"res://assets/audio/footsteps/concrete_wet_v05.wav",
+	],
+	FootstepSurfaceDetector.SurfaceType.METAL_GRATE: [
+		"res://assets/audio/footsteps/metal_grate_v01.wav",
+		"res://assets/audio/footsteps/metal_grate_v02.wav",
+		"res://assets/audio/footsteps/metal_grate_v03.wav",
+		"res://assets/audio/footsteps/metal_grate_v04.wav",
+		"res://assets/audio/footsteps/metal_grate_v05.wav",
+	],
+	FootstepSurfaceDetector.SurfaceType.CAST_IRON_ELENA: [
+		"res://assets/audio/footsteps/cast_iron_elena_v01.wav",
+		"res://assets/audio/footsteps/cast_iron_elena_v02.wav",
+		"res://assets/audio/footsteps/cast_iron_elena_v03.wav",
+		"res://assets/audio/footsteps/cast_iron_elena_v04.wav",
+		"res://assets/audio/footsteps/cast_iron_elena_v05.wav",
+	],
+	FootstepSurfaceDetector.SurfaceType.RUBBER_MAT: [
+		"res://assets/audio/footsteps/rubber_mat_v01.wav",
+		"res://assets/audio/footsteps/rubber_mat_v02.wav",
+		"res://assets/audio/footsteps/rubber_mat_v03.wav",
+		"res://assets/audio/footsteps/rubber_mat_v04.wav",
+	],
+}
+
+const LANDING_FOOTSTEP_PATHS: Dictionary = {
+	&"concrete": [
+		"res://assets/audio/footsteps/land_concrete_v01.wav",
+		"res://assets/audio/footsteps/land_concrete_v02.wav",
+	],
+	&"metal": [
+		"res://assets/audio/footsteps/land_metal_v01.wav",
+		"res://assets/audio/footsteps/land_metal_v02.wav",
+	],
+	&"wet": [
+		"res://assets/audio/footsteps/land_wet_v01.wav",
+		"res://assets/audio/footsteps/land_wet_v02.wav",
+	],
+}
 
 var _collider: CollisionShape3D = null
 var _capsule: CapsuleShape3D = null
@@ -77,7 +126,12 @@ var _flashlight: SpotLight3D = null
 
 var _footstep_player: AudioStreamPlayer3D = null
 var _footstep_poly: AudioStreamPolyphonic = null
-var _footstep_streams: Array[AudioStream] = []
+var _surface_streams: Dictionary = {}
+var _landing_streams: Dictionary = {}
+var _last_variant_idx: Dictionary = {}
+var _current_surface: FootstepSurfaceDetector.SurfaceType = FootstepSurfaceDetector.SurfaceType.CONCRETE_DRY
+var _pending_scuff_timer: float = -1.0
+var _pending_scuff_vol_offset_db: float = -5.5
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _controls_enabled: bool = true
@@ -96,10 +150,20 @@ var _jump_buffer_timer: float = 0.0
 var _was_on_floor: bool = true
 var _last_fall_speed: float = 0.0
 var _landing_dip: float = 0.0
+var _elevator_ride_grace_frames: int = 0
+var _rumble_strength: float = 0.0
+var _rumble_timer: float = 0.0
+var _rumble_duration: float = 0.24
+var _rumble_phase: float = 0.0
 var _current_eye_height: float = STAND_EYE_HEIGHT
 var _current_capsule_height: float = STAND_CAPSULE_HEIGHT
 var _current_roll_rad: float = 0.0
 var _current_fov: float = BASE_FOV
+var _pointer_layer: CanvasLayer = null
+var _pointer_overlay: _InteractionPointerOverlay = null
+var _pointer_alpha: float = 0.0
+var _pointer_focus: float = 0.0
+var _qa_pointer_preview: bool = false
 
 
 func _ready() -> void:
@@ -108,6 +172,7 @@ func _ready() -> void:
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.25
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 
 	_capsule = CapsuleShape3D.new()
 	_capsule.radius = CAPSULE_RADIUS
@@ -159,6 +224,18 @@ func _ready() -> void:
 	_flashlight_pivot.add_child(_flashlight)
 
 	_setup_footstep_audio()
+	if not Engine.is_editor_hint():
+		_pointer_layer = CanvasLayer.new()
+		_pointer_layer.name = "InteractionPointerLayer"
+		_pointer_layer.layer = 50
+		_pointer_layer.visible = false
+		add_child(_pointer_layer)
+
+		_pointer_overlay = _InteractionPointerOverlay.new()
+		_pointer_overlay.name = "InteractionPointerOverlay"
+		_pointer_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pointer_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_pointer_layer.add_child(_pointer_overlay)
 
 
 func _exit_tree() -> void:
@@ -173,7 +250,28 @@ func _exit_tree() -> void:
 		_footstep_player.stream = null
 	_footstep_player = null
 	_footstep_poly = null
-	_footstep_streams.clear()
+	_surface_streams.clear()
+	_landing_streams.clear()
+	_last_variant_idx.clear()
+	_pending_scuff_timer = -1.0
+	_elevator_ride_grace_frames = 0
+	_rumble_strength = 0.0
+	_rumble_timer = 0.0
+	_rumble_duration = 0.24
+	_rumble_phase = 0.0
+	if is_instance_valid(_pointer_overlay):
+		if _pointer_overlay.get_parent() != null:
+			_pointer_overlay.get_parent().remove_child(_pointer_overlay)
+		_pointer_overlay.queue_free()
+	_pointer_overlay = null
+	if is_instance_valid(_pointer_layer):
+		if _pointer_layer.get_parent() != null:
+			_pointer_layer.get_parent().remove_child(_pointer_layer)
+		_pointer_layer.queue_free()
+	_pointer_layer = null
+	_pointer_alpha = 0.0
+	_pointer_focus = 0.0
+	_qa_pointer_preview = false
 	_flashlight = null
 	_flashlight_pivot = null
 	_camera = null
@@ -281,6 +379,28 @@ func set_controls_enabled(enabled: bool) -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
+func is_controls_enabled() -> bool:
+	return _controls_enabled
+
+
+func qa_set_pointer_preview(enabled: bool, alpha: float = 1.0, focused: bool = true) -> void:
+	_qa_pointer_preview = enabled
+	if enabled:
+		_pointer_alpha = clampf(alpha, 0.0, 1.0)
+		_pointer_focus = 1.0 if focused else 0.0
+		if is_instance_valid(_pointer_layer):
+			_pointer_layer.visible = _pointer_alpha > 0.005
+		if is_instance_valid(_pointer_overlay):
+			_pointer_overlay.set_state(_pointer_alpha, _pointer_focus)
+	else:
+		_pointer_alpha = 0.0
+		_pointer_focus = 0.0
+		if is_instance_valid(_pointer_layer):
+			_pointer_layer.visible = false
+		if is_instance_valid(_pointer_overlay):
+			_pointer_overlay.set_state(0.0, 0.0)
+
+
 func activate_as_current_camera() -> void:
 	if _camera != null:
 		_camera.current = true
@@ -311,6 +431,7 @@ func set_fly_mode(enabled: bool) -> void:
 	if _fly_mode:
 		_crouch_toggled = false
 		_is_crouching = false
+		_pending_scuff_timer = -1.0
 		collision_mask = 0
 	else:
 		collision_mask = 1
@@ -323,6 +444,23 @@ func set_crouch_toggled(enabled: bool) -> void:
 	_crouch_toggled = enabled
 
 
+func notify_elevator_ride_frame() -> void:
+	_elevator_ride_grace_frames = 2
+	_last_fall_speed = 0.0
+	_landing_dip = 0.0
+
+
+func apply_mechanical_rumble(intensity: float, duration_sec: float = 0.24) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode:
+		return
+	var clamped_i: float = clampf(intensity, 0.0, 1.0)
+	if clamped_i <= 0.01:
+		return
+	_rumble_strength = maxf(_rumble_strength, clamped_i)
+	_rumble_duration = maxf(duration_sec, 0.08)
+	_rumble_timer = maxf(_rumble_timer, _rumble_duration)
+
+
 func reset_to_doorway() -> void:
 	_warp_to_bookmark(SPAWN_POS, SPAWN_LOOK_TARGET)
 
@@ -331,9 +469,15 @@ func _warp_to_bookmark(target_pos: Vector3, look_target: Vector3) -> void:
 	set_fly_mode(false)
 	_crouch_toggled = false
 	_is_crouching = false
+	_pending_scuff_timer = -1.0
 	_current_capsule_height = STAND_CAPSULE_HEIGHT
 	_current_eye_height = STAND_EYE_HEIGHT
 	_landing_dip = 0.0
+	_elevator_ride_grace_frames = 0
+	_rumble_strength = 0.0
+	_rumble_timer = 0.0
+	_rumble_duration = 0.24
+	_rumble_phase = 0.0
 	if _capsule != null:
 		_capsule.height = STAND_CAPSULE_HEIGHT
 	if _collider != null:
@@ -572,7 +716,10 @@ func _process_walk_movement(delta: float, move_vec: Vector2, is_sprinting: bool)
 		target_speed = SPRINT_SPEED
 
 	var target_vel: Vector3 = wish_dir * target_speed
-	var on_floor_now: bool = is_on_floor()
+	var riding_elev: bool = _elevator_ride_grace_frames > 0
+	if riding_elev:
+		_elevator_ride_grace_frames -= 1
+	var on_floor_now: bool = is_on_floor() or (riding_elev and velocity.y <= 0.15)
 	var accel: float = AIR_ACCEL_RATE
 	if on_floor_now:
 		accel = ACCEL_RATE if wish_dir.length_squared() > 0.001 else DECEL_RATE
@@ -599,22 +746,35 @@ func _process_walk_movement(delta: float, move_vec: Vector2, is_sprinting: bool)
 	move_and_slide()
 
 	var post_floor: bool = is_on_floor()
-	if post_floor and not _was_on_floor:
+	if riding_elev and velocity.y <= 0.15:
+		post_floor = true
+		_last_fall_speed = 0.0
+		_landing_dip = 0.0
+	elif post_floor and not _was_on_floor:
 		_landing_dip = clampf(_last_fall_speed * 0.018, 0.0, 0.14)
 		if _last_fall_speed > 2.2:
-			_play_concrete_footstep()
+			_play_landing_footstep(_last_fall_speed)
 		_last_fall_speed = 0.0
 	_was_on_floor = post_floor
 
-	# Subtle walk figure-8 head-bob + stride-triggered heavy echoed concrete footsteps
+	if _pending_scuff_timer > 0.0:
+		_pending_scuff_timer -= delta
+		if _pending_scuff_timer <= 0.0:
+			_pending_scuff_timer = -1.0
+			if post_floor and not _fly_mode:
+				_play_surface_footstep(false, _pending_scuff_vol_offset_db)
+
+	# Subtle walk figure-8 head-bob + stride-triggered surface-aware footsteps
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	if post_floor and horiz_speed > 0.35:
+		var is_sprint_stride: bool = is_sprinting and not _is_crouching and move_vec.y <= 0.1
+		var stride_m: float = STRIDE_CROUCH_M if _is_crouching else (STRIDE_SPRINT_M if is_sprint_stride else STRIDE_WALK_M)
 		var step_dist: float = horiz_speed * delta
 		_bob_phase += step_dist * 3.4
 		_stride_accum += step_dist
-		if _stride_accum >= STRIDE_DISTANCE_M:
-			_stride_accum -= STRIDE_DISTANCE_M
-			_play_concrete_footstep()
+		if _stride_accum >= stride_m:
+			_stride_accum = fposmod(_stride_accum, stride_m)
+			_play_surface_footstep(is_sprint_stride)
 
 
 func _update_camera_and_flashlight_polish(
@@ -633,8 +793,18 @@ func _update_camera_and_flashlight_polish(
 		bob_y = sin(_bob_phase) * bob_amp
 		bob_x = cos(_bob_phase * 0.5) * bob_amp * 0.45
 
+	var rumble_off: Vector3 = Vector3.ZERO
+	if _rumble_timer > 0.0:
+		_rumble_timer = maxf(0.0, _rumble_timer - delta)
+		_rumble_phase += delta * 48.0
+		var env: float = clampf(_rumble_timer / maxf(_rumble_duration, 0.01), 0.0, 1.0)
+		var amp: float = _rumble_strength * env * env * 0.010
+		rumble_off = Vector3(sin(_rumble_phase * 1.13) * amp * 0.55, cos(_rumble_phase * 1.71) * amp, 0.0)
+		if _rumble_timer <= 0.0:
+			_rumble_strength = 0.0
+
 	if _head_pivot != null:
-		var target_pos: Vector3 = Vector3(bob_x, _current_eye_height + bob_y - _landing_dip, 0.0)
+		var target_pos: Vector3 = Vector3(bob_x, _current_eye_height + bob_y - _landing_dip, 0.0) + rumble_off
 		_head_pivot.position = _head_pivot.position.lerp(target_pos, clampf(delta * 16.0, 0.0, 1.0))
 
 	if _camera != null:
@@ -661,26 +831,51 @@ func _update_camera_and_flashlight_polish(
 		_flashlight_pivot.rotation.y = lerpf(_flashlight_pivot.rotation.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
 
+func get_current_footstep_surface() -> String:
+	if is_inside_tree():
+		var world: World3D = get_world_3d()
+		if world != null:
+			_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	return FootstepSurfaceDetector.surface_name(_current_surface)
+
+
+func _load_stream_list(paths: Array) -> Array[AudioStream]:
+	var loaded: Array[AudioStream] = []
+	for p_var: Variant in paths:
+		var p: String = str(p_var)
+		if ResourceLoader.exists(p):
+			var s: AudioStream = load(p) as AudioStream
+			if s != null:
+				loaded.append(s)
+	return loaded
+
+
 func _setup_footstep_audio() -> void:
-	_footstep_streams.clear()
-	for p: String in PATH_FOOTSTEPS:
-		var s: AudioStream = load(p) as AudioStream
-		if s != null:
-			_footstep_streams.append(s)
+	_surface_streams.clear()
+	_landing_streams.clear()
+	_last_variant_idx.clear()
+
+	for surface_key: Variant in SURFACE_FOOTSTEP_PATHS.keys():
+		var raw_paths: Array = SURFACE_FOOTSTEP_PATHS[surface_key] as Array
+		_surface_streams[surface_key] = _load_stream_list(raw_paths)
+
+	# METAL_PLATE reuses cast-iron Elena streams with brighter pitch modulation
+	var elena_streams: Array = _surface_streams.get(FootstepSurfaceDetector.SurfaceType.CAST_IRON_ELENA, []) as Array
+	_surface_streams[FootstepSurfaceDetector.SurfaceType.METAL_PLATE] = elena_streams
+
+	for land_key: Variant in LANDING_FOOTSTEP_PATHS.keys():
+		var raw_land_paths: Array = LANDING_FOOTSTEP_PATHS[land_key] as Array
+		_landing_streams[land_key] = _load_stream_list(raw_land_paths)
 
 	_footstep_poly = AudioStreamPolyphonic.new()
 	_footstep_poly.polyphony = 6
 
 	TurbineHallAudioRig3D.ensure_hall_reverb_bus()
 	_footstep_player = AudioStreamPlayer3D.new()
-	_footstep_player.name = "ConcreteFootstepsPlayer"
+	_footstep_player.name = "SurfaceFootstepsPlayer"
 	_footstep_player.position = Vector3(0.0, 0.12, 0.0)
 	_footstep_player.stream = _footstep_poly
-	_footstep_player.bus = (
-		TurbineHallAudioRig3D.BUS_TURBINE_HALL
-		if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1
-		else &"Master"
-	)
+	_footstep_player.bus = _resolve_footstep_bus(global_position)
 	_footstep_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
 	_footstep_player.unit_size = 2.0
 	_footstep_player.max_distance = 14.0
@@ -690,15 +885,203 @@ func _setup_footstep_audio() -> void:
 		_footstep_player.play()
 
 
-func _play_concrete_footstep() -> void:
-	if _footstep_streams.is_empty() or _footstep_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
+func _resolve_footstep_bus(world_pos: Vector3) -> StringName:
+	var zone_bus: StringName = FootstepSurfaceDetector.detect_acoustic_zone(world_pos)
+	if AudioServer.get_bus_index(zone_bus) != -1:
+		return zone_bus
+	if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1:
+		return TurbineHallAudioRig3D.BUS_TURBINE_HALL
+	return &"Master"
+
+
+func _pick_non_repeating_stream(shuffle_key: Variant, streams: Array) -> AudioStream:
+	if streams.is_empty():
+		return null
+	if streams.size() == 1:
+		_last_variant_idx[shuffle_key] = 0
+		return streams[0] as AudioStream
+	var prev_idx: int = int(_last_variant_idx.get(shuffle_key, -1))
+	var idx: int = _rng.randi_range(0, streams.size() - 1)
+	if idx == prev_idx:
+		idx = (idx + _rng.randi_range(1, streams.size() - 1)) % streams.size()
+	_last_variant_idx[shuffle_key] = idx
+	return streams[idx] as AudioStream
+
+
+func _play_surface_footstep(is_sprinting_step: bool, vol_offset_db: float = 0.0) -> void:
+	var world: World3D = get_world_3d()
+	if world != null:
+		_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	if _footstep_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
 		return
-	var bus_idx: int = AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL)
-	if bus_idx != -1:
-		_footstep_player.bus = TurbineHallAudioRig3D.BUS_TURBINE_HALL
+
+	var streams: Array = _surface_streams.get(_current_surface, []) as Array
+	if streams.is_empty():
+		streams = _surface_streams.get(FootstepSurfaceDetector.SurfaceType.CONCRETE_DRY, []) as Array
+	var clip: AudioStream = _pick_non_repeating_stream(int(_current_surface), streams)
+	if clip == null:
+		return
+
+	var vol_db: float = _rng.randf_range(-3.5, -1.5)
+	var pitch: float = _rng.randf_range(0.94, 1.06)
+	if _is_crouching:
+		vol_db -= 8.0
+		pitch = _rng.randf_range(0.88, 0.96)
+	elif is_sprinting_step:
+		vol_db += 2.0
+		pitch = _rng.randf_range(1.00, 1.12)
+	vol_db += vol_offset_db
+	if _current_surface == FootstepSurfaceDetector.SurfaceType.METAL_PLATE:
+		pitch *= 1.12
+
+	_footstep_player.bus = _resolve_footstep_bus(global_position)
 	if not _footstep_player.playing:
 		_footstep_player.play()
 	var pb: AudioStreamPlaybackPolyphonic = _footstep_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
 	if pb != null:
-		var clip: AudioStream = _footstep_streams[_rng.randi_range(0, _footstep_streams.size() - 1)]
-		pb.play_stream(clip, 0.0, _rng.randf_range(-4.5, -2.0), _rng.randf_range(0.92, 1.08))
+		pb.play_stream(clip, 0.0, vol_db, pitch)
+
+
+func _play_landing_footstep(fall_speed: float) -> void:
+	var world: World3D = get_world_3d()
+	if world != null:
+		_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	if _footstep_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+
+	var land_key: StringName = &"concrete"
+	match _current_surface:
+		FootstepSurfaceDetector.SurfaceType.CONCRETE_WET:
+			land_key = &"wet"
+		FootstepSurfaceDetector.SurfaceType.METAL_GRATE, FootstepSurfaceDetector.SurfaceType.CAST_IRON_ELENA, FootstepSurfaceDetector.SurfaceType.METAL_PLATE:
+			land_key = &"metal"
+		_:
+			land_key = &"concrete"
+
+	var land_streams: Array = _landing_streams.get(land_key, []) as Array
+	var clip: AudioStream = _pick_non_repeating_stream(land_key, land_streams)
+	if clip == null:
+		_play_surface_footstep(false, 2.0)
+		return
+
+	var impact_norm: float = clampf((fall_speed - 2.2) / 9.0, 0.0, 1.0)
+	var land_vol_db: float = lerpf(-5.0, 2.5, impact_norm)
+	var land_pitch: float = lerpf(0.92, 1.08, impact_norm) * _rng.randf_range(0.97, 1.03)
+	if _current_surface == FootstepSurfaceDetector.SurfaceType.METAL_PLATE:
+		land_pitch *= 1.10
+	elif _current_surface == FootstepSurfaceDetector.SurfaceType.RUBBER_MAT:
+		land_vol_db -= 3.0
+		land_pitch *= 0.92
+
+	_footstep_player.bus = _resolve_footstep_bus(global_position)
+	if not _footstep_player.playing:
+		_footstep_player.play()
+	var pb: AudioStreamPlaybackPolyphonic = _footstep_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if pb != null:
+		pb.play_stream(clip, 0.0, land_vol_db, land_pitch)
+
+	_pending_scuff_vol_offset_db = lerpf(-6.5, -3.5, impact_norm)
+	_pending_scuff_timer = 0.085
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	_update_interaction_pointer(delta)
+
+
+func _update_interaction_pointer(delta: float) -> void:
+	if not is_instance_valid(_pointer_layer) or not is_instance_valid(_pointer_overlay):
+		return
+	if _qa_pointer_preview:
+		_pointer_layer.visible = (_pointer_alpha > 0.005)
+		return
+
+	var target_alpha: float = 0.0
+	var target_focus: float = 0.0
+	if _controls_enabled and not GameState.qa_smoke_mode and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and _camera != null:
+		var vp_size: Vector2 = get_viewport().get_visible_rect().size
+		var center: Vector2 = vp_size * 0.5
+		if _raycast_hits_layer2_at(center, INTERACT_POINTER_RANGE_M):
+			target_alpha = 1.0
+			target_focus = 1.0
+		elif _any_3d_interactable_dragging():
+			target_alpha = 0.72
+			target_focus = 1.0
+		else:
+			var halo_px: float = vp_size.y * 0.026
+			var halo_offsets: Array[Vector2] = [
+				Vector2(halo_px, 0.0),
+				Vector2(-halo_px, 0.0),
+				Vector2(0.0, halo_px),
+				Vector2(0.0, -halo_px),
+			]
+			for off: Vector2 in halo_offsets:
+				if _raycast_hits_layer2_at(center + off, INTERACT_POINTER_HALO_RANGE_M):
+					target_alpha = 0.42
+					target_focus = 0.0
+					break
+
+	var alpha_speed: float = 10.0 if target_alpha > _pointer_alpha else 6.5
+	_pointer_alpha = lerpf(_pointer_alpha, target_alpha, clampf(delta * alpha_speed, 0.0, 1.0))
+	_pointer_focus = lerpf(_pointer_focus, target_focus, clampf(delta * 12.0, 0.0, 1.0))
+	if _pointer_alpha < 0.005 and target_alpha <= 0.0:
+		_pointer_alpha = 0.0
+
+	var show_pointer: bool = _pointer_alpha > 0.005
+	_pointer_layer.visible = show_pointer
+	if show_pointer:
+		_pointer_overlay.set_state(_pointer_alpha, _pointer_focus)
+
+
+func _raycast_hits_layer2_at(screen_pos: Vector2, max_dist: float) -> bool:
+	if _camera == null:
+		return false
+	var world: World3D = get_world_3d()
+	if world == null:
+		return false
+	var ray_from: Vector3 = _camera.project_ray_origin(screen_pos)
+	var ray_to: Vector3 = ray_from + _camera.project_ray_normal(screen_pos) * max_dist
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	query.exclude = [get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var collider_obj: CollisionObject3D = hit.get("collider") as CollisionObject3D
+	if collider_obj == null:
+		return false
+	return (collider_obj.collision_layer & (1 << 1)) != 0
+
+
+class _InteractionPointerOverlay extends Control:
+	var _alpha: float = 0.0
+	var _focus: float = 0.0
+
+	func set_state(a: float, f: float) -> void:
+		if absf(a - _alpha) > 0.002 or absf(f - _focus) > 0.002:
+			_alpha = a
+			_focus = f
+			queue_redraw()
+		elif a > 0.005 and (_alpha <= 0.005):
+			_alpha = a
+			_focus = f
+			queue_redraw()
+
+	func _draw() -> void:
+		if _alpha <= 0.005:
+			return
+		var center: Vector2 = size * 0.5
+		var s: float = maxf(size.y / 2160.0, 0.5)
+		var col_paper: Color = Color("#e6dec3")
+		var col_amber: Color = Color("#ffb000")
+
+		draw_circle(center, 5.6 * s, Color(0.06, 0.06, 0.06, 0.58 * _alpha))
+
+		var dot_col: Color = col_paper.lerp(col_amber, _focus * 0.35)
+		dot_col.a = _alpha
+		draw_circle(center, 3.6 * s, dot_col)
+
+		var ring_r: float = lerpf(22.0, 14.0, _focus) * s
+		var ring_col: Color = col_paper.lerp(col_amber, _focus)
+		ring_col.a = _alpha * lerpf(0.55, 0.92, _focus)
+		draw_arc(center, ring_r, 0.0, TAU, 32, ring_col, 2.2 * s, true)

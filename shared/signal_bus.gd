@@ -20,3 +20,7 @@ signal directive_stamped(
 )
 signal facility_flicker_changed(intensity: float)
 signal qa_smoke_mode_changed(enabled: bool)
+signal security_clearance_changed(level: int)
+signal elevator_floor_changed(floor_index: int, floor_name: String)
+signal hv_breaker_changed(isolated: bool)
+signal fuse_state_changed(circuit_id: String, state: Sector84Types.FuseState)

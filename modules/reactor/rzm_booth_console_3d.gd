@@ -12,6 +12,7 @@ extends Node3D
 ##   the panoramic East booth window onto RZM-488 and Elena.
 
 signal button_pressed_clanked(btn_id: String)
+signal button_released_clanked(btn_id: String)
 signal lever_detent_clanked(lever_id: String)
 
 const GROUP_3D_INTERACTABLES: StringName = &"sector84_3d_interactables"
@@ -175,6 +176,11 @@ func _exit_tree() -> void:
 
 
 func _disconnect_state() -> void:
+	if not Engine.is_editor_hint():
+		if SignalBus.hv_breaker_changed.is_connected(_on_hv_power_changed_breaker):
+			SignalBus.hv_breaker_changed.disconnect(_on_hv_power_changed_breaker)
+		if SignalBus.fuse_state_changed.is_connected(_on_hv_power_changed_fuse):
+			SignalBus.fuse_state_changed.disconnect(_on_hv_power_changed_fuse)
 	if _state == null:
 		return
 	if _state.interlock_fault.is_connected(_on_interlock_fault):
@@ -227,6 +233,11 @@ func setup(
 		_state.seal_pressure_changed.connect(_on_state_dirty_pressure)
 		_state.cask_slots_changed.connect(_on_state_dirty_slots)
 		_state.radiation_pulse_changed.connect(_on_state_dirty_rad)
+	if not Engine.is_editor_hint():
+		if not SignalBus.hv_breaker_changed.is_connected(_on_hv_power_changed_breaker):
+			SignalBus.hv_breaker_changed.connect(_on_hv_power_changed_breaker)
+		if not SignalBus.fuse_state_changed.is_connected(_on_hv_power_changed_fuse):
+			SignalBus.fuse_state_changed.connect(_on_hv_power_changed_fuse)
 
 	_place_console_in_booth()
 	_init_materials(p_mats)
@@ -245,7 +256,7 @@ func setup(
 
 func _place_console_in_booth() -> void:
 	if _booth_root == null:
-		position = Vector3(-10.95, 4.60, -54.50)
+		position = Vector3(-10.95, 4.60, -54.50 + RBMKRefuelState.HALL_Z_SHIFT)
 		rotation_degrees = DESK_BOOTH_LOCAL_ROT_DEG
 		return
 	var local_xf: Transform3D = Transform3D(
@@ -674,7 +685,7 @@ func _build_push_buttons() -> void:
 			sp["lbl_col"] as Color,
 			Vector3(0.0, 0.0, bsize.z * 0.5 + 0.003)
 		)
-		cap_lbl.shaded = false
+		cap_lbl.shaded = true
 		cap_lbl.outline_size = 4
 		cap_lbl.outline_modulate = Color("#080a09")
 
@@ -839,11 +850,42 @@ void fragment() {
 	add_child(_crt_bounce_light)
 
 
+func _is_rzm_powered() -> bool:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("is_circuit_powered"):
+		return bool(gs.call("is_circuit_powered", "rzm_crane"))
+	return true
+
+
+func _on_hv_power_changed_breaker(_isolated: bool) -> void:
+	if not _is_rzm_powered() and _gantry != null:
+		_gantry.set_drive_commands(0.0, 0.0)
+	_crt_dirty = true
+
+
+func _on_hv_power_changed_fuse(cid: String, _fstate: Sector84Types.FuseState) -> void:
+	if cid == "rzm_crane":
+		if not _is_rzm_powered() and _gantry != null:
+			_gantry.set_drive_commands(0.0, 0.0)
+		_crt_dirty = true
+
+
 func _process(delta: float) -> void:
 	_pulse_phase += delta
 	if _fault_flash_timer > 0.0:
 		_fault_flash_timer = maxf(0.0, _fault_flash_timer - delta)
 		_crt_dirty = true
+
+	var powered: bool = _is_rzm_powered()
+	if not powered and _gantry != null:
+		_gantry.set_drive_commands(0.0, 0.0)
+	if is_instance_valid(_crt_bounce_light):
+		if powered:
+			_crt_bounce_light.light_color = Sector84Types.COLOR_CRT_PHOSPHOR
+			_crt_bounce_light.light_energy = 0.22
+		else:
+			_crt_bounce_light.light_color = Sector84Types.COLOR_ALARM_RED
+			_crt_bounce_light.light_energy = 0.14
 
 	if not Engine.is_editor_hint() and not _is_qa_smoke_active():
 		_update_hover_highlight()
@@ -891,6 +933,7 @@ func force_crt_refresh() -> void:
 	if is_instance_valid(_bore_cam_vp):
 		_bore_cam_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if is_instance_valid(_crt_reticle_drawer):
+		_crt_reticle_drawer.set_power_ok(_is_rzm_powered())
 		_crt_reticle_drawer.set_fault_state(_fault_flash_timer > 0.0, _last_fault_text)
 		_crt_reticle_drawer.set_pulse_phase(_pulse_phase)
 		_crt_reticle_drawer.queue_redraw()
@@ -980,6 +1023,15 @@ func _press_button(btn_id: String) -> void:
 	button_pressed_clanked.emit(btn_id)
 	lever_detent_clanked.emit(btn_id)
 
+	if not _is_rzm_powered():
+		if _gantry != null:
+			_gantry.set_drive_commands(0.0, 0.0)
+		_last_fault_text = "NO 6KV POWER — CHECK RZM-488 FUSE"
+		_fault_flash_timer = 2.6
+		_update_button_and_lamp_visuals()
+		_crt_dirty = true
+		return
+
 	match btn_id:
 		"forward":
 			if _gantry != null:
@@ -1016,8 +1068,11 @@ func _release_button(btn_id: String) -> void:
 			_held_btn_id = ""
 		return
 	var entry: Dictionary = _buttons[btn_id] as Dictionary
+	var was_pressed: bool = bool(entry.get("pressed"))
 	entry["pressed"] = false
 	_animate_button_depth(btn_id, false)
+	if was_pressed:
+		button_released_clanked.emit(btn_id)
 	if _held_btn_id == btn_id:
 		_held_btn_id = ""
 
@@ -1427,11 +1482,15 @@ class _CRTReticleDrawer extends Node2D:
 	var _fault_active: bool = false
 	var _fault_msg: String = ""
 	var _pulse_t: float = 0.0
+	var _power_ok: bool = true
 
 	func setup(p_state: RBMKRefuelState, p_font: Font, p_cam: Camera3D = null) -> void:
 		_state_ref = p_state
 		_font = p_font
 		_cam_ref = p_cam
+
+	func set_power_ok(ok: bool) -> void:
+		_power_ok = ok
 
 	func set_fault_state(active: bool, msg: String) -> void:
 		_fault_active = active
@@ -1516,11 +1575,11 @@ class _CRTReticleDrawer extends Node2D:
 		var r_rect: Rect2 = Rect2(w - 120.0, 66.0, 108.0, 108.0)
 		draw_rect(r_rect, Color(0.015, 0.06, 0.03, 0.88), true)
 		draw_rect(r_rect, dim_green, false, 1.5)
-		var elena_c: Vector2 = _world_to_radar(Vector2(0.0, -54.50), r_rect)
+		var elena_c: Vector2 = _world_to_radar(Vector2(0.0, -54.50 + RBMKRefuelState.HALL_Z_SHIFT), r_rect)
 		var elena_r: float = 7.25 / 22.0 * r_rect.size.y
 		draw_arc(elena_c, elena_r, 0.0, TAU, 28, Color(dim_green.r, dim_green.g, dim_green.b, 0.9), 1.4)
-		var pool_tl: Vector2 = _world_to_radar(Vector2(11.90, -62.00), r_rect)
-		var pool_br: Vector2 = _world_to_radar(Vector2(8.50, -47.00), r_rect)
+		var pool_tl: Vector2 = _world_to_radar(Vector2(11.90, -62.00 + RBMKRefuelState.HALL_Z_SHIFT), r_rect)
+		var pool_br: Vector2 = _world_to_radar(Vector2(8.50, -47.00 + RBMKRefuelState.HALL_Z_SHIFT), r_rect)
 		draw_rect(Rect2(pool_tl, pool_br - pool_tl), Color(cyan.r, cyan.g, cyan.b, 0.55), false, 1.4)
 
 		var pos_f: Vector2 = _world_to_radar(Vector2(RBMKRefuelState.FRESH_WELL_WORLD.x, RBMKRefuelState.FRESH_WELL_WORLD.z), r_rect)
@@ -1531,7 +1590,7 @@ class _CRTReticleDrawer extends Node2D:
 		draw_circle(pos_p, 4.6 if active_kind == "pool" else 2.6, track_col if active_kind == "pool" else Color(cyan.r, cyan.g, cyan.b, 0.6))
 
 		var pos_x: float = _state_ref.crane_world_x if _state_ref != null else 0.0
-		var pos_z: float = _state_ref.crane_world_z if _state_ref != null else -56.50
+		var pos_z: float = _state_ref.crane_world_z if _state_ref != null else (-56.50 + RBMKRefuelState.HALL_Z_SHIFT)
 		var cr_r_pos: Vector2 = _world_to_radar(Vector2(pos_x, pos_z), r_rect)
 		draw_line(cr_r_pos - Vector2(6.0, 0.0), cr_r_pos + Vector2(6.0, 0.0), green, 1.8)
 		draw_line(cr_r_pos - Vector2(0.0, 6.0), cr_r_pos + Vector2(0.0, 6.0), green, 1.8)
@@ -1568,12 +1627,17 @@ class _CRTReticleDrawer extends Node2D:
 		var stage_txt: String = _get_stage_english()
 		draw_string(_font, Vector2(14.0, h - 14.0), "STEP: %s" % stage_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, green)
 
-		if _fault_active:
+		if not _power_ok:
+			draw_rect(Rect2(14.0, 175.0, w - 28.0, 96.0), Color(0.32, 0.03, 0.03, 0.94), true)
+			draw_rect(Rect2(14.0, 175.0, w - 28.0, 96.0), Color("#ff2a2a"), false, 2.5)
+			draw_string(_font, Vector2(24.0, 214.0), "NO 6KV POWER  —  CRANE OFFLINE", HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 22, Color("#ff6b4a"))
+			draw_string(_font, Vector2(24.0, 248.0), "CHECK RZM-488 FUSE / MAIN BREAKER", HORIZONTAL_ALIGNMENT_CENTER, w - 48.0, 16, Color("#fff2cc"))
+		elif _fault_active:
 			var ftxt: String = _fault_msg if not _fault_msg.is_empty() else "FAULT: INTERLOCK ACTIVE"
 			draw_rect(Rect2(14.0, 66.0, 490.0, 30.0), Color(0.65, 0.08, 0.06, 0.94), true)
 			draw_string(_font, Vector2(22.0, 86.0), ftxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#fff2cc"))
 
 	func _world_to_radar(world_xz: Vector2, rect: Rect2) -> Vector2:
-		var nx: float = clampf((world_xz.y - (-68.0)) / 28.0, 0.04, 0.96)
+		var nx: float = clampf((world_xz.y - (-68.0 + RBMKRefuelState.HALL_Z_SHIFT)) / 28.0, 0.04, 0.96)
 		var ny: float = clampf(1.0 - (world_xz.x - (-9.0)) / 22.0, 0.04, 0.96)
 		return Vector2(rect.position.x + nx * rect.size.x, rect.position.y + ny * rect.size.y)

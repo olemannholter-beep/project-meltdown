@@ -44,8 +44,31 @@ const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_she
 const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_diff_2k.png"
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png"
 const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
-const PATH_DOOR_CLANK_SFX: String = "res://assets/audio/turbine_hall/hv_door_clank_v01.wav"
-const PATH_DOOR_LATCH_SFX: String = "res://assets/audio/turbine_hall/hv_knife_clank_v01.wav"
+const PATH_DOOR_WHEEL_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_wheel_spin_v01.wav",
+	"res://assets/audio/doors/blast_wheel_spin_v02.wav",
+]
+const PATH_DOOR_UNLATCH_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_bolt_unlatch_v01.wav",
+	"res://assets/audio/doors/blast_bolt_unlatch_v02.wav",
+]
+const PATH_DOOR_SEAL_HISS_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_seal_hiss_v01.wav",
+	"res://assets/audio/doors/blast_seal_hiss_v02.wav",
+]
+const PATH_DOOR_HINGE_LOOP_SFX: String = "res://assets/audio/doors/blast_hinge_creak_loop.wav"
+const PATH_DOOR_SLAM_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_slam_v01.wav",
+	"res://assets/audio/doors/blast_door_slam_v02.wav",
+]
+const PATH_DOOR_STOP_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_stop_v01.wav",
+	"res://assets/audio/doors/blast_door_stop_v02.wav",
+]
+const PATH_DOOR_BLOCKED_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_blocked_v01.wav",
+	"res://assets/audio/doors/blast_door_blocked_v02.wav",
+]
 const BULKHEAD_DOOR_MAX_DEG: float = 82.0
 const BULKHEAD_DOOR_DEFAULT_DEG: float = 75.0
 const BULKHEAD_DOOR_DRAG_PIXELS: float = 280.0
@@ -57,6 +80,9 @@ var _mat_wet_floor: Material
 var _mat_concrete_wall: Material
 var _mat_concrete_plinth: Material
 var _mat_olive_steel: Material
+var _mat_catwalk_rail_olive: StandardMaterial3D
+var _mat_catwalk_rail_dark: StandardMaterial3D
+var _mat_catwalk_rail_yellow: StandardMaterial3D
 var _mat_tread_plate: Material
 var _mat_dark_steel: Material
 var _mat_cast_iron: Material
@@ -109,8 +135,17 @@ var _bulkhead_door_tween: Tween = null
 var _bulkhead_wheel_tween: Tween = null
 var _door_sfx_player: AudioStreamPlayer3D = null
 var _door_sfx_poly: AudioStreamPolyphonic = null
-var _door_clank_stream: AudioStream = null
-var _door_latch_stream: AudioStream = null
+var _door_hinge_player: AudioStreamPlayer3D = null
+var _door_wheel_streams: Array[AudioStream] = []
+var _door_unlatch_streams: Array[AudioStream] = []
+var _door_seal_hiss_streams: Array[AudioStream] = []
+var _door_hinge_loop_stream: AudioStream = null
+var _door_slam_streams: Array[AudioStream] = []
+var _door_stop_streams: Array[AudioStream] = []
+var _door_blocked_streams: Array[AudioStream] = []
+var _door_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _prev_bulkhead_deg: float = BULKHEAD_DOOR_DEFAULT_DEG
+var _drag_seal_hiss_armed: bool = false
 
 
 func _exit_tree() -> void:
@@ -125,8 +160,17 @@ func _exit_tree() -> void:
 		_door_sfx_player.stream = null
 	_door_sfx_player = null
 	_door_sfx_poly = null
-	_door_clank_stream = null
-	_door_latch_stream = null
+	if is_instance_valid(_door_hinge_player):
+		_door_hinge_player.stop()
+		_door_hinge_player.stream = null
+	_door_hinge_player = null
+	_door_wheel_streams.clear()
+	_door_unlatch_streams.clear()
+	_door_seal_hiss_streams.clear()
+	_door_hinge_loop_stream = null
+	_door_slam_streams.clear()
+	_door_stop_streams.clear()
+	_door_blocked_streams.clear()
 	_bulkhead_door_pivot = null
 	_bulkhead_wheel_pivot = null
 	_bulkhead_door_collider = null
@@ -150,6 +194,9 @@ func _exit_tree() -> void:
 	_mat_plaque = null
 	_mat_jewel_green = null
 	_mat_jewel_amber = null
+	_mat_catwalk_rail_olive = null
+	_mat_catwalk_rail_dark = null
+	_mat_catwalk_rail_yellow = null
 	_catwalk_overhead_sconces.clear()
 
 
@@ -183,9 +230,15 @@ func _ready() -> void:
 	_mat_plaque = null
 	_mat_jewel_green = null
 	_mat_jewel_amber = null
+	_mat_catwalk_rail_olive = null
+	_mat_catwalk_rail_dark = null
+	_mat_catwalk_rail_yellow = null
 	_catwalk_overhead_sconces.clear()
 	_bulkhead_dragging = false
+	_drag_seal_hiss_armed = false
 	_bulkhead_open_frac = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
+	_prev_bulkhead_deg = BULKHEAD_DOOR_DEFAULT_DEG
+	_door_rng.randomize()
 
 	if not is_in_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES):
 		add_to_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES)
@@ -228,9 +281,35 @@ func set_bulkhead_door_open_immediate(open_frac: float) -> void:
 	_bulkhead_open_frac = clampf(open_frac, 0.0, 1.0)
 	if _bulkhead_door_pivot != null:
 		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac)
+		_prev_bulkhead_deg = _bulkhead_door_pivot.rotation_degrees.y
 	if _bulkhead_wheel_pivot != null:
 		var latch_t: float = clampf(_bulkhead_open_frac / 0.14, 0.0, 1.0)
 		_bulkhead_wheel_pivot.rotation_degrees.z = lerpf(0.0, 210.0, latch_t)
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or _bulkhead_door_pivot == null or delta <= 0.0001:
+		return
+	var cur_deg: float = _bulkhead_door_pivot.rotation_degrees.y
+	var ang_vel: float = absf(cur_deg - _prev_bulkhead_deg) / delta
+	_prev_bulkhead_deg = cur_deg
+	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
+		return
+	if not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	var bus_idx: int = AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL)
+	if bus_idx != -1:
+		_door_hinge_player.bus = TurbineHallAudioRig3D.BUS_TURBINE_HALL
+	if not _door_hinge_player.playing:
+		_door_hinge_player.play()
+	if ang_vel > 4.0:
+		var vel_t: float = clampf((ang_vel - 4.0) / 140.0, 0.0, 1.0)
+		var target_db: float = lerpf(-34.0, -5.5, vel_t)
+		var target_pitch: float = lerpf(0.85, 1.16, vel_t)
+		_door_hinge_player.volume_db = lerpf(_door_hinge_player.volume_db, target_db, clampf(delta * 14.0, 0.0, 1.0))
+		_door_hinge_player.pitch_scale = lerpf(_door_hinge_player.pitch_scale, target_pitch, clampf(delta * 12.0, 0.0, 1.0))
+	else:
+		_door_hinge_player.volume_db = lerpf(_door_hinge_player.volume_db, -60.0, clampf(delta * 16.0, 0.0, 1.0))
 
 
 func _find_operator_player() -> CharacterBody3D:
@@ -268,8 +347,8 @@ func toggle_bulkhead_door() -> void:
 
 	var opening: bool = _bulkhead_open_frac < 0.35
 	if not opening and _is_player_blocking_bulkhead_close():
-		# Operator is standing inside the doorway threshold — shudder leaf gently & play dull clank instead of crushing!
-		_play_door_sfx(_door_clank_stream, -2.5, 0.72)
+		# Operator is standing inside the doorway threshold — shudder leaf gently & play blocked thud instead of crushing!
+		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
 		var cur_deg: float = _bulkhead_door_pivot.rotation_degrees.y
 		var bump_deg: float = maxf(cur_deg - 4.5, 42.0)
 		_bulkhead_door_tween = create_tween()
@@ -281,19 +360,27 @@ func toggle_bulkhead_door() -> void:
 	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac)
 	_bulkhead_open_frac = target_frac
 
-	_play_door_sfx(_door_latch_stream, -3.5, 0.92 if opening else 0.84)
 	_bulkhead_door_tween = create_tween()
 	if opening:
+		_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
+		_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
 		if _bulkhead_wheel_pivot != null:
 			_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_bulkhead_door_tween.parallel().tween_interval(0.10)
+			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
+		else:
+			_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
 		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_bulkhead_door_tween.tween_callback(_play_door_sfx.bind(_door_clank_stream, -2.0, 0.88))
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
 	else:
 		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		_bulkhead_door_tween.tween_callback(_play_door_sfx.bind(_door_clank_stream, -1.0, 0.78))
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
 		if _bulkhead_wheel_pivot != null:
+			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
 			_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_bulkhead_door_tween.tween_callback(_play_door_sfx.bind(_door_latch_stream, -2.5, 0.80))
+			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+		else:
+			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -372,8 +459,9 @@ func _begin_bulkhead_door_drag() -> void:
 	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
 		_bulkhead_wheel_tween.kill()
 	_bulkhead_dragging = true
+	_drag_seal_hiss_armed = _bulkhead_open_frac <= 0.06
 	_bulkhead_drag_screen_dir = _compute_bulkhead_open_screen_dir()
-	_play_door_sfx(_door_latch_stream, -4.5, 0.90)
+	_play_door_sfx_pool(_door_unlatch_streams, -4.0, _door_rng.randf_range(0.92, 1.02))
 
 
 func _update_bulkhead_door_drag(relative: Vector2) -> void:
@@ -381,7 +469,14 @@ func _update_bulkhead_door_drag(relative: Vector2) -> void:
 	_bulkhead_drag_screen_dir = _bulkhead_drag_screen_dir.lerp(live_dir, 0.25).normalized()
 	var delta_frac: float = relative.dot(_bulkhead_drag_screen_dir) / BULKHEAD_DOOR_DRAG_PIXELS
 	var min_frac: float = 0.56 if (_is_player_blocking_bulkhead_close() and _bulkhead_open_frac >= 0.52) else 0.0
+	var prev_frac: float = _bulkhead_open_frac
 	_bulkhead_open_frac = clampf(_bulkhead_open_frac + delta_frac, min_frac, 1.0)
+	if _drag_seal_hiss_armed and prev_frac <= 0.06 and _bulkhead_open_frac > 0.06:
+		_drag_seal_hiss_armed = false
+		_play_door_sfx_pool(_door_wheel_streams, -3.5, 1.02)
+		_play_door_sfx_pool(_door_seal_hiss_streams, -4.5, _door_rng.randf_range(0.96, 1.05))
+	elif _bulkhead_open_frac <= 0.02:
+		_drag_seal_hiss_armed = true
 	if _bulkhead_door_pivot != null:
 		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac)
 	if _bulkhead_wheel_pivot != null:
@@ -393,6 +488,7 @@ func _end_bulkhead_door_drag() -> void:
 	_bulkhead_dragging = false
 	if _bulkhead_door_pivot == null:
 		return
+	var prev_frac: float = _bulkhead_open_frac
 	var target_frac: float = _bulkhead_open_frac
 	if _bulkhead_open_frac < 0.18:
 		target_frac = 0.0
@@ -402,11 +498,33 @@ func _end_bulkhead_door_drag() -> void:
 	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac)
 	_bulkhead_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.28)
+	if target_frac <= 0.01:
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
+	elif absf(target_frac - prev_frac) > 0.04:
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
 	if _bulkhead_wheel_pivot != null:
 		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
 		_bulkhead_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_bulkhead_wheel_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", wheel_target, 0.24)
-	_play_door_sfx(_door_clank_stream, -2.5, 0.80 if target_frac <= 0.01 else 0.94)
+
+
+func _load_door_stream_pool(paths: Array[String]) -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for p: String in paths:
+		if not ResourceLoader.exists(p):
+			continue
+		var s: AudioStream = load(p) as AudioStream
+		if s != null:
+			out.append(s)
+	return out
+
+
+func _play_door_sfx_pool(pool: Array[AudioStream], vol_db: float, pitch_scale: float) -> void:
+	if pool.is_empty():
+		return
+	var clip: AudioStream = pool[_door_rng.randi_range(0, pool.size() - 1)]
+	_play_door_sfx(clip, vol_db, pitch_scale)
 
 
 func _play_door_sfx(stream: AudioStream, vol_db: float, pitch_scale: float) -> void:
@@ -577,6 +695,37 @@ func _init_materials() -> void:
 
 	# Peeling, rusted & oil-streaked Soviet olive for Bulkhead Door, Bridge Crane, Dado & Catwalk Rails
 	_mat_olive_steel = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#31443a", 0.42, 0.28, 0.72, 0.68, 0.0, 11.5, 0.84, 0.65)
+
+	# Matte anti-shimmer painted steel for thin overhead catwalk & stair railings (zero sub-pixel oil glints or normal sparkle!)
+	_mat_catwalk_rail_olive = StandardMaterial3D.new()
+	_mat_catwalk_rail_olive.albedo_color = Color("#31443a")
+	_mat_catwalk_rail_olive.albedo_texture = green_diff
+	_mat_catwalk_rail_olive.roughness = 0.90
+	_mat_catwalk_rail_olive.metallic = 0.05
+	_mat_catwalk_rail_olive.metallic_specular = 0.08
+	_mat_catwalk_rail_olive.uv1_triplanar = true
+	_mat_catwalk_rail_olive.uv1_world_triplanar = true
+	_mat_catwalk_rail_olive.uv1_scale = Vector3(0.9, 0.9, 0.9)
+
+	_mat_catwalk_rail_dark = StandardMaterial3D.new()
+	_mat_catwalk_rail_dark.albedo_color = Color("#262b30")
+	_mat_catwalk_rail_dark.albedo_texture = rusty_diff
+	_mat_catwalk_rail_dark.roughness = 0.90
+	_mat_catwalk_rail_dark.metallic = 0.08
+	_mat_catwalk_rail_dark.metallic_specular = 0.08
+	_mat_catwalk_rail_dark.uv1_triplanar = true
+	_mat_catwalk_rail_dark.uv1_world_triplanar = true
+	_mat_catwalk_rail_dark.uv1_scale = Vector3(0.9, 0.9, 0.9)
+
+	_mat_catwalk_rail_yellow = StandardMaterial3D.new()
+	_mat_catwalk_rail_yellow.albedo_color = Color("#805c1c")
+	_mat_catwalk_rail_yellow.albedo_texture = green_diff
+	_mat_catwalk_rail_yellow.roughness = 0.90
+	_mat_catwalk_rail_yellow.metallic = 0.05
+	_mat_catwalk_rail_yellow.metallic_specular = 0.08
+	_mat_catwalk_rail_yellow.uv1_triplanar = true
+	_mat_catwalk_rail_yellow.uv1_world_triplanar = true
+	_mat_catwalk_rail_yellow.uv1_scale = Vector3(0.9, 0.9, 0.9)
 
 	# Oily checkered diamond-plate steel for apron decks, stair treads & soleplates (darkened oiled gunmetal -> zero chrome glare!)
 	_mat_tread_plate = _make_weathered_metal_mat(weathered_shader, 1, "#2a302e", "#3e2014", 1.15, 1.35, 0.56, 0.66, 0.80, plate_diff, plate_nor, plate_arm, 4.48, 7.0)
@@ -1389,18 +1538,18 @@ func _build_turbine_foundation_island() -> void:
 		)
 		# Grounded bottom post + steel anchor flange on floor (Y=0.0)
 		_add_mesh_box(island, "IslandStairPostBotBase_%d" % s_tag, Vector3(0.14, 0.03, 0.14), Vector3(side_x, 0.015, stair_bot_z), _mat_cast_iron)
-		_add_mesh_cyl(island, "IslandStairPostBot_%d" % s_tag, 0.024, 1.05, Vector3(side_x, 0.525, stair_bot_z), _mat_dark_steel, Vector3.ZERO, 10)
+		_add_mesh_cyl(island, "IslandStairPostBot_%d" % s_tag, 0.032, 1.05, Vector3(side_x, 0.525, stair_bot_z), _mat_catwalk_rail_dark, Vector3.ZERO, 10)
 		# Grounded top post + steel anchor flange firmly on flat concrete island deck (Z=14.70 < 14.84!)
 		_add_mesh_box(island, "IslandStairPostTopBase_%d" % s_tag, Vector3(0.14, 0.03, 0.14), Vector3(side_x, isl_h + 0.015, stair_top_z), _mat_cast_iron)
-		_add_mesh_cyl(island, "IslandStairPostTop_%d" % s_tag, 0.024, 1.05, Vector3(side_x, isl_h + 0.525, stair_top_z), _mat_dark_steel, Vector3.ZERO, 10)
+		_add_mesh_cyl(island, "IslandStairPostTop_%d" % s_tag, 0.032, 1.05, Vector3(side_x, isl_h + 0.525, stair_top_z), _mat_catwalk_rail_dark, Vector3.ZERO, 10)
 		# Exact point-to-point handrail connecting bottom and top post caps with zero overhang
 		_add_mesh_cyl(
 			island,
 			"IslandStairRail_%d" % s_tag,
-			0.022,
+			0.032,
 			rail_len,
 			Vector3(side_x, (rail_bot_y + rail_top_y) * 0.5, (stair_bot_z + stair_top_z) * 0.5),
-			_mat_hazard_yellow,
+			_mat_catwalk_rail_yellow,
 			Vector3(rail_rot_deg, 0.0, 0.0),
 			10
 		)
@@ -1491,11 +1640,13 @@ func _build_wraparound_catwalks() -> void:
 		# Main I-beam stringers supporting perforated deck
 		_add_mesh_box(cw, "CatwalkStringerIn_%s" % tag, Vector3(0.10, 0.22, HALL_LENGTH - 1.2), Vector3(inner_x, CATWALK_Y - 0.12, mid_z), _mat_dark_steel)
 		_add_mesh_box(cw, "CatwalkStringerOut_%s" % tag, Vector3(0.10, 0.22, HALL_LENGTH - 1.2), Vector3(cx + side_sign * (deck_w * 0.5 - 0.06), CATWALK_Y - 0.12, mid_z), _mat_dark_steel)
+		# Solid matte dark-steel underside soffit deck pan eliminating zebra Moire from floor views
+		_add_mesh_box(cw, "CatwalkSoffit_%s" % tag, Vector3(deck_w - 0.16, 0.028, HALL_LENGTH - 4.6), Vector3(cx, CATWALK_Y - 0.032, mid_z), _mat_catwalk_rail_dark)
 		# Continuous steel kickplate (0.16m tall) along open inner edge
-		_add_mesh_box(cw, "CatwalkKickplate_%s" % tag, Vector3(0.035, 0.16, HALL_LENGTH - 5.0), Vector3(inner_x, CATWALK_Y + 0.09, mid_z), _mat_hazard_yellow)
+		_add_mesh_box(cw, "CatwalkKickplate_%s" % tag, Vector3(0.035, 0.16, HALL_LENGTH - 5.0), Vector3(inner_x, CATWALK_Y + 0.09, mid_z), _mat_catwalk_rail_yellow)
 		# Double horizontal tubular steel handrails (top & mid)
-		_add_mesh_cyl(cw, "CatwalkTopRail_%s" % tag, 0.024, HALL_LENGTH - 5.0, Vector3(inner_x, CATWALK_Y + 1.08, mid_z), _mat_olive_steel, Vector3(90.0, 0.0, 0.0), 10)
-		_add_mesh_cyl(cw, "CatwalkMidRail_%s" % tag, 0.020, HALL_LENGTH - 5.0, Vector3(inner_x, CATWALK_Y + 0.58, mid_z), _mat_olive_steel, Vector3(90.0, 0.0, 0.0), 10)
+		_add_mesh_cyl(cw, "CatwalkTopRail_%s" % tag, 0.040, HALL_LENGTH - 5.0, Vector3(inner_x, CATWALK_Y + 1.08, mid_z), _mat_catwalk_rail_olive, Vector3(90.0, 0.0, 0.0), 10)
+		_add_mesh_cyl(cw, "CatwalkMidRail_%s" % tag, 0.032, HALL_LENGTH - 5.0, Vector3(inner_x, CATWALK_Y + 0.58, mid_z), _mat_catwalk_rail_olive, Vector3(90.0, 0.0, 0.0), 10)
 
 		_add_box_proxy("CatwalkDeckProxy_%s" % tag, Vector3(deck_w, 0.22, HALL_LENGTH - 1.2), Vector3(cx, CATWALK_Y - 0.10, mid_z))
 		_add_box_proxy("CatwalkRailProxy_%s" % tag, Vector3(0.10, 1.15, HALL_LENGTH - 5.0), Vector3(inner_x, CATWALK_Y + 0.56, mid_z))
@@ -1535,16 +1686,16 @@ func _build_wraparound_catwalks() -> void:
 		var span_x: float = (HALL_HALF_W - deck_w) * 2.0 + 0.4
 		_add_mesh_box(cw, "%s_Deck" % b_name, Vector3(span_x, 0.06, b_depth), Vector3(0.0, CATWALK_Y, bz), _mat_cast_iron)
 		_add_mesh_box(cw, "%s_Stringer" % b_name, Vector3(span_x, 0.24, 0.12), Vector3(0.0, CATWALK_Y - 0.14, rail_z), _mat_dark_steel)
-		_add_mesh_box(cw, "%s_Kickplate" % b_name, Vector3(span_x, 0.16, 0.035), Vector3(0.0, CATWALK_Y + 0.09, rail_z), _mat_hazard_yellow)
-		_add_mesh_cyl(cw, "%s_TopRail" % b_name, 0.024, span_x, Vector3(0.0, CATWALK_Y + 1.08, rail_z), _mat_olive_steel, Vector3(0.0, 0.0, 90.0), 10)
-		_add_mesh_cyl(cw, "%s_MidRail" % b_name, 0.020, span_x, Vector3(0.0, CATWALK_Y + 0.58, rail_z), _mat_olive_steel, Vector3(0.0, 0.0, 90.0), 10)
+		_add_mesh_box(cw, "%s_Kickplate" % b_name, Vector3(span_x, 0.16, 0.035), Vector3(0.0, CATWALK_Y + 0.09, rail_z), _mat_catwalk_rail_yellow)
+		_add_mesh_cyl(cw, "%s_TopRail" % b_name, 0.040, span_x, Vector3(0.0, CATWALK_Y + 1.08, rail_z), _mat_catwalk_rail_olive, Vector3(0.0, 0.0, 90.0), 10)
+		_add_mesh_cyl(cw, "%s_MidRail" % b_name, 0.032, span_x, Vector3(0.0, CATWALK_Y + 0.58, rail_z), _mat_catwalk_rail_olive, Vector3(0.0, 0.0, 90.0), 10)
 		_add_box_proxy("%s_Proxy" % b_name, Vector3(span_x, 0.24, b_depth), Vector3(0.0, CATWALK_Y - 0.10, bz))
 		_add_box_proxy("%s_RailProxy" % b_name, Vector3(span_x, 1.15, 0.10), Vector3(0.0, CATWALK_Y + 0.56, rail_z))
 
 		if has_rear_rail:
 			var rear_z: float = bz + b_depth * 0.5 - 0.04
-			_add_mesh_box(cw, "%s_RearKickplate" % b_name, Vector3(span_x, 0.16, 0.035), Vector3(0.0, CATWALK_Y + 0.09, rear_z), _mat_hazard_yellow)
-			_add_mesh_cyl(cw, "%s_RearTopRail" % b_name, 0.024, span_x, Vector3(0.0, CATWALK_Y + 1.08, rear_z), _mat_olive_steel, Vector3(0.0, 0.0, 90.0), 10)
+			_add_mesh_box(cw, "%s_RearKickplate" % b_name, Vector3(span_x, 0.16, 0.035), Vector3(0.0, CATWALK_Y + 0.09, rear_z), _mat_catwalk_rail_yellow)
+			_add_mesh_cyl(cw, "%s_RearTopRail" % b_name, 0.040, span_x, Vector3(0.0, CATWALK_Y + 1.08, rear_z), _mat_catwalk_rail_olive, Vector3(0.0, 0.0, 90.0), 10)
 			_add_box_proxy("%s_RearRailProxy" % b_name, Vector3(span_x, 1.15, 0.10), Vector3(0.0, CATWALK_Y + 0.56, rear_z))
 
 		var x_p: float = -9.0
@@ -1554,9 +1705,9 @@ func _build_wraparound_catwalks() -> void:
 				post_xf.append(Transform3D(Basis.IDENTITY, Vector3(x_p, CATWALK_Y + 0.54, bz + b_depth * 0.5 - 0.04)))
 			x_p += 2.0
 
-	_spawn_multimesh_cyls(cw, "CatwalkStanchionsMM", 0.024, 1.10, post_xf, _mat_dark_steel, 8)
-	_spawn_multimesh_boxes(cw, "CatwalkWestGrateSlatsMM", Vector3(deck_w - 0.14, 0.038, 0.11), slat_w_xf, _mat_cast_iron)
-	_spawn_multimesh_boxes(cw, "CatwalkEastGrateSlatsMM", Vector3(deck_w - 0.14, 0.038, 0.11), slat_e_xf, _mat_cast_iron)
+	_spawn_multimesh_cyls(cw, "CatwalkStanchionsMM", 0.034, 1.10, post_xf, _mat_catwalk_rail_dark, 8)
+	_spawn_multimesh_boxes(cw, "CatwalkWestGrateSlatsMM", Vector3(deck_w - 0.14, 0.038, 0.11), slat_w_xf, _mat_catwalk_rail_dark)
+	_spawn_multimesh_boxes(cw, "CatwalkEastGrateSlatsMM", Vector3(deck_w - 0.14, 0.038, 0.11), slat_e_xf, _mat_catwalk_rail_dark)
 	_spawn_multimesh_boxes(cw, "CatwalkKneeBracesMM", Vector3(1.50, 0.12, 0.14), knee_xf, _mat_dark_steel)
 
 
@@ -1637,27 +1788,53 @@ func _instance_hero_bulkhead_and_rivets() -> void:
 		push_error("[TurbineHallShell] Failed to load %s" % PATH_BULKHEAD_GLB)
 
 	if not Engine.is_editor_hint():
-		_door_clank_stream = load(PATH_DOOR_CLANK_SFX) as AudioStream
-		_door_latch_stream = load(PATH_DOOR_LATCH_SFX) as AudioStream
+		_door_wheel_streams = _load_door_stream_pool(PATH_DOOR_WHEEL_SFX)
+		_door_unlatch_streams = _load_door_stream_pool(PATH_DOOR_UNLATCH_SFX)
+		_door_seal_hiss_streams = _load_door_stream_pool(PATH_DOOR_SEAL_HISS_SFX)
+		_door_slam_streams = _load_door_stream_pool(PATH_DOOR_SLAM_SFX)
+		_door_stop_streams = _load_door_stream_pool(PATH_DOOR_STOP_SFX)
+		_door_blocked_streams = _load_door_stream_pool(PATH_DOOR_BLOCKED_SFX)
+		_door_hinge_loop_stream = null
+		if ResourceLoader.exists(PATH_DOOR_HINGE_LOOP_SFX):
+			var hinge_s: AudioStream = load(PATH_DOOR_HINGE_LOOP_SFX) as AudioStream
+			if hinge_s is AudioStreamWAV:
+				(hinge_s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_door_hinge_loop_stream = hinge_s
+
 		_door_sfx_poly = AudioStreamPolyphonic.new()
-		_door_sfx_poly.polyphony = 4
+		_door_sfx_poly.polyphony = 8
 		TurbineHallAudioRig3D.ensure_hall_reverb_bus()
-		_door_sfx_player = AudioStreamPlayer3D.new()
-		_door_sfx_player.name = "BulkheadDoorPolySFX"
-		_door_sfx_player.position = Vector3(0.0, 1.40, -0.35)
-		_door_sfx_player.stream = _door_sfx_poly
-		_door_sfx_player.bus = (
+		var door_bus: StringName = (
 			TurbineHallAudioRig3D.BUS_TURBINE_HALL
 			if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1
 			else &"Master"
 		)
+		_door_sfx_player = AudioStreamPlayer3D.new()
+		_door_sfx_player.name = "BulkheadDoorPolySFX"
+		_door_sfx_player.position = Vector3(0.0, 1.45, -0.15)
+		_door_sfx_player.stream = _door_sfx_poly
+		_door_sfx_player.bus = door_bus
 		_door_sfx_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-		_door_sfx_player.unit_size = 2.5
-		_door_sfx_player.max_distance = 22.0
-		_door_sfx_player.volume_db = -1.5
+		_door_sfx_player.unit_size = 3.4
+		_door_sfx_player.max_distance = 26.0
+		_door_sfx_player.volume_db = 0.0
 		bh_root.add_child(_door_sfx_player)
 		if TurbineHallAudioRig3D.is_audio_playback_supported():
 			_door_sfx_player.play()
+
+		_door_hinge_player = AudioStreamPlayer3D.new()
+		_door_hinge_player.name = "BulkheadDoorHingeLoopSFX"
+		_door_hinge_player.position = Vector3(0.0, 1.45, -0.15)
+		_door_hinge_player.stream = _door_hinge_loop_stream
+		_door_hinge_player.bus = door_bus
+		_door_hinge_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+		_door_hinge_player.unit_size = 3.4
+		_door_hinge_player.max_distance = 26.0
+		_door_hinge_player.volume_db = -60.0
+		_door_hinge_player.autoplay = false
+		bh_root.add_child(_door_hinge_player)
+		if TurbineHallAudioRig3D.is_audio_playback_supported() and _door_hinge_loop_stream != null:
+			_door_hinge_player.play()
 
 	# MultiMeshInstance3D Perimeter Rivet Rings around BOTH Hall (-Z) and Vestibule (+Z) Bulkhead Flanges
 	var rivet_xf: Array[Transform3D] = []
@@ -2323,10 +2500,12 @@ func _build_catwalk_fluorescent_fixtures() -> void:
 		unit.position = fpos
 		fl_root.add_child(unit)
 
-		# Bolted steel reflector trough + twin cast-iron end caps
-		_add_mesh_box(unit, "ReflectorTrough", Vector3(0.24, 0.055, 1.34), Vector3(0.0, 0.04, 0.0), _mat_olive_steel)
+		# Bolted steel reflector trough + twin cast-iron end caps (self-shadow OFF so light exits housing cleanly)
+		var trough_mi: MeshInstance3D = _add_mesh_box(unit, "ReflectorTrough", Vector3(0.24, 0.055, 1.34), Vector3(0.0, 0.04, 0.0), _mat_olive_steel)
+		trough_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for ez: float in [-0.67, 0.67]:
-			_add_mesh_box(unit, "EndCap_%d" % int(ez * 100.0), Vector3(0.26, 0.095, 0.045), Vector3(0.0, 0.015, ez), _mat_cast_iron)
+			var endcap_mi: MeshInstance3D = _add_mesh_box(unit, "EndCap_%d" % int(ez * 100.0), Vector3(0.26, 0.095, 0.045), Vector3(0.0, 0.015, ez), _mat_cast_iron)
+			endcap_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		# Twin mercury-green frosted fluorescent glass tubes (individual Shader/StandardMaterial3D for live flicker!)
 		var tube_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -2507,6 +2686,7 @@ func _build_catwalk_overhead_sconces() -> void:
 		arm_mi.name = "GooseneckArm"
 		arm_mi.mesh = gooseneck_mesh
 		arm_mi.material_override = _mat_dark_steel
+		arm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		unit.add_child(arm_mi)
 
 		var head: Node3D = Node3D.new()
@@ -2515,13 +2695,15 @@ func _build_catwalk_overhead_sconces() -> void:
 		head.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
 		unit.add_child(head)
 
-		_add_mesh_cyl(head, "SocketNeck", 0.032, 0.065, Vector3(0.0, 0.024, 0.0), _mat_cast_iron, Vector3.ZERO, 12)
+		var sock_mi: MeshInstance3D = _add_mesh_cyl(head, "SocketNeck", 0.032, 0.065, Vector3(0.0, 0.024, 0.0), _mat_cast_iron, Vector3.ZERO, 12)
+		sock_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		var shade_mi: MeshInstance3D = MeshInstance3D.new()
 		shade_mi.name = "ConicalShade"
 		shade_mi.mesh = shade_mesh
 		shade_mi.set_surface_override_material(0, _mat_olive_steel)
 		shade_mi.set_surface_override_material(1, _mat_rsp_aluminum_int)
+		shade_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(shade_mi)
 
 		var bulb_mi: MeshInstance3D = MeshInstance3D.new()

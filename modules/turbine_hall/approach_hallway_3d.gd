@@ -80,6 +80,37 @@ const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_c
 const PATH_LEAD_CRATES_GLB: String = "res://assets/models/shared/soviet_lead_sample_crates.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
+const SOUTH_DOOR_MAX_DEG: float = 96.0
+const SOUTH_DOOR_DEFAULT_DEG: float = 92.0
+const SOUTH_DOOR_DRAG_PIXELS: float = 220.0
+const SOUTH_DOOR_INTERACT_RANGE_M: float = 3.6
+
+const PATH_DOOR_WHEEL_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_wheel_spin_v01.wav",
+	"res://assets/audio/doors/blast_wheel_spin_v02.wav",
+]
+const PATH_DOOR_UNLATCH_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_bolt_unlatch_v01.wav",
+	"res://assets/audio/doors/blast_bolt_unlatch_v02.wav",
+]
+const PATH_DOOR_SEAL_HISS_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_seal_hiss_v01.wav",
+	"res://assets/audio/doors/blast_seal_hiss_v02.wav",
+]
+const PATH_DOOR_HINGE_LOOP_SFX: String = "res://assets/audio/doors/blast_hinge_creak_loop.wav"
+const PATH_DOOR_SLAM_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_slam_v01.wav",
+	"res://assets/audio/doors/blast_door_slam_v02.wav",
+]
+const PATH_DOOR_STOP_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_stop_v01.wav",
+	"res://assets/audio/doors/blast_door_stop_v02.wav",
+]
+const PATH_DOOR_BLOCKED_SFX: Array[String] = [
+	"res://assets/audio/doors/blast_door_blocked_v01.wav",
+	"res://assets/audio/doors/blast_door_blocked_v02.wav",
+]
+
 var _mat_wet_floor: Material
 var _mat_concrete_wall: Material
 var _mat_concrete_ceiling: Material
@@ -115,6 +146,7 @@ var _mat_jewel_green: StandardMaterial3D
 var _mat_jewel_amber: StandardMaterial3D
 var _mat_jewel_red: StandardMaterial3D
 var _mat_interior_amber_glow: StandardMaterial3D
+var _mat_clear_wire_glass: StandardMaterial3D
 
 var _collision_body: StaticBody3D
 var _proxy_count: int = 0
@@ -131,8 +163,58 @@ var _all_decals: Array[Decal] = []
 var _cyrillic_font: SystemFont
 var _kremlin_font: Font
 
+var _south_door_pivot: Node3D = null
+var _south_door_wheel_pivot: Node3D = null
+var _south_door_collider: AnimatableBody3D = null
+var _south_wheel_interact_body: StaticBody3D = null
+var _south_door_open_frac: float = 0.0
+var _south_door_dragging: bool = false
+var _south_door_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
+var _prev_south_door_deg: float = 0.0
+var _drag_seal_hiss_armed: bool = true
+var _south_door_tween: Tween = null
+var _south_wheel_tween: Tween = null
+var _door_sfx_player: AudioStreamPlayer3D = null
+var _door_sfx_poly: AudioStreamPolyphonic = null
+var _door_hinge_player: AudioStreamPlayer3D = null
+var _door_wheel_streams: Array[AudioStream] = []
+var _door_unlatch_streams: Array[AudioStream] = []
+var _door_seal_hiss_streams: Array[AudioStream] = []
+var _door_hinge_loop_stream: AudioStream = null
+var _door_slam_streams: Array[AudioStream] = []
+var _door_stop_streams: Array[AudioStream] = []
+var _door_blocked_streams: Array[AudioStream] = []
+var _door_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
 
 func _exit_tree() -> void:
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	_south_door_tween = null
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_wheel_tween = null
+	if is_instance_valid(_door_sfx_player):
+		_door_sfx_player.stop()
+		_door_sfx_player.stream = null
+	_door_sfx_player = null
+	_door_sfx_poly = null
+	if is_instance_valid(_door_hinge_player):
+		_door_hinge_player.stop()
+		_door_hinge_player.stream = null
+	_door_hinge_player = null
+	_door_wheel_streams.clear()
+	_door_unlatch_streams.clear()
+	_door_seal_hiss_streams.clear()
+	_door_hinge_loop_stream = null
+	_door_slam_streams.clear()
+	_door_stop_streams.clear()
+	_door_blocked_streams.clear()
+	_south_door_pivot = null
+	_south_door_wheel_pivot = null
+	_south_door_collider = null
+	_south_wheel_interact_body = null
+	_mat_clear_wire_glass = null
 	for d: Decal in _all_decals:
 		if is_instance_valid(d):
 			d.texture_albedo = null
@@ -171,6 +253,18 @@ func _ready() -> void:
 	_procedural_mats.clear()
 	_owned_fog_mats.clear()
 	_procedural_textures.clear()
+	_south_door_pivot = null
+	_south_door_wheel_pivot = null
+	_south_door_collider = null
+	_south_wheel_interact_body = null
+	_south_door_dragging = false
+	_drag_seal_hiss_armed = true
+	_south_door_open_frac = 0.0
+	_prev_south_door_deg = 0.0
+	_door_rng.randomize()
+
+	if not is_in_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES):
+		add_to_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES)
 
 	_init_materials()
 	_setup_collision_root()
@@ -185,6 +279,59 @@ func _ready() -> void:
 	_build_corridor_lighting_fixtures()
 	_build_corridor_decals()
 	_flush_batched_hex_bolts()
+
+
+func is_dragging() -> bool:
+	return _south_door_dragging
+
+
+func cancel_drag() -> void:
+	if _south_door_dragging:
+		_end_south_door_drag()
+
+
+func is_south_door_open() -> bool:
+	return _south_door_open_frac > 0.25
+
+
+func set_south_door_open_immediate(open_frac: float) -> void:
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_door_dragging = false
+	_south_door_open_frac = clampf(open_frac, 0.0, 1.0)
+	if _south_door_pivot != null:
+		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac)
+		_prev_south_door_deg = _south_door_pivot.rotation_degrees.y
+	if _south_door_wheel_pivot != null:
+		var latch_t: float = clampf(_south_door_open_frac / 0.14, 0.0, 1.0)
+		_south_door_wheel_pivot.rotation_degrees.z = lerpf(0.0, 210.0, latch_t)
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or _south_door_pivot == null or delta <= 0.0001:
+		return
+	var cur_deg: float = _south_door_pivot.rotation_degrees.y
+	var ang_vel: float = absf(cur_deg - _prev_south_door_deg) / delta
+	_prev_south_door_deg = cur_deg
+	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
+		return
+	if not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	var bus_idx: int = AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL)
+	if bus_idx != -1:
+		_door_hinge_player.bus = TurbineHallAudioRig3D.BUS_TURBINE_HALL
+	if not _door_hinge_player.playing:
+		_door_hinge_player.play()
+	if ang_vel > 4.0:
+		var vel_t: float = clampf((ang_vel - 4.0) / 140.0, 0.0, 1.0)
+		var target_db: float = lerpf(-34.0, -5.5, vel_t)
+		var target_pitch: float = lerpf(0.85, 1.16, vel_t)
+		_door_hinge_player.volume_db = lerpf(_door_hinge_player.volume_db, target_db, clampf(delta * 14.0, 0.0, 1.0))
+		_door_hinge_player.pitch_scale = lerpf(_door_hinge_player.pitch_scale, target_pitch, clampf(delta * 12.0, 0.0, 1.0))
+	else:
+		_door_hinge_player.volume_db = lerpf(_door_hinge_player.volume_db, -60.0, clampf(delta * 16.0, 0.0, 1.0))
 
 
 func get_collision_proxy_count() -> int:
@@ -425,6 +572,16 @@ func _init_materials() -> void:
 	_mat_interior_amber_glow.emission = Color("#705024")
 	_mat_interior_amber_glow.emission_energy_multiplier = 0.35
 
+	_mat_clear_wire_glass = StandardMaterial3D.new()
+	_mat_clear_wire_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_clear_wire_glass.albedo_color = Color(0.54, 0.62, 0.56, 0.24)
+	_mat_clear_wire_glass.roughness = 0.22
+	_mat_clear_wire_glass.metallic = 0.12
+	_mat_clear_wire_glass.normal_enabled = true
+	_mat_clear_wire_glass.normal_texture = conc_nor
+	_mat_clear_wire_glass.normal_scale = 0.18
+	_procedural_mats.append(_mat_clear_wire_glass)
+
 
 func _setup_collision_root() -> void:
 	_collision_body = StaticBody3D.new()
@@ -570,8 +727,9 @@ func _add_plaque_with_text(
 	title_txt: String,
 	sub_txt: String = "",
 	title_col: Color = Color("#ffb000"),
-	use_kremlin: bool = false
-) -> void:
+	use_kremlin: bool = false,
+	collect_static_bolts: bool = true
+) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = p_name
 	root.position = pos
@@ -581,12 +739,13 @@ func _add_plaque_with_text(
 	_add_mesh_box(root, "BackingFrame", Vector3(plate_w + 0.032, plate_h + 0.032, 0.015), Vector3(0.0, 0.0, 0.0075), _mat_door_frame)
 	_add_mesh_box(root, "EtchedFace", Vector3(plate_w, plate_h, 0.010), Vector3(0.0, 0.0, 0.016), _mat_plaque)
 
-	var root_in_self: Transform3D = _to_self_transform(parent, pos, rot_deg)
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var local_b: Vector3 = Vector3(sx * (plate_w * 0.5 - 0.018), sy * (plate_h * 0.5 - 0.018), 0.024)
-			_brass_bolt_xf.append(root_in_self * Transform3D(rot_x90, local_b))
+	if collect_static_bolts:
+		var root_in_self: Transform3D = _to_self_transform(parent, pos, rot_deg)
+		var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var local_b: Vector3 = Vector3(sx * (plate_w * 0.5 - 0.018), sy * (plate_h * 0.5 - 0.018), 0.024)
+				_brass_bolt_xf.append(root_in_self * Transform3D(rot_x90, local_b))
 
 	var lbl: Label3D = Label3D.new()
 	lbl.name = "TitleLabel"
@@ -614,6 +773,7 @@ func _add_plaque_with_text(
 		sub.shaded = true
 		sub.position = Vector3(0.0, -plate_h * 0.22, 0.026)
 		root.add_child(sub)
+	return root
 
 
 func _build_drainage_trench(
@@ -677,9 +837,10 @@ func _build_corridor_shell_and_floor() -> void:
 	_add_floor_slab(shell, "VestibuleFloor_S", -VEST_HALF_W, VEST_HALF_W, 27.52, Z_VEST_END)
 	_add_floor_slab(shell, "CorridorFloor_NorthHalf", -CORR_HALF_W, CORR_HALF_W, Z_VEST_END, 37.82)
 	_add_floor_slab(shell, "CorridorFloor_SouthHalf", -CORR_HALF_W, CORR_HALF_W, 38.18, Z_CORRIDOR_END)
+	_add_floor_slab(shell, "SouthDoorThresholdSlab", -0.86, 0.86, Z_CORRIDOR_END, Z_CORRIDOR_END + 0.50)
 
-	# Continuous Analytical Jolt Floor Proxy (zero gaps or trip seams!)
-	_add_box_proxy("ApproachFloorProxy", Vector3(VEST_HALF_W * 2.0, 0.40, Z_CORRIDOR_END - Z_PORTAL + 0.6), Vector3(0.0, -0.20, (Z_PORTAL + Z_CORRIDOR_END) * 0.5))
+	# Continuous Analytical Jolt Floor Proxy (zero gaps or trip seams through South doorway!)
+	_add_box_proxy("ApproachFloorProxy", Vector3(VEST_HALF_W * 2.0, 0.40, Z_CORRIDOR_END - Z_PORTAL + 0.85), Vector3(0.0, -0.20, (Z_PORTAL + Z_CORRIDOR_END + 0.25) * 0.5))
 
 	# Sump water & concrete trench cavity materials
 	var mat_sump_water: StandardMaterial3D = StandardMaterial3D.new()
@@ -742,12 +903,28 @@ func _build_corridor_shell_and_floor() -> void:
 	var corr_len: float = Z_CORRIDOR_END - Z_VEST_END
 	var corr_cz: float = (Z_VEST_END + Z_CORRIDOR_END) * 0.5
 	_add_mesh_box(shell, "CorridorCeiling", Vector3(CORR_HALF_W * 2.0 + 1.0, 0.40, corr_len + 0.60), Vector3(0.0, CORR_HEIGHT + 0.20, corr_cz), _mat_concrete_ceiling)
-	_add_mesh_box(shell, "CorridorSouthEndWall", Vector3(CORR_HALF_W * 2.0 + 1.0, CORR_HEIGHT + 0.4, 0.50), Vector3(0.0, CORR_HEIGHT * 0.5, Z_CORRIDOR_END + 0.25), _mat_concrete_wall)
-	_add_mesh_box(shell, "CorridorSouthEndDado", Vector3(CORR_HALF_W * 2.0, 1.62, 0.032), Vector3(0.0, 0.81, Z_CORRIDOR_END - 0.016), _mat_dado_green)
-	_add_mesh_box(shell, "CorridorSouthEndCap", Vector3(CORR_HALF_W * 2.0, 0.045, 0.052), Vector3(0.0, 1.635, Z_CORRIDOR_END - 0.026), _mat_door_frame)
-	_add_mesh_box(shell, "CorridorSouthEndStripe", Vector3(CORR_HALF_W * 2.0, 0.095, 0.038), Vector3(0.0, 1.705, Z_CORRIDOR_END - 0.019), _mat_wall_stripe)
 	_add_box_proxy("CorridorCeilingProxy", Vector3(CORR_HALF_W * 2.0 + 0.6, 0.40, corr_len), Vector3(0.0, CORR_HEIGHT + 0.20, corr_cz))
-	_add_box_proxy("CorridorSouthEndProxy", Vector3(CORR_HALF_W * 2.0 + 0.8, CORR_HEIGHT, 0.50), Vector3(0.0, CORR_HEIGHT * 0.5, Z_CORRIDOR_END + 0.25))
+
+	# Split South Bulkhead Wall framing the 1.44m x 2.34m doorway opening into the Spare Parts Workshop (Z = 50.25..50.75)
+	_add_mesh_box(shell, "CorridorSouthWall_W", Vector3(1.88, CORR_HEIGHT + 0.4, 0.50), Vector3(-1.66, (CORR_HEIGHT + 0.4) * 0.5 - 0.0, Z_CORRIDOR_END + 0.25), _mat_concrete_wall)
+	_add_mesh_box(shell, "CorridorSouthWall_E", Vector3(1.88, CORR_HEIGHT + 0.4, 0.50), Vector3(1.66, (CORR_HEIGHT + 0.4) * 0.5 - 0.0, Z_CORRIDOR_END + 0.25), _mat_concrete_wall)
+	_add_mesh_box(shell, "CorridorSouthWall_Top", Vector3(1.44, CORR_HEIGHT - 2.34 + 0.4, 0.50), Vector3(0.0, 2.34 + (CORR_HEIGHT - 2.34 + 0.4) * 0.5, Z_CORRIDOR_END + 0.25), _mat_concrete_wall)
+	for sx_d: float in [-1.0, 1.0]:
+		var dtag: String = "W" if sx_d < 0.0 else "E"
+		var x_mid: float = sx_d * 1.41
+		_add_mesh_box(shell, "CorridorSouthDado_%s" % dtag, Vector3(1.38, 1.62, 0.032), Vector3(x_mid, 0.81, Z_CORRIDOR_END - 0.016), _mat_dado_green)
+		_add_mesh_box(shell, "CorridorSouthCap_%s" % dtag, Vector3(1.38, 0.045, 0.052), Vector3(x_mid, 1.635, Z_CORRIDOR_END - 0.026), _mat_door_frame)
+		_add_mesh_box(shell, "CorridorSouthStripe_%s" % dtag, Vector3(1.38, 0.095, 0.038), Vector3(x_mid, 1.705, Z_CORRIDOR_END - 0.019), _mat_wall_stripe)
+		_add_box_proxy("CorridorSouthWallProxy_%s" % dtag, Vector3(1.88, CORR_HEIGHT, 0.50), Vector3(sx_d * 1.66, CORR_HEIGHT * 0.5, Z_CORRIDOR_END + 0.25))
+		_add_box_occluder(shell, "CorridorSouthWallOcc_%s" % dtag, Vector3(1.76, CORR_HEIGHT - 0.12, 0.30), Vector3(sx_d * 1.66, CORR_HEIGHT * 0.5, Z_CORRIDOR_END + 0.25))
+	_add_box_proxy("CorridorSouthWallProxy_Top", Vector3(1.44, CORR_HEIGHT - 2.34, 0.50), Vector3(0.0, 2.34 + (CORR_HEIGHT - 2.34) * 0.5, Z_CORRIDOR_END + 0.25))
+	_add_box_occluder(shell, "CorridorSouthWallOcc_Top", Vector3(1.36, CORR_HEIGHT - 2.42, 0.30), Vector3(0.0, 2.34 + (CORR_HEIGHT - 2.34) * 0.5, Z_CORRIDOR_END + 0.25))
+
+	# Steel armor tunnel reveal lining through the 0.50m concrete bulkhead + flush steel threshold sill
+	_add_mesh_box(shell, "SouthRevealSteel_W", Vector3(0.035, 2.34, 0.52), Vector3(-0.702, 1.17, Z_CORRIDOR_END + 0.25), _mat_door_frame)
+	_add_mesh_box(shell, "SouthRevealSteel_E", Vector3(0.035, 2.34, 0.52), Vector3(0.702, 1.17, Z_CORRIDOR_END + 0.25), _mat_door_frame)
+	_add_mesh_box(shell, "SouthRevealSteel_Top", Vector3(1.44, 0.035, 0.52), Vector3(0.0, 2.322, Z_CORRIDOR_END + 0.25), _mat_door_frame)
+	_add_mesh_box(shell, "SouthRevealSillPlate", Vector3(1.46, 0.022, 0.54), Vector3(0.0, 0.011, Z_CORRIDOR_END + 0.25), _mat_cast_iron)
 
 	for side_sign: float in [-1.0, 1.0]:
 		var wx: float = side_sign * (CORR_HALF_W + 0.25)
@@ -1107,19 +1284,36 @@ func _build_south_entry_door() -> void:
 	for hx_b: float in [-0.56, -0.20, 0.20, 0.56]:
 		_bolt_xf.append(Transform3D(rot_x90, Vector3(hx_b, 2.48, Z_CORRIDOR_END - 0.275)))
 
-	# 2. Multi-Layer Armored Steel Door Leaf (Recessed Inner Armor Panel + Perimeter Frame + Welded Stiffener Ribs)
-	_add_mesh_box(door, "DoorCorePlate", Vector3(1.38, 2.28, 0.085), Vector3(0.0, 1.18, -0.075), _mat_armor_door)
-	# Outer raised armor perimeter stiles & rails creating crisp deep shadow pockets
-	_add_mesh_box(door, "DoorStileL", Vector3(0.13, 2.26, 0.042), Vector3(-0.625, 1.18, -0.125), _mat_olive_door)
-	_add_mesh_box(door, "DoorStileR", Vector3(0.13, 2.26, 0.042), Vector3(0.625, 1.18, -0.125), _mat_olive_door)
-	_add_mesh_box(door, "DoorRailTop", Vector3(1.38, 0.14, 0.042), Vector3(0.0, 2.25, -0.125), _mat_olive_door)
-	_add_mesh_box(door, "DoorRailMid", Vector3(1.16, 0.12, 0.036), Vector3(0.0, 1.24, -0.122), _mat_door_frame)
-	_add_mesh_box(door, "DoorRailLow", Vector3(1.16, 0.09, 0.036), Vector3(0.0, 0.56, -0.122), _mat_door_frame)
-	# Riveted Ribbed / Corrugated Cast-Iron Kickplate at Bottom (0.48m tall)
-	_add_mesh_box(door, "DoorRibbedKickPlate", Vector3(1.26, 0.48, 0.028), Vector3(0.0, 0.28, -0.132), _mat_ribbed_steel)
+	# 2. Interactive Hinged Armored Steel Door Leaf (pivoting on West barrel hinges at X = -0.73, Z = -0.17)
+	_south_door_pivot = Node3D.new()
+	_south_door_pivot.name = "SouthDoorHingePivot"
+	_south_door_pivot.position = Vector3(-0.73, 0.0, -0.17)
+	door.add_child(_south_door_pivot)
+
+	var hinge_off: Vector3 = Vector3(0.73, 0.0, 0.17)
+	var leaf_iron_bolts: Array[Transform3D] = []
+	var leaf_brass_bolts: Array[Transform3D] = []
+
+	# Multi-Layer Armored Steel Door Leaf split cleanly around the 0.36m x 0.44m see-through viewport!
+	_add_mesh_box(_south_door_pivot, "DoorCorePlate_L", Vector3(0.51, 2.28, 0.085), Vector3(-0.435, 1.18, -0.075) + hinge_off, _mat_armor_door)
+	_add_mesh_box(_south_door_pivot, "DoorCorePlate_R", Vector3(0.51, 2.28, 0.085), Vector3(0.435, 1.18, -0.075) + hinge_off, _mat_armor_door)
+	_add_mesh_box(_south_door_pivot, "DoorCorePlate_B", Vector3(0.36, 1.46, 0.085), Vector3(0.0, 0.77, -0.075) + hinge_off, _mat_armor_door)
+	_add_mesh_box(_south_door_pivot, "DoorCorePlate_T", Vector3(0.36, 0.38, 0.085), Vector3(0.0, 2.13, -0.075) + hinge_off, _mat_armor_door)
+
+	# Outer raised armor perimeter stiles & rails on BOTH North (corridor) and South (workshop) faces
+	for face_z: float in [-0.125, -0.025]:
+		var ftag: String = "N" if face_z < -0.075 else "S"
+		_add_mesh_box(_south_door_pivot, "DoorStileL_%s" % ftag, Vector3(0.13, 2.26, 0.042), Vector3(-0.625, 1.18, face_z) + hinge_off, _mat_olive_door)
+		_add_mesh_box(_south_door_pivot, "DoorStileR_%s" % ftag, Vector3(0.13, 2.26, 0.042), Vector3(0.625, 1.18, face_z) + hinge_off, _mat_olive_door)
+		_add_mesh_box(_south_door_pivot, "DoorRailTop_%s" % ftag, Vector3(1.38, 0.14, 0.042), Vector3(0.0, 2.25, face_z) + hinge_off, _mat_olive_door)
+		_add_mesh_box(_south_door_pivot, "DoorRailMid_%s" % ftag, Vector3(1.16, 0.12, 0.036), Vector3(0.0, 1.24, face_z) + hinge_off, _mat_door_frame)
+		_add_mesh_box(_south_door_pivot, "DoorRailLow_%s" % ftag, Vector3(1.16, 0.09, 0.036), Vector3(0.0, 0.56, face_z) + hinge_off, _mat_door_frame)
+	# Riveted Ribbed / Corrugated Cast-Iron Kickplates at Bottom (both sides!)
+	_add_mesh_box(_south_door_pivot, "DoorRibbedKickPlate_N", Vector3(1.26, 0.48, 0.028), Vector3(0.0, 0.28, -0.132) + hinge_off, _mat_ribbed_steel)
+	_add_mesh_box(_south_door_pivot, "DoorRibbedKickPlate_S", Vector3(1.26, 0.48, 0.028), Vector3(0.0, 0.28, -0.018) + hinge_off, _mat_ribbed_steel)
 	for kx: float in [-0.56, -0.28, 0.0, 0.28, 0.56]:
-		_bolt_xf.append(Transform3D(rot_x90, Vector3(kx, 0.48, Z_CORRIDOR_END - 0.168)))
-		_bolt_xf.append(Transform3D(rot_x90, Vector3(kx, 0.10, Z_CORRIDOR_END - 0.168)))
+		leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(kx, 0.48, -0.148) + hinge_off))
+		leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(kx, 0.10, -0.148) + hinge_off))
 
 	# 3. 3 Oversized Heavy Cast-Iron Barrel Hinges + Horizontal Bolted Strap Plates (West Edge)
 	for hy: float in [0.40, 1.24, 2.04]:
@@ -1128,56 +1322,70 @@ func _build_south_entry_door() -> void:
 		_add_mesh_cyl(door, "BarrelHingeCapT_%d" % htag, 0.024, 0.022, Vector3(-0.73, hy + 0.09, -0.17), _mat_brass, Vector3.ZERO, 12)
 		_add_mesh_cyl(door, "BarrelHingeCapB_%d" % htag, 0.024, 0.022, Vector3(-0.73, hy - 0.09, -0.17), _mat_brass, Vector3.ZERO, 12)
 		_add_mesh_box(door, "HingeStrapJamb_%d" % htag, Vector3(0.14, 0.11, 0.026), Vector3(-0.82, hy, -0.242), _mat_door_frame)
-		_add_mesh_box(door, "HingeStrapLeaf_%d" % htag, Vector3(0.42, 0.095, 0.028), Vector3(-0.50, hy, -0.152), _mat_door_frame)
+		_add_mesh_box(_south_door_pivot, "HingeStrapLeaf_%d" % htag, Vector3(0.42, 0.095, 0.028), Vector3(-0.50, hy, -0.152) + hinge_off, _mat_door_frame)
 		for sbx: float in [-0.62, -0.48, -0.35]:
-			_bolt_xf.append(Transform3D(rot_x90, Vector3(sbx, hy, Z_CORRIDOR_END - 0.184)))
+			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(sbx, hy, -0.164) + hinge_off))
 
-	# 4. Recessed Wired-Glass Security Viewport with HOLLOW 4-Piece Bolted Steel Bezel, Security Grille & Warm Depth Cavity
-	_add_mesh_box(door, "ViewportBezelT", Vector3(0.48, 0.06, 0.055), Vector3(0.0, 1.97, -0.145), _mat_door_frame)
-	_add_mesh_box(door, "ViewportBezelB", Vector3(0.48, 0.06, 0.055), Vector3(0.0, 1.47, -0.145), _mat_door_frame)
-	_add_mesh_box(door, "ViewportBezelL", Vector3(0.06, 0.44, 0.055), Vector3(-0.21, 1.72, -0.145), _mat_door_frame)
-	_add_mesh_box(door, "ViewportBezelR", Vector3(0.06, 0.44, 0.055), Vector3(0.21, 1.72, -0.145), _mat_door_frame)
-	_add_mesh_box(door, "ViewportBackCavity", Vector3(0.36, 0.44, 0.014), Vector3(0.0, 1.72, -0.128), _mat_interior_amber_glow)
-	_add_mesh_box(door, "ViewportGlass", Vector3(0.36, 0.44, 0.014), Vector3(0.0, 1.72, -0.156), _mat_wire_glass)
-	# Crisscross bolted steel security grille bars cleanly proud in front of wired glass
-	for gvx: float in [-0.09, 0.09]:
-		_add_mesh_cyl(door, "GrilleBarV_%d" % int(gvx * 100.0), 0.0085, 0.45, Vector3(gvx, 1.72, -0.174), _mat_dark_steel, Vector3.ZERO, 8)
-	for ghy: float in [1.60, 1.84]:
-		_add_mesh_cyl(door, "GrilleBarH_%d" % int(ghy * 100.0), 0.0085, 0.38, Vector3(0.0, ghy, -0.174), _mat_dark_steel, Vector3(0.0, 0.0, 90.0), 8)
+	# 4. Recessed Wired-Glass Security Viewport (genuinely see-through into warm workshop!) + Both-Side Bezels & Grille
+	for vside: Array in [["N", -0.145], ["S", -0.005]]:
+		var vtag: String = str(vside[0])
+		var vz: float = float(vside[1])
+		_add_mesh_box(_south_door_pivot, "ViewportBezelT_%s" % vtag, Vector3(0.48, 0.06, 0.042), Vector3(0.0, 1.97, vz) + hinge_off, _mat_door_frame)
+		_add_mesh_box(_south_door_pivot, "ViewportBezelB_%s" % vtag, Vector3(0.48, 0.06, 0.042), Vector3(0.0, 1.47, vz) + hinge_off, _mat_door_frame)
+		_add_mesh_box(_south_door_pivot, "ViewportBezelL_%s" % vtag, Vector3(0.06, 0.44, 0.042), Vector3(-0.21, 1.72, vz) + hinge_off, _mat_door_frame)
+		_add_mesh_box(_south_door_pivot, "ViewportBezelR_%s" % vtag, Vector3(0.06, 0.44, 0.042), Vector3(0.21, 1.72, vz) + hinge_off, _mat_door_frame)
+	_add_mesh_box(_south_door_pivot, "ViewportGlass", Vector3(0.36, 0.44, 0.014), Vector3(0.0, 1.72, -0.075) + hinge_off, _mat_clear_wire_glass)
+	# Crisscross bolted steel security grille bars cleanly proud on both sides of the wired glass
+	for gz_off: float in [-0.158, 0.008]:
+		var gtag: String = "N" if gz_off < -0.05 else "S"
+		for gvx: float in [-0.09, 0.09]:
+			_add_mesh_cyl(_south_door_pivot, "GrilleBarV_%s_%d" % [gtag, int(gvx * 100.0)], 0.0085, 0.45, Vector3(gvx, 1.72, gz_off) + hinge_off, _mat_dark_steel, Vector3.ZERO, 8)
+		for ghy: float in [1.60, 1.84]:
+			_add_mesh_cyl(_south_door_pivot, "GrilleBarH_%s_%d" % [gtag, int(ghy * 100.0)], 0.0085, 0.38, Vector3(0.0, ghy, gz_off) + hinge_off, _mat_dark_steel, Vector3(0.0, 0.0, 90.0), 8)
 	for vbx: float in [-0.21, 0.0, 0.21]:
 		for vby: float in [1.47, 1.97]:
-			_bolt_xf.append(Transform3D(rot_x90, Vector3(vbx, vby, Z_CORRIDOR_END - 0.195)))
+			leaf_iron_bolts.append(Transform3D(rot_x90, Vector3(vbx, vby, -0.172) + hinge_off))
 
-	# 5. Industrial Lever Handle + Deadbolt Escutcheon + Secondary Locking Wheel
-	_add_mesh_box(door, "LockEscutcheonBack", Vector3(0.11, 0.34, 0.028), Vector3(0.54, 1.06, -0.148), _mat_door_frame)
-	_add_mesh_box(door, "LockEscutcheonBrass", Vector3(0.08, 0.28, 0.018), Vector3(0.54, 1.06, -0.165), _mat_brass)
-	_add_mesh_cyl(door, "DeadboltCylinder", 0.022, 0.032, Vector3(0.54, 1.14, -0.178), _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_cyl(door, "LeverSpindle", 0.020, 0.065, Vector3(0.54, 1.01, -0.192), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 12)
-	_add_mesh_box(door, "LeverGripArm", Vector3(0.19, 0.030, 0.030), Vector3(0.45, 1.01, -0.220), _mat_brass)
-	# Secondary Heavy Spoked Steel Locking Dogging Wheel (center-lower)
-	_add_mesh_cyl(door, "DoggingBoss", 0.065, 0.06, Vector3(0.0, 0.90, -0.145), _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 14)
+	# 5. Industrial Lever Handle + Deadbolt Escutcheon + Secondary Rotating Spoked Dogging Wheel (North & South!)
+	_add_mesh_box(_south_door_pivot, "LockEscutcheonBack", Vector3(0.11, 0.34, 0.028), Vector3(0.54, 1.06, -0.148) + hinge_off, _mat_door_frame)
+	_add_mesh_box(_south_door_pivot, "LockEscutcheonBrass", Vector3(0.08, 0.28, 0.018), Vector3(0.54, 1.06, -0.165) + hinge_off, _mat_brass)
+	_add_mesh_cyl(_south_door_pivot, "DeadboltCylinder", 0.022, 0.032, Vector3(0.54, 1.14, -0.178) + hinge_off, _mat_brass, Vector3(90.0, 0.0, 0.0), 12)
+	_add_mesh_cyl(_south_door_pivot, "LeverSpindle", 0.020, 0.22, Vector3(0.54, 1.01, -0.075) + hinge_off, _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 12)
+	_add_mesh_box(_south_door_pivot, "LeverGripArm", Vector3(0.19, 0.030, 0.030), Vector3(0.45, 1.01, -0.220) + hinge_off, _mat_brass)
+	# Workshop-side matching brass handle + escutcheon
+	_add_mesh_box(_south_door_pivot, "RearLockEscutcheonBack", Vector3(0.11, 0.34, 0.028), Vector3(0.54, 1.06, -0.002) + hinge_off, _mat_door_frame)
+	_add_mesh_box(_south_door_pivot, "RearLockEscutcheonBrass", Vector3(0.08, 0.28, 0.018), Vector3(0.54, 1.06, 0.015) + hinge_off, _mat_brass)
+	_add_mesh_box(_south_door_pivot, "RearLeverGripArm", Vector3(0.19, 0.030, 0.030), Vector3(0.45, 1.01, 0.055) + hinge_off, _mat_brass)
+
+	# Rotating Spoked Steel Locking Dogging Wheel (both North & South sides under _south_door_wheel_pivot!)
+	_south_door_wheel_pivot = Node3D.new()
+	_south_door_wheel_pivot.name = "SouthDoorWheelPivot"
+	_south_door_wheel_pivot.position = Vector3(0.0, 0.90, -0.075) + hinge_off
+	_south_door_pivot.add_child(_south_door_wheel_pivot)
+	_add_mesh_cyl(_south_door_wheel_pivot, "DoggingShaft", 0.048, 0.26, Vector3.ZERO, _mat_cast_iron, Vector3(90.0, 0.0, 0.0), 14)
 	var dw_tm: TorusMesh = TorusMesh.new()
 	dw_tm.inner_radius = 0.155
 	dw_tm.outer_radius = 0.185
 	dw_tm.rings = 24
 	dw_tm.ring_segments = 10
-	var dw_mi: MeshInstance3D = MeshInstance3D.new()
-	dw_mi.name = "SouthDoorDoggingWheel"
-	dw_mi.mesh = dw_tm
-	dw_mi.material_override = _mat_cast_iron
-	dw_mi.position = Vector3(0.0, 0.90, -0.205)
-	dw_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	door.add_child(dw_mi)
-	for sp_i: int in range(5):
-		var sa: float = TAU * float(sp_i) / 5.0
-		_add_mesh_box(door, "DogSpoke_%d" % sp_i, Vector3(0.16, 0.022, 0.022), Vector3(cos(sa) * 0.08, 0.90 + sin(sa) * 0.08, -0.205), _mat_cast_iron, Vector3(0.0, 0.0, rad_to_deg(sa)))
+	for w_z: Array in [["N", -0.130], ["S", 0.130]]:
+		var wtag: String = str(w_z[0])
+		var wz: float = float(w_z[1])
+		var dw_mi: MeshInstance3D = MeshInstance3D.new()
+		dw_mi.name = "SouthDoorDoggingWheel_%s" % wtag
+		dw_mi.mesh = dw_tm
+		dw_mi.material_override = _mat_cast_iron
+		dw_mi.position = Vector3(0.0, 0.0, wz)
+		dw_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		_south_door_wheel_pivot.add_child(dw_mi)
+		for sp_i: int in range(5):
+			var sa: float = TAU * float(sp_i) / 5.0
+			_add_mesh_box(_south_door_wheel_pivot, "DogSpoke_%s_%d" % [wtag, sp_i], Vector3(0.16, 0.022, 0.022), Vector3(cos(sa) * 0.08, sin(sa) * 0.08, wz), _mat_cast_iron, Vector3(0.0, 0.0, rad_to_deg(sa)))
 
-	# 6. Detailed Overhead Hydraulic Door Closer (Cast-Iron Cylinder + Scissor Elbow Arm + Frame Shoe)
-	_add_mesh_box(door, "CloserMountPlate", Vector3(0.36, 0.095, 0.022), Vector3(-0.32, 2.26, -0.148), _mat_door_frame)
-	_add_mesh_cyl(door, "CloserCylinder", 0.036, 0.28, Vector3(-0.32, 2.26, -0.188), _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 14)
-	_add_mesh_box(door, "CloserArmUpper", Vector3(0.32, 0.022, 0.022), Vector3(-0.18, 2.34, -0.215), _mat_dark_steel, Vector3(0.0, 24.0, 12.0))
-	_add_mesh_box(door, "CloserArmLower", Vector3(0.28, 0.020, 0.020), Vector3(-0.04, 2.42, -0.235), _mat_dark_steel, Vector3(0.0, -26.0, 8.0))
-	_add_mesh_box(door, "CloserHeaderShoe", Vector3(0.10, 0.05, 0.04), Vector3(0.08, 2.44, -0.248), _mat_cast_iron)
+	# 6. Overhead Hydraulic Door Closer Mount on Leaf & Header Shoe
+	_add_mesh_box(_south_door_pivot, "CloserMountPlate", Vector3(0.36, 0.095, 0.022), Vector3(-0.32, 2.26, -0.148) + hinge_off, _mat_door_frame)
+	_add_mesh_cyl(_south_door_pivot, "CloserCylinder", 0.036, 0.28, Vector3(-0.32, 2.26, -0.188) + hinge_off, _mat_cast_iron, Vector3(0.0, 0.0, 90.0), 14)
+	_add_mesh_box(door, "CloserHeaderShoe", Vector3(0.14, 0.06, 0.05), Vector3(0.08, 2.44, -0.248), _mat_cast_iron)
 
 	# 7. Illuminated Overhead НББ Caged Door-Status Pilot Lamps + East Interlock Keycard Box + Armored Conduits
 	var lamp_cage: Node3D = Node3D.new()
@@ -1188,7 +1396,6 @@ func _build_south_entry_door() -> void:
 	var sd_globe_amb: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#b87c14"), Color("#ffb000"), 1.15, 0.90)
 	_spawn_bulkhead_cage_lamp(lamp_cage, "SouthDoorPilotRedGLB", Vector3(-0.115, 0.0, 0.0), Vector3(0.0, 180.0, 0.0), Vector3(0.80, 0.80, 0.80), sd_globe_red)
 	_spawn_bulkhead_cage_lamp(lamp_cage, "SouthDoorPilotAmberGLB", Vector3(0.115, 0.0, 0.0), Vector3(0.0, 180.0, 0.0), Vector3(0.80, 0.80, 0.80), sd_globe_amb)
-	# Twin top-gland risers meeting a central cast-iron T-junction feeding into ceiling
 	for lx_p: float in [-0.115, 0.115]:
 		var ltag: String = "W" if lx_p < 0.0 else "E"
 		_add_mesh_cyl(lamp_cage, "PilotGlandStub_%s" % ltag, 0.010, 0.075, Vector3(lx_p, 0.148, -0.018), _mat_door_frame, Vector3.ZERO, 8)
@@ -1197,7 +1404,7 @@ func _build_south_entry_door() -> void:
 	_add_mesh_box(lamp_cage, "PilotTJunction", Vector3(0.056, 0.056, 0.044), Vector3(0.0, 0.185, -0.018), _mat_cast_iron)
 	_add_mesh_cyl(door, "PilotConduitUp", 0.014, 0.50, Vector3(0.0, 3.43, -0.020), _mat_door_frame, Vector3.ZERO, 10)
 
-	# East Interlock Control Box ("КПП-84") beside South door jamb (upgraded 2K slate/cast-iron + brass glands & U-clamps!)
+	# East Interlock Control Box ("КПП-84") beside South door jamb
 	var ilock: Node3D = Node3D.new()
 	ilock.name = "SouthDoorInterlockBox"
 	ilock.position = Vector3(1.24, 1.38, -0.08)
@@ -1215,10 +1422,358 @@ func _build_south_entry_door() -> void:
 	for icy: float in [0.58, 1.35, 2.02]:
 		_add_mesh_box(ilock, "InterlockClamp_%d" % int(icy * 100.0), Vector3(0.056, 0.026, 0.036), Vector3(0.08, icy, 0.042), _mat_cast_iron)
 
-	# 8. Flush Stamped Metal Elevation & Directional Plaques (Direction plaque on West flank clear of East interlock conduits!)
+	# 8. Flush Stamped Metal Plaques (leaf plaques mounted to _south_door_pivot with leaf-local brass rivets!)
 	_add_plaque_with_text(door, "CorridorElevationPlaque", Vector3(0.0, 2.66, -0.155), Vector3(0.0, 180.0, 0.0), 1.62, 0.28, "SECTOR 84  •  CORRIDOR", "КОРИДОР БЛОКА №4  •  ОТМ. +12.500", Color("#ffb000"), true)
-	_add_plaque_with_text(door, "SouthDoorLeafPlaque", Vector3(0.0, 2.12, -0.148), Vector3(0.0, 180.0, 0.0), 0.96, 0.18, "ГЕРМОДВЕРЬ  •  ЮГ-84", "ДОСТУП ПО ПРОПУСКАМ КГБ", Color("#e6dec3"), false)
 	_add_plaque_with_text(door, "DirectionPlaqueWest", Vector3(-1.44, 1.92, 0.02), Vector3(0.0, 180.0, 0.0), 0.78, 0.22, "МАШИННЫЙ ЗАЛ", "ТУРБИНА К-500  ↑", Color("#e6dec3"), false)
+
+	var leaf_plaque_pos_n: Vector3 = Vector3(0.0, 2.12, -0.148) + hinge_off
+	_add_plaque_with_text(_south_door_pivot, "SouthDoorLeafPlaque", leaf_plaque_pos_n, Vector3(0.0, 180.0, 0.0), 0.96, 0.18, "ГЕРМОДВЕРЬ  •  ЮГ-84", "МАСТЕРСКАЯ И СКЛАД ЗИП", Color("#e6dec3"), false, false)
+	var leaf_plaque_pos_s: Vector3 = Vector3(0.0, 2.12, -0.002) + hinge_off
+	_add_plaque_with_text(_south_door_pivot, "SouthDoorLeafPlaqueRear", leaf_plaque_pos_s, Vector3.ZERO, 0.96, 0.18, "ВЫХОД В КОРИДОР", "МАШИННЫЙ ЗАЛ  •  БЛОК №4", Color("#e6dec3"), false, false)
+	for sx_r: float in [-1.0, 1.0]:
+		for sy_r: float in [-1.0, 1.0]:
+			leaf_brass_bolts.append(Transform3D(rot_x90, leaf_plaque_pos_n + Vector3(sx_r * (0.48 - 0.018), sy_r * (0.09 - 0.018), -0.024)))
+			leaf_brass_bolts.append(Transform3D(rot_x90, leaf_plaque_pos_s + Vector3(sx_r * (0.48 - 0.018), sy_r * (0.09 - 0.018), 0.024)))
+
+	# Batch all leaf bolts directly under _south_door_pivot so they rotate cleanly with the door!
+	_spawn_local_bolt_mm(_south_door_pivot, "SouthDoorLeafIronBoltsMM", leaf_iron_bolts, _mat_cast_iron)
+	_spawn_local_bolt_mm(_south_door_pivot, "SouthDoorLeafBrassBoltsMM", leaf_brass_bolts, _mat_brass)
+
+	# 9. Analytical Jolt Leaf Proxy (AnimatableBody3D) + Layer-2 Wheel Body + Occluder + Spatial Audio
+	_south_door_collider = AnimatableBody3D.new()
+	_south_door_collider.name = "SouthDoorLeafBody"
+	_south_door_collider.sync_to_physics = false
+	_south_door_collider.collision_layer = (1 << 0) | (1 << 1)
+	_south_door_collider.collision_mask = 0
+	_south_door_pivot.add_child(_south_door_collider)
+	var door_cs: CollisionShape3D = CollisionShape3D.new()
+	door_cs.name = "SouthDoorLeafProxy"
+	var door_box: BoxShape3D = BoxShape3D.new()
+	door_box.size = Vector3(1.38, 2.28, 0.16)
+	door_cs.shape = door_box
+	door_cs.position = Vector3(0.0, 1.18, -0.075) + hinge_off
+	_south_door_collider.add_child(door_cs)
+	_proxy_count += 1
+	_add_box_occluder(_south_door_pivot, "SouthDoorLeafOccluder", Vector3(1.26, 2.16, 0.10), Vector3(0.0, 1.18, -0.075) + hinge_off)
+
+	_south_wheel_interact_body = StaticBody3D.new()
+	_south_wheel_interact_body.name = "SouthDoorWheelInteractBody"
+	_south_wheel_interact_body.collision_layer = (1 << 1)
+	_south_wheel_interact_body.collision_mask = 0
+	_south_door_wheel_pivot.add_child(_south_wheel_interact_body)
+	var wheel_cs: CollisionShape3D = CollisionShape3D.new()
+	wheel_cs.name = "SouthDoorWheelProxy"
+	var wheel_cyl: CylinderShape3D = CylinderShape3D.new()
+	wheel_cyl.radius = 0.22
+	wheel_cyl.height = 0.34
+	wheel_cs.shape = wheel_cyl
+	wheel_cs.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_south_wheel_interact_body.add_child(wheel_cs)
+	_proxy_count += 1
+
+	set_south_door_open_immediate(0.0)
+	_setup_south_door_audio(door)
+
+
+func _spawn_local_bolt_mm(parent: Node3D, mm_name: String, xfs: Array[Transform3D], mat: Material) -> void:
+	if xfs.is_empty():
+		return
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = mm_name
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cm: CylinderMesh = CylinderMesh.new()
+	cm.top_radius = 0.015
+	cm.bottom_radius = 0.015
+	cm.height = 0.022
+	cm.radial_segments = 6
+	mm.mesh = cm
+	mm.instance_count = xfs.size()
+	for i: int in range(xfs.size()):
+		mm.set_instance_transform(i, xfs[i])
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+	_bolt_count += xfs.size()
+
+
+func _setup_south_door_audio(door_root: Node3D) -> void:
+	if Engine.is_editor_hint():
+		return
+	_door_wheel_streams = _load_door_stream_pool(PATH_DOOR_WHEEL_SFX)
+	_door_unlatch_streams = _load_door_stream_pool(PATH_DOOR_UNLATCH_SFX)
+	_door_seal_hiss_streams = _load_door_stream_pool(PATH_DOOR_SEAL_HISS_SFX)
+	_door_slam_streams = _load_door_stream_pool(PATH_DOOR_SLAM_SFX)
+	_door_stop_streams = _load_door_stream_pool(PATH_DOOR_STOP_SFX)
+	_door_blocked_streams = _load_door_stream_pool(PATH_DOOR_BLOCKED_SFX)
+	_door_hinge_loop_stream = null
+	if ResourceLoader.exists(PATH_DOOR_HINGE_LOOP_SFX):
+		var hinge_s: AudioStream = load(PATH_DOOR_HINGE_LOOP_SFX) as AudioStream
+		if hinge_s is AudioStreamWAV:
+			(hinge_s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		_door_hinge_loop_stream = hinge_s
+
+	_door_sfx_poly = AudioStreamPolyphonic.new()
+	_door_sfx_poly.polyphony = 8
+	TurbineHallAudioRig3D.ensure_hall_reverb_bus()
+	var door_bus: StringName = (
+		TurbineHallAudioRig3D.BUS_TURBINE_HALL
+		if AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL) != -1
+		else &"Master"
+	)
+	_door_sfx_player = AudioStreamPlayer3D.new()
+	_door_sfx_player.name = "SouthDoorPolySFX"
+	_door_sfx_player.position = Vector3(0.0, 1.30, -0.10)
+	_door_sfx_player.stream = _door_sfx_poly
+	_door_sfx_player.bus = door_bus
+	_door_sfx_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	_door_sfx_player.unit_size = 3.2
+	_door_sfx_player.max_distance = 24.0
+	_door_sfx_player.volume_db = 0.0
+	door_root.add_child(_door_sfx_player)
+	if TurbineHallAudioRig3D.is_audio_playback_supported():
+		_door_sfx_player.play()
+
+	_door_hinge_player = AudioStreamPlayer3D.new()
+	_door_hinge_player.name = "SouthDoorHingeLoopSFX"
+	_door_hinge_player.position = Vector3(-0.73, 1.30, -0.17)
+	_door_hinge_player.stream = _door_hinge_loop_stream
+	_door_hinge_player.bus = door_bus
+	_door_hinge_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	_door_hinge_player.unit_size = 3.2
+	_door_hinge_player.max_distance = 24.0
+	_door_hinge_player.volume_db = -60.0
+	_door_hinge_player.autoplay = false
+	door_root.add_child(_door_hinge_player)
+	if TurbineHallAudioRig3D.is_audio_playback_supported() and _door_hinge_loop_stream != null:
+		_door_hinge_player.play()
+
+
+func _find_operator_player() -> CharacterBody3D:
+	var parent_node: Node = get_parent()
+	if parent_node != null:
+		var op: CharacterBody3D = parent_node.get_node_or_null("OperatorPlayer") as CharacterBody3D
+		if op != null:
+			return op
+	return null
+
+
+func _is_player_blocking_south_door_close() -> bool:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null:
+		return false
+	var p: Vector3 = op.global_position
+	return absf(p.x) < 0.92 and p.z > (Z_CORRIDOR_END - 1.55) and p.z < (Z_CORRIDOR_END + 0.65) and p.y < 2.55
+
+
+func _is_south_door_interact_target(obj: Object) -> bool:
+	if obj == null:
+		return false
+	return obj == _south_door_collider or obj == _south_wheel_interact_body
+
+
+func toggle_south_door() -> void:
+	if _south_door_pivot == null:
+		return
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_door_dragging = false
+
+	var opening: bool = _south_door_open_frac < 0.35
+	if not opening and _is_player_blocking_south_door_close():
+		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
+		var cur_deg: float = _south_door_pivot.rotation_degrees.y
+		var bump_deg: float = maxf(cur_deg - 4.5, 42.0)
+		_south_door_tween = create_tween()
+		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", bump_deg, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", cur_deg, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+
+	var target_frac: float = (SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG) if opening else 0.0
+	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac)
+	_south_door_open_frac = target_frac
+
+	_south_door_tween = create_tween()
+	if opening:
+		_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
+		_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
+		if _south_door_wheel_pivot != null:
+			_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_south_door_tween.parallel().tween_interval(0.10)
+			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
+		else:
+			_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
+		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+	else:
+		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
+		if _south_door_wheel_pivot != null:
+			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
+			_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+		else:
+			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _south_door_collider == null:
+		return
+
+	if event.is_action_pressed("interact"):
+		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
+		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
+			ray_pos = get_viewport().get_mouse_position()
+		if _is_south_door_interact_target(_raycast_south_door(ray_pos, SOUTH_DOOR_INTERACT_RANGE_M)):
+			toggle_south_door()
+			get_viewport().set_input_as_handled()
+			return
+
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var screen_pos: Vector2 = mb.position
+				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+					screen_pos = get_viewport().get_visible_rect().size * 0.5
+				if _is_south_door_interact_target(_raycast_south_door(screen_pos, SOUTH_DOOR_INTERACT_RANGE_M)):
+					_begin_south_door_drag()
+					get_viewport().set_input_as_handled()
+					return
+			elif _south_door_dragging:
+				_end_south_door_drag()
+				get_viewport().set_input_as_handled()
+				return
+	elif event is InputEventMouseMotion and _south_door_dragging:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_update_south_door_drag(mm.relative)
+		get_viewport().set_input_as_handled()
+
+
+func _raycast_south_door(screen_pos: Vector2, max_dist: float) -> Object:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	var world: World3D = get_world_3d()
+	if world == null:
+		return null
+	var ray_from: Vector3 = cam.project_ray_origin(screen_pos)
+	var ray_to: Vector3 = ray_from + cam.project_ray_normal(screen_pos) * max_dist
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	var op: CharacterBody3D = _find_operator_player()
+	if op != null:
+		query.exclude = [op.get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return null
+	return hit.get("collider")
+
+
+func _compute_south_door_open_screen_dir() -> Vector2:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null or _south_door_pivot == null:
+		return Vector2(-1.0, 0.0)
+	var open_world_dir: Vector3 = (-_south_door_pivot.global_transform.basis.z).normalized()
+	var cam_right: Vector3 = cam.global_transform.basis.x
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z
+	var right_dot: float = open_world_dir.dot(cam_right)
+	var push_dot: float = open_world_dir.dot(cam_fwd)
+	var dir2d: Vector2 = Vector2(right_dot, -push_dot)
+	if dir2d.length_squared() < 0.0001:
+		return Vector2(-1.0, 0.0)
+	return dir2d.normalized()
+
+
+func _begin_south_door_drag() -> void:
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_door_dragging = true
+	_drag_seal_hiss_armed = _south_door_open_frac <= 0.06
+	_south_door_drag_screen_dir = _compute_south_door_open_screen_dir()
+	_play_door_sfx_pool(_door_unlatch_streams, -4.0, _door_rng.randf_range(0.92, 1.02))
+
+
+func _update_south_door_drag(relative: Vector2) -> void:
+	var live_dir: Vector2 = _compute_south_door_open_screen_dir()
+	_south_door_drag_screen_dir = _south_door_drag_screen_dir.lerp(live_dir, 0.25).normalized()
+	var delta_frac: float = relative.dot(_south_door_drag_screen_dir) / SOUTH_DOOR_DRAG_PIXELS
+	var min_frac: float = 0.56 if (_is_player_blocking_south_door_close() and _south_door_open_frac >= 0.52) else 0.0
+	var prev_frac: float = _south_door_open_frac
+	_south_door_open_frac = clampf(_south_door_open_frac + delta_frac, min_frac, 1.0)
+	if _drag_seal_hiss_armed and prev_frac <= 0.06 and _south_door_open_frac > 0.06:
+		_drag_seal_hiss_armed = false
+		_play_door_sfx_pool(_door_wheel_streams, -3.5, 1.02)
+		_play_door_sfx_pool(_door_seal_hiss_streams, -4.5, _door_rng.randf_range(0.96, 1.05))
+	elif _south_door_open_frac <= 0.02:
+		_drag_seal_hiss_armed = true
+	if _south_door_pivot != null:
+		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac)
+	if _south_door_wheel_pivot != null:
+		var latch_t: float = clampf(_south_door_open_frac / 0.14, 0.0, 1.0)
+		_south_door_wheel_pivot.rotation_degrees.z = lerpf(0.0, 210.0, latch_t)
+
+
+func _end_south_door_drag() -> void:
+	_south_door_dragging = false
+	if _south_door_pivot == null:
+		return
+	var prev_frac: float = _south_door_open_frac
+	var target_frac: float = _south_door_open_frac
+	if _south_door_open_frac < 0.18:
+		target_frac = 0.0
+	elif _south_door_open_frac > 0.88:
+		target_frac = SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG
+	_south_door_open_frac = target_frac
+	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac)
+	_south_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.28)
+	if target_frac <= 0.01:
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
+	elif absf(target_frac - prev_frac) > 0.04:
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
+	if _south_door_wheel_pivot != null:
+		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
+		_south_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_south_wheel_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", wheel_target, 0.24)
+
+
+func _load_door_stream_pool(paths: Array[String]) -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for p: String in paths:
+		if not ResourceLoader.exists(p):
+			continue
+		var s: AudioStream = load(p) as AudioStream
+		if s != null:
+			out.append(s)
+	return out
+
+
+func _play_door_sfx_pool(pool: Array[AudioStream], vol_db: float, pitch_scale: float) -> void:
+	if pool.is_empty():
+		return
+	var clip: AudioStream = pool[_door_rng.randi_range(0, pool.size() - 1)]
+	_play_door_sfx(clip, vol_db, pitch_scale)
+
+
+func _play_door_sfx(stream: AudioStream, vol_db: float, pitch_scale: float) -> void:
+	if Engine.is_editor_hint() or stream == null or _door_sfx_player == null:
+		return
+	if not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	var bus_idx: int = AudioServer.get_bus_index(TurbineHallAudioRig3D.BUS_TURBINE_HALL)
+	if bus_idx != -1:
+		_door_sfx_player.bus = TurbineHallAudioRig3D.BUS_TURBINE_HALL
+	if not _door_sfx_player.playing:
+		_door_sfx_player.play()
+	var pb: AudioStreamPlaybackPolyphonic = _door_sfx_player.get_stream_playback() as AudioStreamPlaybackPolyphonic
+	if pb != null:
+		pb.play_stream(stream, 0.0, vol_db, pitch_scale)
 
 
 func _make_dosimeter_dial_texture(needle_frac: float) -> ImageTexture:
@@ -2397,6 +2952,7 @@ func _build_corridor_lighting_fixtures() -> void:
 	# Note: rotation_degrees.x = -90.0 + pitch_off -> NEGATIVE pitch_off tilts beam SOUTH (+Z), POSITIVE tilts beam NORTH (-Z)!
 	# [z, color_hex, energy, is_shadow_caster, is_flickering, pitch_offset_deg, spot_angle, bounce_e]
 	const WARM_CEILING_HEX: String = "#eda962"
+	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
 	var specs: Array[Array] = [
 		[48.35, WARM_CEILING_HEX, 14.5, false, false, -20.0, 62.0, 0.44],  # Dim warm pool grazing South Security Door in moody shadow
 		[43.40, WARM_CEILING_HEX, 13.5, false, false,   0.0, 62.0, 0.42],  # Moody mid-south dim warm pool
@@ -2408,7 +2964,7 @@ func _build_corridor_lighting_fixtures() -> void:
 	for i: int in range(specs.size()):
 		var fz: float = float(specs[i][0])
 		var col_hex: String = str(specs[i][1])
-		var base_e: float = float(specs[i][2])
+		var base_e: float = float(specs[i][2]) * 1.15
 		var cast_shad: bool = bool(specs[i][3])
 		var flickers: bool = bool(specs[i][4])
 		var pitch_off: float = float(specs[i][5])
@@ -2457,9 +3013,13 @@ func _build_corridor_lighting_fixtures() -> void:
 		spot.spot_attenuation = 1.68
 		spot.light_specular = 1.35
 		spot.light_volumetric_fog_energy = 1.15 if flickers else (1.35 if cast_shad else 1.05)
+		if louver_gobo != null:
+			spot.light_projector = louver_gobo
 		spot.shadow_enabled = cast_shad
 		if cast_shad:
 			spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
+			spot.light_size = 0.22
+			spot.shadow_blur = 1.35
 		spot.shadow_bias = 0.05
 		_apply_light_distance_fade(spot, 28.0, 8.0, 24.0 if cast_shad else -1.0)
 		unit.add_child(spot)

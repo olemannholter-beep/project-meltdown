@@ -34,8 +34,8 @@ const PLUG_DROP_DOLLY_MAX_DIST_M: float = 2.40
 
 const HALL_CLAMP_X_MIN: float = -9.2
 const HALL_CLAMP_X_MAX: float = 7.6
-const HALL_CLAMP_Z_MIN: float = -67.5
-const HALL_CLAMP_Z_MAX: float = -39.5
+const HALL_CLAMP_Z_MIN: float = -67.5 + RBMKRefuelState.HALL_Z_SHIFT
+const HALL_CLAMP_Z_MAX: float = -39.5 + RBMKRefuelState.HALL_Z_SHIFT
 
 const VIEWMODEL_WRENCH_POS: Vector3 = Vector3(0.24, -0.14, -0.92)
 const VIEWMODEL_WRENCH_ROT_DEG: Vector3 = Vector3(104.0, -18.0, 12.0)
@@ -177,6 +177,36 @@ func get_interact_targets() -> Dictionary:
 	}
 
 
+func get_dolly_node() -> Node3D:
+	return _dolly_node
+
+
+func get_wrench_node() -> Node3D:
+	return _wrench_node
+
+
+func get_dolly_world_position() -> Vector3:
+	if is_instance_valid(_dolly_node):
+		return _dolly_node.global_position if _dolly_node.is_inside_tree() else _dolly_node.position
+	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(1.52, 0.0, -0.78)
+
+
+func get_active_tool_world_position() -> Vector3:
+	if _state != null and (
+		_state.wrench_slotted
+		or _state.stage == RBMKRefuelState.Stage.CLOSEUP_REINSTALL_PLUG
+		or _state.stage == RBMKRefuelState.Stage.CLOSEUP_RELOCK_PLUG
+	):
+		if is_instance_valid(_channel_socket):
+			return _channel_socket.global_position if _channel_socket.is_inside_tree() else RBMKRefuelState.CHANNEL_24_41_WORLD
+	if is_instance_valid(_wrench_node) and (_state == null or not _state.wrench_equipped):
+		return _wrench_node.global_position if _wrench_node.is_inside_tree() else _wrench_node.position
+	var cam: Camera3D = _get_active_camera()
+	if cam != null and cam.is_inside_tree():
+		return cam.global_position + (-cam.global_transform.basis.z * 0.65)
+	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(0.0, 0.25, 0.0)
+
+
 func setup(
 	p_state: RBMKRefuelState,
 	p_channel_socket: ElenaChannelSocket3D,
@@ -244,7 +274,7 @@ func setup(
 	_dolly_bay_local_xf = _world_to_parent_local(_dolly_orig_parent, _dolly_bay_world_xf)
 
 	var open_local: Vector3 = _channel_socket.position if _channel_socket != null else Vector3(2.25, 0.0, 3.75)
-	var elena_world_xf: Transform3D = _elena_root.global_transform if (_elena_root != null and _elena_root.is_inside_tree()) else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -54.50))
+	var elena_world_xf: Transform3D = _elena_root.global_transform if (_elena_root != null and _elena_root.is_inside_tree()) else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -54.50 + RBMKRefuelState.HALL_Z_SHIFT))
 	var dolly_clear_elena_xf: Transform3D = Transform3D(
 		Basis.from_euler(Vector3(0.0, deg_to_rad(-40.0), 0.0)),
 		open_local + Vector3(1.52, 0.010, -0.78)

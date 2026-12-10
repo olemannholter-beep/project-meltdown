@@ -10,6 +10,9 @@ const PATH_FOG_SHADER: String = "res://shared/volumetrics/sector84_volumetric_fo
 const PATH_FOG_NOISE_3D: String = "res://shared/volumetrics/fog_noise_3d_64.png"
 const PATH_CLERESTORY_GOBO: String = "res://shared/volumetrics/soviet_clerestory_mullion_gobo_128.png"
 const PATH_STEAM_BILLOW_TEX: String = "res://shared/volumetrics/steam_billow_erosion_256.png"
+const PATH_LOUVER_GOBO: String = "res://shared/volumetrics/soviet_louver_fluorescent_gobo_256.png"
+const PATH_HIGHBAY_GOBO: String = "res://shared/volumetrics/soviet_highbay_cage_gobo_256.png"
+const PATH_DESK_IES_GOBO: String = "res://shared/volumetrics/soviet_desk_lamp_ies_256.png"
 
 # Visual Layer 2 (bit 1) dedicated to steam/vapor/dust particles.
 # Shadow-casting lights set shadow_caster_mask = NON_PARTICLE_SHADOW_CASTER_MASK (excludes Layer 2)
@@ -28,6 +31,18 @@ static func load_clerestory_gobo() -> Texture2D:
 
 static func load_steam_billow_tex() -> Texture2D:
 	return load(PATH_STEAM_BILLOW_TEX) as Texture2D
+
+
+static func load_louver_fluorescent_gobo() -> Texture2D:
+	return load(PATH_LOUVER_GOBO) as Texture2D
+
+
+static func load_highbay_cage_gobo() -> Texture2D:
+	return load(PATH_HIGHBAY_GOBO) as Texture2D
+
+
+static func load_desk_lamp_ies_gobo() -> Texture2D:
+	return load(PATH_DESK_IES_GOBO) as Texture2D
 
 
 static func create_fog_shader_material(

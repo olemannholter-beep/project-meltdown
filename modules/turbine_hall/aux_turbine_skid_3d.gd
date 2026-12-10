@@ -93,6 +93,7 @@ static var _dial_tex_cache: Dictionary = {}
 		_rebuild_if_ready()
 
 @export var rpm_phase_offset: float = 0.0
+@export var circuit_id: String = ""
 
 var _mat_concrete_plinth: Material
 var _mat_soviet_olive: ShaderMaterial
@@ -124,6 +125,7 @@ var _beacon_light: OmniLight3D
 var _gauge_needles: Array[Dictionary] = []
 
 var _elapsed_time: float = 0.0
+var _rpm_factor: float = 1.0
 var _proxy_count: int = 0
 var _bolt_count: int = 0
 
@@ -186,19 +188,22 @@ func _process(delta: float) -> void:
 
 	_elapsed_time += delta
 	var t: float = _elapsed_time + rpm_phase_offset
+	var powered: bool = circuit_id.is_empty() or GameState.is_circuit_powered(circuit_id)
+	var target_rpm: float = 1.0 if powered else 0.0
+	_rpm_factor = lerpf(_rpm_factor, target_rpm, clampf(delta * 1.8, 0.0, 1.0))
 
 	if _rotor_node != null:
 		var speed: float = 34.0 if skid_variant == SkidVariant.PTN_FEEDWATER_PUMP else 24.0
-		_rotor_node.rotation.z += delta * speed
+		_rotor_node.rotation.z += delta * speed * _rpm_factor
 
 	if _beacon_rotor != null:
-		var b_speed: float = 6.8 if GameState.is_redline() else 3.8
+		var b_speed: float = 9.5 if not powered else (6.8 if GameState.is_redline() else 3.8)
 		_beacon_rotor.rotation.y += delta * b_speed
 	if _beacon_light != null:
-		var pulse: float = 0.5 + 0.5 * sin(t * 4.8)
-		_beacon_light.light_energy = lerpf(1.4, 2.4, pulse)
+		var pulse: float = 0.5 + 0.5 * sin(t * (10.5 if not powered else 4.8))
+		_beacon_light.light_energy = lerpf(1.4, 3.2 if not powered else 2.4, pulse)
 		if _mat_beacon_core != null:
-			_mat_beacon_core.emission_energy_multiplier = lerpf(4.2, 7.2, pulse)
+			_mat_beacon_core.emission_energy_multiplier = lerpf(4.2, 8.8 if not powered else 7.2, pulse)
 
 	var temp_norm: float = clampf(
 		(GameState.core_temp - Sector84Types.AMBIENT_TEMP_C) / (Sector84Types.MELTDOWN_TEMP_C - Sector84Types.AMBIENT_TEMP_C),
@@ -214,13 +219,13 @@ func _process(delta: float) -> void:
 		var base_frac: float = float(entry["base_frac"])
 		var dyn: float = base_frac
 		if kind == "rpm":
-			dyn = clampf(0.56 + cool_norm * 0.28, 0.25, 0.92)
+			dyn = clampf(0.56 + cool_norm * 0.28, 0.25, 0.92) * _rpm_factor
 		elif kind == "press":
-			dyn = clampf(0.46 + temp_norm * 0.42, 0.15, 0.94)
+			dyn = clampf(0.46 + temp_norm * 0.42, 0.15, 0.94) * _rpm_factor
 		elif kind == "kv6":
-			dyn = clampf(0.62 + (GameState.facility_mw / Sector84Types.MAX_RAIL_MW) * 0.22, 0.20, 0.90)
+			dyn = clampf(0.62 + (GameState.facility_mw / Sector84Types.MAX_RAIL_MW) * 0.22, 0.20, 0.90) * _rpm_factor
 
-		var flutter: float = sin(t * 33.0 + float(gi) * 2.4) * 0.014 + cos(t * 67.0 + float(gi)) * 0.008
+		var flutter: float = (sin(t * 33.0 + float(gi) * 2.4) * 0.014 + cos(t * 67.0 + float(gi)) * 0.008) * maxf(_rpm_factor, 0.15)
 		var final_frac: float = clampf(dyn + flutter, 0.04, 0.96)
 		pivot.rotation_degrees.z = lerpf(125.0, -125.0, final_frac)
 
@@ -413,7 +418,7 @@ func _init_materials() -> void:
 	_mat_ceramic.metallic_specular = 0.65
 
 	_mat_alarm_red = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#6b1d17", 0.42, 0.24, 0.74, 0.64, world_base_y + 0.12, world_base_y + 2.35, 0.80, 0.62)
-	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.56, 0.16, 0.84, green_diff, green_nor, green_arm, world_base_y + 0.30, 3.0)
+	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.86, 0.08, 0.15, green_diff, green_nor, green_arm, world_base_y + 0.30, 3.0)
 	_mat_bakelite = _make_triplanar_pbr_mat("#141414", 1.4, 0.06, 0.26, blue_nor, 0.20)
 
 	_mat_fresnel_glass = StandardMaterial3D.new()

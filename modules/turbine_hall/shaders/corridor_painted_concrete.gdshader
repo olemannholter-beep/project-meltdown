@@ -130,7 +130,9 @@ void fragment() {
 	// Logically anchored physical wear zones gated by irregular horizontal clusters (~65-75% edges cleanly intact!)
 	float horiz_coord = is_x ? v_world_pos.z : v_world_pos.x;
 	float curv = length(dFdx(wn)) + length(dFdy(wn));
-	float corner_edge = smoothstep(0.010, 0.075, curv);
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float edge_fade = 1.0 - smoothstep(4.0, 14.0, cam_dist);
+	float corner_edge = smoothstep(0.035, 0.14, curv) * edge_fade;
 	// Structural corridor pilaster bay seams (~every 4.0m along Z & doorways)
 	float bay_dist = abs(fract((v_world_pos.z + 2.0) * 0.25) - 0.5) * 4.0;
 	float pilaster_seam = (1.0 - smoothstep(0.14, 0.42, bay_dist)) * (1.0 - awn.y) * 0.36;
@@ -185,10 +187,9 @@ void fragment() {
 	vec3 col = mix(intact_col, exposed_plaster, chip_mask);
 	float rough = mix(intact_rough, 0.88, chip_mask);
 
-	// Subtle clamped 0.5mm paint-flake step-edge normal relief (ZERO glowing white wave outline!)
+	// Smooth base normal without unstable dFdx/dFdy mask step derivatives that shimmer while moving
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
-	vec2 step_grad = clamp(vec2(dFdx(chip_mask), dFdy(chip_mask)), vec2(-0.35), vec2(0.35));
-	NORMAL = normalize(view_n + vec3(-step_grad.x, -step_grad.y, 0.0) * 0.42);
+	NORMAL = view_n;
 
 	// Crisp localized rising damp tide line at floor baseboard ONLY (Y < damp_height — ZERO mid-wall fog!)
 	float damp_edge_n = fbm4_jagged(vec2(horiz_coord * 1.8, v_world_pos.y * 2.2) + vec2(4.3, -2.1));

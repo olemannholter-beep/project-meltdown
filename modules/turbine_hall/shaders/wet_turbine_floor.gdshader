@@ -152,9 +152,11 @@ void fragment() {
 	final_albedo += petrol_tint * oil_slick_mask * (0.28 + 0.72 * fresnel);
 	final_albedo = max(final_albedo, vec3(0.0045, 0.0050, 0.0056));
 
-	// Roughness: ~0.74-0.92 dry concrete w/ soot & spall breakup, 0.38-0.48 damp capillary rim, 0.035 oily water film
+	// Roughness: ~0.74-0.92 dry concrete w/ soot & spall breakup, 0.34-0.48 worn epoxy sheen, 0.38-0.48 damp capillary rim, 0.035 oily water film
+	float dry_sheen = smoothstep(0.44, 0.74, n_medium * 0.55 + pn_hi.r * 0.25 + (1.0 - arm.g) * 0.30) * (1.0 - joint_line) * (1.0 - joint_spall * 0.85);
 	float dry_r = clamp(mix(dry_roughness - 0.10, dry_roughness + 0.08, arm.g), 0.74, 0.92);
-	dry_r = mix(dry_r, clamp(dry_r - 0.09, 0.74, 0.86), dry_soot_stain * 0.65);
+	dry_r = mix(dry_r, mix(0.34, 0.48, arm.g), dry_sheen * 0.72);
+	dry_r = mix(dry_r, clamp(dry_r - 0.09, 0.62, 0.86), dry_soot_stain * 0.65);
 	dry_r = mix(dry_r, 0.92, joint_spall * 0.75);
 	dry_r = mix(dry_r, 0.72, stripe_mask * 0.55);
 	float damp_r = mix(dry_r, 0.42, damp_mask);
@@ -190,7 +192,8 @@ void fragment() {
 	float ripple_depth = clamp(length(rip) * 0.45 * ripple_strength, 0.0, 0.32);
 	float final_nrm_depth = mix(damp_nrm_depth, 0.08 + ripple_depth, norm_flat);
 
-	float damp_spec = mix(0.42, 0.54, damp_mask) - capillary_rim * 0.06;
+	float base_spec = mix(0.42, 0.58, dry_sheen * 0.72);
+	float damp_spec = mix(base_spec, 0.58, damp_mask) - capillary_rim * 0.06;
 	float final_spec = mix(damp_spec, 0.80 + oil_slick_mask * 0.12, puddle_mask);
 
 	ALBEDO = final_albedo;

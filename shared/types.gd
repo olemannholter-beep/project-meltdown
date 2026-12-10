@@ -27,6 +27,14 @@ enum AlertLevel {
 	MELTDOWN,
 }
 
+enum FuseState {
+	INTACT = 0,
+	BLOWN = 1,
+	EMPTY = 2,
+}
+
+const FUSE_CIRCUITS: Array[String] = ["ptn1", "ptn2", "k500", "tgsn", "rzm_crane"]
+
 const SAFE_MW_LIMIT: float = 100.0
 const MAX_REDLINE_MW: float = 180.0
 const MIN_RAIL_MW: float = 0.0

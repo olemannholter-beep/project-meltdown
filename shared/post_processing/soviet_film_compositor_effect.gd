@@ -16,6 +16,7 @@ extends CompositorEffect
 @export_range(0.0, 0.6, 0.01) var vignette_strength: float = 0.18
 @export_range(0.0, 1.5, 0.05) var ca_max_px: float = 0.50
 @export_range(0.0, 1.0, 0.01) var radiation_level: float = 0.0
+@export_range(0.0, 1.0, 0.01) var halation_strength: float = 0.38
 @export var time_sec: float = 0.0
 
 var _rd: RenderingDevice = null
@@ -45,6 +46,10 @@ layout(push_constant, std430) uniform Params {
 	float vignette_strength;
 	float ca_max_px;
 	float radiation_level;
+	float halation_strength;
+	float _pad0;
+	float _pad1;
+	float _pad2;
 } params;
 
 float hash12(vec2 p) {
@@ -86,6 +91,31 @@ void main() {
 		float b_ch = max(textureLod(src_color, clamp(uv - ca_uv, vec2(0.0), vec2(1.0)), 0.0).b, 0.0);
 		c_center.r = r_ch;
 		c_center.b = b_ch;
+	}
+
+	// 1B. 35mm Red-Orange Film Halation strictly around HDR highlights (> 1.45)
+	if (params.halation_strength > 0.001) {
+		float res_scale = params.resolution.y / 1080.0;
+		float r1 = 5.5 * res_scale;
+		float r2 = 14.5 * res_scale;
+		float hal_acc = 0.0;
+		const float PI_OVER_4 = 0.78539816339;
+		for (int hi = 0; hi < 8; hi++) {
+			float a1 = float(hi) * PI_OVER_4;
+			vec2 o1 = vec2(cos(a1), sin(a1)) * (r1 * inv_res);
+			vec3 s1 = max(textureLod(src_color, clamp(uv + o1, vec2(0.0), vec2(1.0)), 0.0).rgb, vec3(0.0));
+			float sl1 = dot(s1, vec3(0.2126, 0.7152, 0.0722));
+			float ex1 = max(sl1 - 1.20, 0.0);
+			hal_acc += (ex1 / (1.0 + ex1 * 0.28)) * (0.65 / 8.0);
+
+			float a2 = (float(hi) + 0.5) * PI_OVER_4;
+			vec2 o2 = vec2(cos(a2), sin(a2)) * (r2 * inv_res);
+			vec3 s2 = max(textureLod(src_color, clamp(uv + o2, vec2(0.0), vec2(1.0)), 0.0).rgb, vec3(0.0));
+			float sl2 = dot(s2, vec3(0.2126, 0.7152, 0.0722));
+			float ex2 = max(sl2 - 1.20, 0.0);
+			hal_acc += (ex2 / (1.0 + ex2 * 0.28)) * (0.35 / 8.0);
+		}
+		c_center += vec3(1.0, 0.20, 0.035) * (hal_acc * params.halation_strength);
 	}
 
 	// 2. 5-tap AMD FidelityFX-style Contrast-Adaptive Sharpening in perceptual space (zero bright-edge ringing!)
@@ -369,6 +399,10 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		vignette_strength,
 		ca_max_px,
 		radiation_level,
+		halation_strength,
+		0.0,
+		0.0,
+		0.0,
 	]).to_byte_array()
 
 	var copy_push: PackedByteArray = PackedFloat32Array([
