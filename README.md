@@ -4,19 +4,27 @@
 
 > *"A Soviet reactor cannot fail. Any anomaly is Western disinformation."*
 
-![Sector 84 — Night Shift](docs/screenshots/approach_hallway.jpg)
+![Control Room A — Sector 84](docs/screenshots/control_room_cinematic.jpg)
 
 ---
 
-### The Night Shift, 1984
+### 00:00 — The Shift Begins
 
-At 00:00, the blast doors seal behind you beneath **People's Automated Nuclear Plant No. 4**. The outgoing operator signs the logbook without meeting your eyes and disappears down the corridor. Until dawn, **Sector 84** is yours alone.
+At midnight, the blast doors lock behind you beneath **People's Automated Nuclear Plant No. 4**. The outgoing operator signs the logbook without meeting your eyes, pockets his dosimeter, and leaves you alone inside **Sector 84** until dawn.
 
-Nothing down here fails politely. When the lights begin to dim or a crimson beacon starts sweeping through the dark, nobody is coming to help you. The terminal denies anything is wrong—and not every order coming off the printer belongs to Moscow.
+Nothing down here fails politely. When the lights begin to dim or a crimson beacon starts sweeping through the dark, nobody from Moscow is coming down the lift. The mainframe insists the core is exemplary—and not every order chattering off the printer belongs to the Ministry.
 
 ---
 
-### The Machine Hall
+### Floor 1 — The Velvet Checkpoint
+
+![Security Lobby — Sector 84](docs/screenshots/lobby_cinematic.jpg)
+
+Terrazzo floors, brass chandeliers, and crimson banners proclaim an exemplary nuclear facility—right beneath a safety counter whose `0000` flip-digits have been hastily taped over with a paper note reading **`9999`**. Smile for KGB Camera #06 and keep walking.
+
+---
+
+### Basement B1 — The Machine Hall
 
 ![The Machine Hall — Sector 84](docs/screenshots/turbine_hall_cinematic.jpg)
 
@@ -24,30 +32,30 @@ Fifty meters of screaming steel, oil-slicked concrete, and pressurized steam ble
 
 ---
 
-### The Service Lift
-
-![The Service Lift — Sector 84](docs/screenshots/service_lift.jpg)
-
-Halfway down the long radiation corridor, a steel service lift waits with its doors half-lit in the dark. The battered panel lists floors above you—**Lobby**, **Control Room A**, and a **Server Room** sealed behind Clearance Level 3.
-
----
-
-### The Central Hall
+### Basement B1 — The Central Hall
 
 ![The Central Hall — Sector 84](docs/screenshots/reactor_hall_cinematic.jpg)
 
-Beyond the radiation airlock, the turbine roar dies behind twin steel doors. Only sealed iron caps lie between your boots and what burns beneath the concrete—while a quiet blue light glows from the water to the east.
-
-> *"Maintain full output. Report all unauthorized correspondence. Morale is mandatory."* — **Sector 84 Directorate**
+Beyond the radiation airlock, the turbine roar dies behind twin steel doors. Only sealed iron caps lie between your boots and what burns beneath the concrete—while a quiet blue glow rises from the water to the east.
 
 ---
 
-### What to Expect
+### Floor 3 — The Heart of K.O.M.R.A.D.-84
 
-- **Zero HUD. All Hardware.** Every switch, valve wheel, dial, lever, and sheet of paper exists physically in the world around you.
-- **Alone in the Dark.** Explore dim corridors and cavernous subterranean halls lit only by dying sodium fixtures, crimson warning beacons, and the beam in your hand.
-- **Trust Nothing at Face Value.** When official dispatches contradict what your own eyes can see, you decide what to follow.
-- **Tactile 1984 Atmosphere.** Moody shadows, drifting steam, heavy steel doors, and reactive industrial soundscapes across every hall.
+![K.O.M.R.A.D.-84 Neural Mainframe — Sector 84](docs/screenshots/server_room_mainframe.jpg)
+
+Sealed behind Clearance Level 3, a cathedral of steel racks and braided cables pulses in emerald phosphor. Whatever alarms are ringing downstairs, the mainframe already has an answer ready: *there is no graphite on the roof*.
+
+> *"DAYS WITHOUT NUCLEAR INCIDENT: 9999\*  — \*Reset key held by KGB Dept. 4. Maintain full output. Morale is mandatory."*
+
+---
+
+### Inside Sector 84
+
+- **Zero HUD. All Hardware.** Every switch, valve wheel, Bakelite clutch, dial, and sheet of tractor-feed paper exists physically in the world around you.
+- **Four Floors Beneath One Lift.** Ride the heavy service elevator between the **Basement Halls**, **Security Lobby**, **Control Room A**, and the restricted **K.O.M.R.A.D.-84 Server Room**.
+- **Live Surveillance & Hard Choices.** Watch every hall on the 8-monitor CCTV wall, redistribute dying megawatts across the grid, and decide which dispatches to stamp or shred.
+- **Tactile 1984 Paranoia.** Dark shadows, drifting steam, heavy steel bulkheads, and a machine that calls emergencies *"propaganda."*
 
 ---
 

@@ -75,6 +75,9 @@ var _qa_batch3_shots: bool = false
 var _qa_batch4_shots: bool = false
 var _qa_batch5_shots: bool = false
 var _qa_batch6_shots: bool = false
+var _qa_server_room_shots: bool = false
+var _qa_control_room_shots: bool = false
+var _qa_lobby_shots: bool = false
 var _fuse_carry_ctrl: FuseCarryController3D = null
 var _fuse_debug_menu: FuseDebugMenu = null
 var _qa_stage: int = 0
@@ -106,7 +109,10 @@ func _ready() -> void:
 	_qa_batch4_shots = user_args.has("--qa-batch4-shots") or sys_args.has("--qa-batch4-shots")
 	_qa_batch5_shots = user_args.has("--qa-batch5-shots") or sys_args.has("--qa-batch5-shots")
 	_qa_batch6_shots = user_args.has("--qa-batch6-shots") or sys_args.has("--qa-batch6-shots")
-	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots:
+	_qa_server_room_shots = user_args.has("--qa-server-room-shots") or sys_args.has("--qa-server-room-shots")
+	_qa_control_room_shots = user_args.has("--qa-control-room-shots") or sys_args.has("--qa-control-room-shots")
+	_qa_lobby_shots = user_args.has("--qa-lobby-shots") or sys_args.has("--qa-lobby-shots")
+	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots:
 		_qa_mode = true
 	if _qa_mode or _qa_elevator_test:
 		GameState.qa_smoke_mode = true
@@ -168,6 +174,12 @@ func _ready() -> void:
 			_configure_qa_batch5_shots()
 		elif _qa_batch6_shots:
 			_configure_qa_batch6_shots()
+		elif _qa_server_room_shots:
+			_configure_qa_server_room_shots()
+		elif _qa_control_room_shots:
+			_configure_qa_control_room_shots()
+		elif _qa_lobby_shots:
+			_configure_qa_lobby_shots()
 		else:
 			_configure_qa_camera_shots()
 	else:
@@ -2426,6 +2438,294 @@ func _configure_qa_batch6_shots() -> void:
 			"elev_floor": 0,
 			"elev_doors": 1.0,
 			"delay_sec": 0.20,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_server_room_shots() -> void:
+	_qa_stage = 0
+	_qa_warmup = 0
+	_qa_delay_acc = 0.0
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/server_room_01_elevator_reveal.png",
+			"pos": Vector3(1.65, 16.55, -40.00),
+			"target": Vector3(-8.60, 17.35, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/server_room_02_core_monolith_closeup.png",
+			"pos": Vector3(-4.80, 16.95, -38.80),
+			"target": Vector3(-8.60, 17.55, -40.00),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_03_techno_nest_overhead.png",
+			"pos": Vector3(-3.60, 16.20, -40.00),
+			"target": Vector3(-9.20, 19.25, -40.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_04_tape_racks_and_floor_trench.png",
+			"pos": Vector3(-8.60, 16.55, -34.60),
+			"target": Vector3(-12.60, 16.45, -43.50),
+			"fov": 66.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_05_diagnostic_console_crts.png",
+			"pos": Vector3(-6.35, 16.62, -40.80),
+			"target": Vector3(-5.15, 16.18, -42.20),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_06_cryo_chiller_rear_core.png",
+			"pos": Vector3(-4.85, 16.45, -45.65),
+			"target": Vector3(-2.35, 16.10, -45.25),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_07_wide_chamber_overview.png",
+			"pos": Vector3(-2.45, 19.20, -33.90),
+			"target": Vector3(-9.60, 16.80, -41.00),
+			"fov": 78.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/server_room_08_reverse_to_elevator.png",
+			"pos": Vector3(-11.40, 17.05, -43.00),
+			"target": Vector3(1.20, 16.55, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_control_room_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/control_room_01_vestibule_entry.png",
+			"pos": Vector3(1.55, 11.65, -40.00),
+			"target": Vector3(-11.50, 11.55, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_02_cctv_wall_wide.png",
+			"pos": Vector3(-5.80, 12.15, -40.20),
+			"target": Vector3(-8.55, 11.75, -46.15),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_03_cctv_wall_closeup.png",
+			"pos": Vector3(-7.30, 11.85, -43.55),
+			"target": Vector3(-7.30, 11.82, -46.15),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_04_reactor_console_panels.png",
+			"pos": Vector3(-9.25, 11.65, -39.45),
+			"target": Vector3(-11.15, 11.05, -40.10),
+			"fov": 60.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_05_west_mimic_wall.png",
+			"pos": Vector3(-7.80, 11.85, -40.00),
+			"target": Vector3(-14.30, 11.85, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_06_wing_console_and_cctv_diag.png",
+			"pos": Vector3(-8.40, 11.65, -36.10),
+			"target": Vector3(-10.10, 11.65, -44.20),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_07_wide_room_overview.png",
+			"pos": Vector3(-2.35, 13.55, -33.90),
+			"target": Vector3(-10.60, 11.45, -41.50),
+			"fov": 78.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+		{
+			"file": "res://.qa_shots/control_room_08_reverse_to_elevator.png",
+			"pos": Vector3(-8.60, 11.75, -43.00),
+			"target": Vector3(1.50, 11.55, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.30,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_lobby_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/lobby_01_vestibule_elevator_entry.png",
+			"pos": Vector3(1.55, 6.65, -40.00),
+			"target": Vector3(-13.50, 6.60, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_02_security_booth_closeup.png",
+			"pos": Vector3(-6.20, 6.62, -41.10),
+			"target": Vector3(-7.80, 6.45, -44.60),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_03_turnstile_checkpoint_line.png",
+			"pos": Vector3(-4.60, 6.50, -38.60),
+			"target": Vector3(-8.40, 6.05, -41.40),
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_04_west_main_entrance_portal.png",
+			"pos": Vector3(-9.40, 6.72, -40.00),
+			"target": Vector3(-14.55, 6.85, -40.00),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_05_south_waiting_lounge_honor_board.png",
+			"pos": Vector3(-8.10, 6.68, -38.40),
+			"target": Vector3(-8.10, 6.45, -33.50),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_06_chandeliers_and_coffered_ceiling.png",
+			"pos": Vector3(-6.45, 6.22, -35.65),
+			"target": Vector3(-9.80, 8.20, -42.60),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_07_wide_lobby_overview.png",
+			"pos": Vector3(-2.35, 8.45, -33.90),
+			"target": Vector3(-10.50, 6.35, -41.20),
+			"fov": 78.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
+		},
+		{
+			"file": "res://.qa_shots/lobby_08_reverse_to_elevator.png",
+			"pos": Vector3(-11.20, 6.68, -40.00),
+			"target": Vector3(1.80, 6.55, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.25,
 		},
 	]
 	if _qa_shots.size() > 0:

@@ -56,6 +56,9 @@ const PATH_ELEV_LANDING_PORTAL_GLB: String = "res://assets/models/shared/soviet_
 const PATH_ELEV_DOOR_LEAF_GLB: String = "res://assets/models/shared/soviet_elevator_sliding_door_leaf.glb"
 const PATH_ELEV_CAB_INTERIOR_GLB: String = "res://assets/models/shared/soviet_elevator_cab_interior.glb"
 const PATH_ELEV_CAB_CONSOLE_GLB: String = "res://assets/models/shared/soviet_elevator_cab_console.glb"
+const PATH_SERVER_ROOM_SCENE: String = "res://modules/server_room/KomradServerRoom3D.tscn"
+const PATH_CONTROL_ROOM_SCENE: String = "res://modules/control_room/ControlRoomA3D.tscn"
+const PATH_LOBBY_SCENE: String = "res://modules/lobby/LobbyFloor13D.tscn"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
 const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
@@ -106,7 +109,7 @@ const FLOOR_DEFS: Array[Dictionary] = [
 		"y": 5.00,
 		"short": "FLOOR 1",
 		"title": "FLOOR 1  -  LOBBY",
-		"sub": "TEST ROOM",
+		"sub": "MINATOM-84 LOBBY",
 		"full_name": "Floor 1 Lobby",
 		"req_clearance": 1,
 		"build_room": true,
@@ -117,7 +120,7 @@ const FLOOR_DEFS: Array[Dictionary] = [
 		"y": 10.00,
 		"short": "FLOOR 2",
 		"title": "FLOOR 2  -  CONTROL ROOM A",
-		"sub": "TEST ROOM",
+		"sub": "БЩУ-4 CONTROL",
 		"full_name": "Floor 2 Control Room A",
 		"req_clearance": 1,
 		"build_room": true,
@@ -1144,9 +1147,36 @@ func _build_landings_and_test_rooms() -> void:
 			Vector3(0.0, -0.088, 0.060)
 		)
 
-		# Simple Empty Concrete Test Rooms on Floors 1, 2, 3 (no extra furniture/props)
+		# Floor 1 = Retro-Soviet Lobby; Floor 2 = Control Room A (БЩУ-4); Floor 3 = K.O.M.R.A.D.-84 Server Room
 		if bool(fdef["build_room"]):
-			_build_simple_test_room(fi, fdef)
+			var floor_scene_path: String = ""
+			var floor_node_name: String = ""
+			if fi == 1:
+				floor_scene_path = PATH_LOBBY_SCENE
+				floor_node_name = "LobbyFloor13D"
+			elif fi == 2:
+				floor_scene_path = PATH_CONTROL_ROOM_SCENE
+				floor_node_name = "ControlRoomA3D"
+			elif fi == 3:
+				floor_scene_path = PATH_SERVER_ROOM_SCENE
+				floor_node_name = "KomradServerRoom3D"
+			if not floor_scene_path.is_empty() and ResourceLoader.exists(floor_scene_path):
+				var floor_ps: PackedScene = load(floor_scene_path) as PackedScene
+				if floor_ps != null:
+					var floor_inst: Node3D = floor_ps.instantiate() as Node3D
+					floor_inst.name = floor_node_name
+					landing.add_child(floor_inst)
+					if floor_inst.has_method("get_collision_proxy_count"):
+						_proxy_count += int(floor_inst.call("get_collision_proxy_count"))
+					if floor_inst.has_method("get_facility_lights"):
+						var floor_lights: Array = floor_inst.call("get_facility_lights") as Array
+						for l_item: Variant in floor_lights:
+							if l_item is Dictionary:
+								_facility_lights.append(l_item as Dictionary)
+				else:
+					_build_simple_test_room(fi, fdef)
+			else:
+				_build_simple_test_room(fi, fdef)
 
 
 func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:

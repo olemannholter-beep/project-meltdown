@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/server_room/komrad_server_room_3d.gd" id="1_srv"]
+
+[node name="KomradServerRoom3D" type="Node3D"]
+script = ExtResource("1_srv")
