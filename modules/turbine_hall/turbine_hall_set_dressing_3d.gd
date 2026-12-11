@@ -88,6 +88,7 @@ func _exit_tree() -> void:
 			qm.emission_texture = null
 	_owned_quad_mats.clear()
 	_procedural_textures.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -107,6 +108,10 @@ func _ready() -> void:
 	_build_wall_cable_trays_and_hv_drop()
 	_build_grounded_maintenance_clutter()
 	_flush_batched_hex_bolts()
+
+	var empty_excl: Array[Node] = []
+	Sector84MeshBatcher.batch_static_primitives(self, empty_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
 func get_collision_proxy_count() -> int:

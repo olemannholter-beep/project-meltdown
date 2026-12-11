@@ -90,6 +90,13 @@ var _steady_fps_sampled: bool = false
 var _steady_fps: float = 0.0
 var _steady_frames: int = 0
 var _steady_time_acc: float = 0.0
+var _b1_zone_nodes: Dictionary = {}        # String zone_id -> Array[Node3D]
+var _b1_zone_visible: Dictionary = {}      # String zone_id -> bool
+var _cctv_capture_zones: PackedStringArray = PackedStringArray()
+var _last_cam_floor: int = 0
+var _b1_occluders: Array[OccluderInstance3D] = []
+var _facility_occluders_root: Node3D = null
+var _occluders_visible_state: bool = true
 
 
 func _ready() -> void:
@@ -126,6 +133,9 @@ func _ready() -> void:
 	_orient_clerestory_sun()
 	_build_hall_lighting_rig()
 	_connect_power_signals()
+	_build_facility_occluders()
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+	_init_floor_culling_nodes()
 
 	if audio_rig != null and steam_plumes != null:
 		audio_rig.setup_hall_audio(k500_turbine, steam_plumes.get_plume_positions(), steam_plumes)
@@ -192,6 +202,11 @@ func _ready() -> void:
 			entry_camera.look_at(Vector3(0.8, 2.45, 3.0), Vector3.UP)
 
 	_physicalize_painted_signage_labels(self)
+	_update_floor_culling()
+
+
+func physicalize_subtree_signage(root_node: Node) -> void:
+	_physicalize_painted_signage_labels(root_node)
 
 
 func _physicalize_painted_signage_labels(root_node: Node) -> void:
@@ -233,6 +248,7 @@ func _physicalize_painted_signage_labels(root_node: Node) -> void:
 
 func _process(delta: float) -> void:
 	_time_acc += delta
+	_update_floor_culling()
 	_update_dynamic_facility_lighting(delta)
 	_update_soviet_film_post_fx(delta)
 
@@ -405,6 +421,14 @@ func _exit_tree() -> void:
 	_godray_materials.clear()
 	_fog_materials.clear()
 	_sump_fog_materials.clear()
+	for occ: OccluderInstance3D in _b1_occluders:
+		if is_instance_valid(occ):
+			occ.occluder = null
+	_b1_occluders.clear()
+	_b1_zone_nodes.clear()
+	_b1_zone_visible.clear()
+	_cctv_capture_zones = PackedStringArray()
+	_facility_occluders_root = null
 	_catwalk_sconce_entries.clear()
 	_catwalk_fl_rigs.clear()
 	_fuse_carry_ctrl = null
@@ -480,6 +504,8 @@ func _update_dynamic_facility_lighting(delta: float) -> void:
 
 	if is_instance_valid(tripod_lamp):
 		tripod_lamp.set_power_scale(sodium_scale * 1.95)
+	if elevator != null and elevator.has_method("apply_facility_power_scale"):
+		elevator.call("apply_facility_power_scale", sodium_scale)
 
 	# Keep subtle sump-drain cool ambient lift tied to facility power so blackouts drop to true darkness
 	var sump_em_scale: float = clampf(sodium_scale, 0.06, 1.0)
@@ -654,6 +680,13 @@ func _build_hall_lighting_rig() -> void:
 	_godray_materials.clear()
 	_fog_materials.clear()
 	_sump_fog_materials.clear()
+	for occ: OccluderInstance3D in _b1_occluders:
+		if is_instance_valid(occ):
+			occ.occluder = null
+	_b1_occluders.clear()
+	_b1_zone_nodes.clear()
+	_b1_zone_visible.clear()
+	_facility_occluders_root = null
 	_catwalk_sconce_entries.clear()
 	_catwalk_fl_rigs.clear()
 	_fuse_carry_ctrl = null
@@ -1595,6 +1628,229 @@ func _apply_shot_camera(shot: Dictionary) -> void:
 		_entry_cam_attrs.dof_blur_amount = SovietFilmPostPack.DEFAULT_ZOOM_DOF_AMOUNT if dof_on else 0.0
 	if operator_player != null and operator_player.has_method("set_zoom_dof_preview"):
 		operator_player.call("set_zoom_dof_preview", dof_on, dof_dist)
+	_update_floor_culling()
+
+
+func _init_floor_culling_nodes() -> void:
+	_b1_zone_nodes.clear()
+	_b1_zone_visible.clear()
+	var zone_specs: Dictionary = {
+		"workshop": ["SparePartsWorkshop3D"],
+		"approach": ["ApproachHallway3D", "VestibuleCageLight"],
+		"turbine": [
+			"TurbineHallShell", "K500MainTurbine3D", "AuxTurbine_PTN1", "AuxTurbine_PTN2", "AuxTurbine_TGSN",
+			"SteamPipeGallery3D", "HVSwitchgear6kV3D", "SteamPlumeRig3D", "TripodWorkLamp3D",
+			"TurbineHallSetDressing3D", "TurbineHallMicroVFX3D", "TurbineHallDecals3D",
+			"DynamicLights", "ClerestoryDaylightSun", "BulkheadRimSpot", "ValveAccentSpot",
+		],
+		"north": ["NorthConnectingHallway3D"],
+		"reactor": ["ReactorHall3D"],
+	}
+	for zone_id: String in zone_specs:
+		var node_list: Array[Node3D] = []
+		var raw_names: Array = zone_specs[zone_id] as Array
+		for bname: Variant in raw_names:
+			var nd: Node3D = get_node_or_null(str(bname)) as Node3D
+			if is_instance_valid(nd):
+				node_list.append(nd)
+		_b1_zone_nodes[zone_id] = node_list
+		_b1_zone_visible[zone_id] = true
+	_occluders_visible_state = true
+
+
+func set_cctv_capture_zones(zones: PackedStringArray) -> void:
+	_cctv_capture_zones = zones
+	if _last_cam_floor == 2:
+		_apply_b1_zone_visibility(2, Vector3.ZERO, Vector3.FORWARD, false)
+
+
+func _update_floor_culling() -> void:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var active_cam: Camera3D = vp.get_camera_3d()
+	if active_cam == null:
+		return
+
+	var cam_y: float = active_cam.global_position.y
+	var cam_floor: int = 0
+	if cam_y >= 13.6:
+		cam_floor = 3
+	elif cam_y >= 8.6:
+		cam_floor = 2
+	elif cam_y >= 3.6:
+		cam_floor = 1
+
+	if elevator != null and cam_floor > 0 and elevator.get_state_name() != "MOVING":
+		if elevator.get_loaded_upper_floor() != cam_floor:
+			elevator.ensure_floor_loaded(cam_floor)
+
+	_last_cam_floor = cam_floor
+	if cam_floor != 2 and not _cctv_capture_zones.is_empty():
+		_cctv_capture_zones = PackedStringArray()
+
+	var elev_going_b1: bool = elevator != null and elevator.get_state_name() == "MOVING" and elevator.get_target_floor() == 0
+	var cam_fwd: Vector3 = -active_cam.global_transform.basis.z
+	_apply_b1_zone_visibility(cam_floor, active_cam.global_position, cam_fwd, elev_going_b1)
+
+
+func _apply_b1_zone_visibility(cam_floor: int, cam_pos: Vector3, cam_fwd: Vector3, elev_going_b1: bool) -> void:
+	var want_ws: bool = false
+	var want_ap: bool = false
+	var want_th: bool = false
+	var want_nh: bool = false
+	var want_rh: bool = false
+
+	var door_ws_open: bool = approach_hallway == null or approach_hallway.get_south_door_open_frac() > 0.01
+	var door_ap_open: bool = hall_shell == null or hall_shell.get_bulkhead_open_frac() > 0.01
+	var door_n0_open: bool = north_hallway == null or north_hallway.get_airlock_door_open_frac(0) > 0.01
+	var door_n1_open: bool = north_hallway == null or north_hallway.get_airlock_door_open_frac(1) > 0.01
+
+	if cam_floor == 0:
+		var in_ws: bool = cam_pos.z >= 49.40
+		var in_ap: bool = cam_pos.z >= 25.15 and cam_pos.z <= 51.10
+		var in_th: bool = cam_pos.z >= -30.85 and cam_pos.z <= 26.85
+		var in_nh: bool = cam_pos.z >= -54.85 and cam_pos.z <= -29.15
+		var in_rh: bool = cam_pos.z <= -53.15
+
+		if in_ws:
+			want_ws = true
+			if door_ws_open:
+				want_ap = true
+		if in_ap:
+			want_ap = true
+			if door_ws_open:
+				want_ws = true
+			if door_ap_open:
+				want_th = true
+		if in_th:
+			want_th = true
+			if door_ap_open:
+				want_ap = true
+			if door_n0_open:
+				want_nh = true
+		if in_nh:
+			want_nh = true
+			if door_n0_open:
+				want_th = true
+			if door_n1_open:
+				want_rh = true
+		if in_rh:
+			want_rh = true
+			if door_n1_open:
+				want_nh = true
+
+		# Conservative 2-hop sightline checks when both intermediate corridor blast doors are open
+		if in_rh and door_n1_open and door_n0_open and cam_fwd.z > -0.25:
+			if absf(cam_pos.x) <= (2.0 + maxf(-53.62 - cam_pos.z, 0.0) * 0.15):
+				want_th = true
+		if in_th and cam_pos.z < -12.0 and door_n0_open and door_n1_open and cam_fwd.z < 0.25:
+			if absf(cam_pos.x) <= (2.0 + maxf(cam_pos.z + 30.40, 0.0) * 0.15):
+				want_rh = true
+		if in_th and cam_pos.z > 12.0 and door_ap_open and door_ws_open and cam_fwd.z > -0.25:
+			if absf(cam_pos.x) <= (2.0 + maxf(26.0 - cam_pos.z, 0.0) * 0.15):
+				want_ws = true
+		if in_ws and door_ws_open and door_ap_open and cam_fwd.z < 0.25:
+			if absf(cam_pos.x) <= (2.0 + maxf(cam_pos.z - 50.25, 0.0) * 0.15):
+				want_th = true
+	elif cam_floor == 2:
+		for z_id: String in _cctv_capture_zones:
+			if z_id == "workshop":
+				want_ws = true
+			elif z_id == "approach":
+				want_ap = true
+			elif z_id == "turbine":
+				want_th = true
+			elif z_id == "north":
+				want_nh = true
+			elif z_id == "reactor":
+				want_rh = true
+
+	if elev_going_b1:
+		want_nh = true
+		if door_n0_open:
+			want_th = true
+		if door_n1_open:
+			want_rh = true
+
+	var desired: Dictionary = {
+		"workshop": want_ws,
+		"approach": want_ap,
+		"turbine": want_th,
+		"north": want_nh,
+		"reactor": want_rh,
+	}
+	for zone_id: String in desired:
+		var want_vis: bool = bool(desired[zone_id])
+		if bool(_b1_zone_visible.get(zone_id, true)) != want_vis:
+			_b1_zone_visible[zone_id] = want_vis
+			var zone_list: Array = _b1_zone_nodes.get(zone_id, []) as Array
+			for nd_var: Variant in zone_list:
+				var nd: Node3D = nd_var as Node3D
+				if is_instance_valid(nd):
+					nd.visible = want_vis
+
+	var want_occ: bool = (cam_floor == 0) or elev_going_b1
+	if want_occ != _occluders_visible_state:
+		_occluders_visible_state = want_occ
+		if is_instance_valid(_facility_occluders_root):
+			_facility_occluders_root.visible = want_occ
+
+
+func _build_facility_occluders() -> void:
+	_facility_occluders_root = Node3D.new()
+	_facility_occluders_root.name = "FacilityOccluders"
+	add_child(_facility_occluders_root)
+
+	# 1. Turbine Hall North Bulkhead Wall (Z = -30.0, North blast portal X=-2.6..+2.6, Y=0..4.5 open)
+	_add_box_occluder("Occ_TH_North_W", Vector3(9.4, 13.6, 0.24), Vector3(-7.3, 6.9, -30.0))
+	_add_box_occluder("Occ_TH_North_E", Vector3(9.4, 13.6, 0.24), Vector3(7.3, 6.9, -30.0))
+	_add_box_occluder("Occ_TH_North_Top", Vector3(23.8, 9.4, 0.24), Vector3(0.0, 9.2, -30.0))
+
+	# 2. Turbine Hall South Bulkhead Wall (Z = +26.0, South blast portal X=-2.6..+2.6, Y=0..4.5 open)
+	_add_box_occluder("Occ_TH_South_W", Vector3(9.4, 13.6, 0.24), Vector3(-7.3, 6.9, 26.0))
+	_add_box_occluder("Occ_TH_South_E", Vector3(9.4, 13.6, 0.24), Vector3(7.3, 6.9, 26.0))
+	_add_box_occluder("Occ_TH_South_Top", Vector3(23.8, 9.4, 0.24), Vector3(0.0, 9.2, 26.0))
+
+	# 3. Reactor Hall South Shield Wall (world Z = -54.0, Airlock portal X=-2.3..+2.3, Y=0..4.1 open)
+	_add_box_occluder("Occ_RH_South_W", Vector3(10.7, 18.2, 0.28), Vector3(-7.65, 9.2, -54.0))
+	_add_box_occluder("Occ_RH_South_E", Vector3(10.7, 18.2, 0.28), Vector3(7.65, 9.2, -54.0))
+	_add_box_occluder("Occ_RH_South_Top", Vector3(25.6, 14.2, 0.28), Vector3(0.0, 11.2, -54.0))
+
+	# 4. Turbine Hall Lower East & West Walls (Y = 0..8.2, leaving clerestory windows above Y = 8.4 unobstructed)
+	_add_box_occluder("Occ_TH_Wall_W", Vector3(0.24, 8.2, 55.6), Vector3(-12.12, 4.1, -2.0))
+	_add_box_occluder("Occ_TH_Wall_E", Vector3(0.24, 8.2, 55.6), Vector3(12.12, 4.1, -2.0))
+
+	# 5. Turbine Hall Massive Interior Core Masses (conservatively inset >=0.25m inside solid masonry/steel)
+	_add_box_occluder("Occ_K500_Plinth", Vector3(7.05, 1.05, 38.2), Vector3(0.0, 0.55, -4.5))
+	_add_box_occluder("Occ_K500_CoreCasing", Vector3(2.40, 1.70, 14.5), Vector3(0.0, 2.30, -0.5))
+
+	# 6. Approach Hallway Concrete Side Walls (Z = +26.4..+49.8, X = +/-2.38)
+	_add_box_occluder("Occ_AH_Wall_W", Vector3(0.24, 3.6, 23.2), Vector3(-2.38, 1.90, 38.1))
+	_add_box_occluder("Occ_AH_Wall_E", Vector3(0.24, 3.6, 23.2), Vector3(2.38, 1.90, 38.1))
+
+	# 7. North Connecting Hallway Side Walls (East wall split cleanly around Elevator Bay opening Z = -40.8..-39.2!)
+	_add_box_occluder("Occ_NH_Wall_W", Vector3(0.24, 3.6, 22.4), Vector3(-2.38, 1.90, -42.0))
+	_add_box_occluder("Occ_NH_Wall_E_South", Vector3(0.24, 3.6, 8.2), Vector3(2.38, 1.90, -35.0))
+	_add_box_occluder("Occ_NH_Wall_E_North", Vector3(0.24, 3.6, 12.2), Vector3(2.38, 1.90, -47.0))
+
+	# 8. Reactor Hall Perimeter Walls (world Z = -54.0..-92.0, leaving West clerestory above Y=10.5 unobstructed)
+	_add_box_occluder("Occ_RH_Wall_E", Vector3(0.28, 17.6, 37.6), Vector3(13.25, 8.90, -73.0))
+	_add_box_occluder("Occ_RH_Wall_W_Low", Vector3(0.28, 10.4, 37.6), Vector3(-13.25, 5.20, -73.0))
+	_add_box_occluder("Occ_RH_Wall_N", Vector3(26.2, 17.6, 0.28), Vector3(0.0, 8.90, -92.25))
+
+
+func _add_box_occluder(o_name: String, size: Vector3, pos: Vector3) -> void:
+	if not is_instance_valid(_facility_occluders_root):
+		return
+	var occ: OccluderInstance3D = OccluderInstance3D.new()
+	occ.name = o_name
+	var box: BoxOccluder3D = BoxOccluder3D.new()
+	box.size = size
+	occ.occluder = box
+	occ.position = pos
+	_facility_occluders_root.add_child(occ)
+	_b1_occluders.append(occ)
 
 
 func _capture_shot(res_out_path: String, res_jpg_path: String = "") -> void:

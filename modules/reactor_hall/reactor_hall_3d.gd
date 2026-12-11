@@ -304,6 +304,7 @@ func _exit_tree() -> void:
 	_mat_bakelite = null
 	_mat_lead_brick = null
 	_mat_reagent_jug = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _cap_shader_clear() -> void:
@@ -371,6 +372,22 @@ func _ready() -> void:
 	add_child(_decals_node)
 
 	_flush_batched_hex_bolts()
+
+	var batch_excl: Array[Node] = []
+	for ex_cand: Node in [
+		_elena_root, _staging_bay_root, _fresh_well_root,
+		_booth_root, _rzm_root, _pool_root,
+		get_node_or_null("RBMKSpentFuelRig3D"),
+	]:
+		if is_instance_valid(ex_cand):
+			batch_excl.append(ex_cand)
+	for entry: Dictionary in _airlock_doors:
+		for k: String in ["pivot", "pivot_r", "wheel", "wheel_r"]:
+			var d_nd: Node = entry.get(k) as Node
+			if is_instance_valid(d_nd):
+				batch_excl.append(d_nd)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 	if not Engine.is_editor_hint() and ResourceLoader.exists(PATH_REFUELING_LOOP_SCRIPT):
 		var loop_script: GDScript = ResourceLoader.load(PATH_REFUELING_LOOP_SCRIPT) as GDScript

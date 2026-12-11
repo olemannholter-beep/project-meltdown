@@ -635,6 +635,8 @@ func _build_core_mainframe() -> void:
 		_apply_cad_material_slots(inst, _build_server_slot_map())
 		_disable_shadow_on_slot(inst, "glass")
 		_core_rotor = inst.find_child("CoreRotorPivot", true, false) as Node3D
+		if _core_rotor != null:
+			_disable_shadows_recursive(_core_rotor)
 
 	# Analytical Jolt Cylinder Proxy around Core Tower (Y=0..5.40m relative)
 	_add_cyl_proxy("MainframeCoreProxy", 1.66, 5.40, CORE_CENTER + Vector3(0.0, 2.70, 0.0))
@@ -736,8 +738,10 @@ func _build_tape_rack_rings() -> void:
 		var rl: Node3D = inst.find_child("TapeReelL", true, false) as Node3D
 		var rr: Node3D = inst.find_child("TapeReelR", true, false) as Node3D
 		if rl != null:
+			_disable_shadows_recursive(rl)
 			_tape_reels.append({"node": rl, "phase": float(ri) * 0.73, "speed": 2.4 + float(ri % 3) * 0.6})
 		if rr != null:
+			_disable_shadows_recursive(rr)
 			_tape_reels.append({"node": rr, "phase": float(ri) * 0.73 + 1.4, "speed": -2.2 - float(ri % 2) * 0.7})
 
 		# Flush rack designation plaque on UpperNameplatePad
@@ -1642,6 +1646,15 @@ func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for ch: Node in node.get_children():
 		_disable_shadow_on_slot(ch, slot_substr)
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)
 
 
 func _add_plaque(

@@ -214,6 +214,15 @@ func _ready() -> void:
 	_build_corridor_decals()
 	_flush_batched_hex_bolts()
 
+	var batch_excl: Array[Node] = []
+	for entry: Dictionary in _airlock_doors:
+		for k: String in ["pivot", "pivot_r", "wheel", "wheel_r"]:
+			var d_nd: Node = entry.get(k) as Node
+			if is_instance_valid(d_nd):
+				batch_excl.append(d_nd)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
 
 func _exit_tree() -> void:
 	for entry: Dictionary in _airlock_doors:
@@ -262,6 +271,7 @@ func _exit_tree() -> void:
 	_mat_wood_bench = null
 	_mat_canvas_hose = null
 	_mat_sump_water = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func get_collision_proxy_count() -> int:
@@ -291,6 +301,12 @@ func is_dragging() -> bool:
 func cancel_drag() -> void:
 	if _dragging_door_idx >= 0:
 		_end_door_drag()
+
+
+func get_airlock_door_open_frac(idx: int) -> float:
+	if idx < 0 or idx >= _airlock_doors.size():
+		return 1.0
+	return float(_airlock_doors[idx].get("open_frac", 1.0))
 
 
 func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:

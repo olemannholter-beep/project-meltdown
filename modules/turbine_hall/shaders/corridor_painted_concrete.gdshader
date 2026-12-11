@@ -137,15 +137,24 @@ void fragment() {
 	float bay_dist = abs(fract((v_world_pos.z + 2.0) * 0.25) - 0.5) * 4.0;
 	float pilaster_seam = (1.0 - smoothstep(0.14, 0.42, bay_dist)) * (1.0 - awn.y) * 0.36;
 	// Floor baseboard rising damp & mop impact zone (Y < 0.55m), broken into scattered organic clusters
-	float base_cluster = smoothstep(0.43, 0.60, fbm4_jagged(vec2(horiz_coord * 0.55 + 4.7, -2.1)));
-	float baseboard_zone = (1.0 - smoothstep(0.05, 0.55, v_world_pos.y)) * base_cluster * mix(1.0, 0.38, step(0.01, chevron_strength));
+	float baseboard_zone = 0.0;
+	if (v_world_pos.y < 0.56) {
+		float base_cluster = smoothstep(0.43, 0.60, fbm4_jagged(vec2(horiz_coord * 0.55 + 4.7, -2.1)));
+		baseboard_zone = (1.0 - smoothstep(0.05, 0.55, v_world_pos.y)) * base_cluster * mix(1.0, 0.38, step(0.01, chevron_strength));
+	}
 	// Dado top-lip seam (Y ~ 1.48..1.66m), broken into scattered weathered patches (never an unbroken ribbon!)
-	float top_cluster = smoothstep(0.47, 0.62, fbm4_jagged(vec2(horiz_coord * 0.65, 1.3)));
-	float dado_top_lip = exp(-pow((v_world_pos.y - 1.56) / 0.10, 2.0)) * 0.58 * top_cluster;
+	float dado_top_lip = 0.0;
+	if (abs(v_world_pos.y - 1.56) < 0.36) {
+		float top_cluster = smoothstep(0.47, 0.62, fbm4_jagged(vec2(horiz_coord * 0.65, 1.3)));
+		dado_top_lip = exp(-pow((v_world_pos.y - 1.56) / 0.10, 2.0)) * 0.58 * top_cluster;
+	}
 	// Waist-height cart rub rail zone (Y ~ 0.85..1.05m): short organic impact chips, never long slits
-	float cart_band = exp(-pow((v_world_pos.y - 0.95) / 0.10, 2.0)) * scuff_strength;
-	float cart_cluster = smoothstep(0.50, 0.64, fbm4_jagged(vec2(horiz_coord * 0.85, 7.2)));
-	float cart_scrape = smoothstep(0.54, 0.64, grad_noise(vec2(horiz_coord * 2.2, v_world_pos.y * 22.0))) * cart_band * cart_cluster;
+	float cart_scrape = 0.0;
+	if (scuff_strength > 0.001 && abs(v_world_pos.y - 0.95) < 0.36) {
+		float cart_band = exp(-pow((v_world_pos.y - 0.95) / 0.10, 2.0)) * scuff_strength;
+		float cart_cluster = smoothstep(0.50, 0.64, fbm4_jagged(vec2(horiz_coord * 0.85, 7.2)));
+		cart_scrape = smoothstep(0.54, 0.64, grad_noise(vec2(horiz_coord * 2.2, v_world_pos.y * 22.0))) * cart_band * cart_cluster;
+	}
 
 	// Combine logical anchors with high-frequency jagged FBM; flat mid-wall stays cleanly painted!
 	float anchor_wear = max(
@@ -192,9 +201,12 @@ void fragment() {
 	NORMAL = view_n;
 
 	// Crisp localized rising damp tide line at floor baseboard ONLY (Y < damp_height — ZERO mid-wall fog!)
-	float damp_edge_n = fbm4_jagged(vec2(horiz_coord * 1.8, v_world_pos.y * 2.2) + vec2(4.3, -2.1));
-	float damp_top = damp_height * mix(0.65, 1.28, damp_edge_n);
-	float damp_mask = (1.0 - smoothstep(max(damp_top - 0.08, 0.02), max(damp_top, 0.08), v_world_pos.y)) * damp_strength;
+	float damp_mask = 0.0;
+	if (damp_strength > 0.001 && v_world_pos.y < damp_height * 1.32) {
+		float damp_edge_n = fbm4_jagged(vec2(horiz_coord * 1.8, v_world_pos.y * 2.2) + vec2(4.3, -2.1));
+		float damp_top = damp_height * mix(0.65, 1.28, damp_edge_n);
+		damp_mask = (1.0 - smoothstep(max(damp_top - 0.08, 0.02), max(damp_top, 0.08), v_world_pos.y)) * damp_strength;
+	}
 	col = mix(col, grime_color.rgb, damp_mask * 0.74);
 	rough = mix(rough, 0.34, damp_mask * 0.65);
 

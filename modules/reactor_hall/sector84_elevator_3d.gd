@@ -185,6 +185,13 @@ var _landing_floor_labels: Array[Label3D] = []
 var _landing_up_mats: Array[StandardMaterial3D] = []
 var _landing_down_mats: Array[StandardMaterial3D] = []
 var _facility_lights: Array[Dictionary] = []
+var _floor_landings: Dictionary = {}  # int floor_idx -> Node3D
+var _loaded_floor_idx: int = 0
+var _loaded_floor_node: Node3D = null
+var _active_floor_lights: Array[Dictionary] = []
+var _floor_occluders: Array[OccluderInstance3D] = []
+var _base_proxy_count: int = 0
+var _loaded_floor_proxy_count: int = 0
 
 var _controls: Dictionary = {}  # ctrl_id -> Dictionary
 var _control_order: Array[String] = []
@@ -287,10 +294,13 @@ class _ElevatorCRTDrawer extends Control:
 
 
 func _ready() -> void:
+	_unload_upper_floor()
 	for existing: Node in get_children():
 		existing.queue_free()
 
 	_proxy_count = 0
+	_base_proxy_count = 0
+	_loaded_floor_proxy_count = 0
 	_bolt_count = 0
 	_iron_bolts.clear()
 	_brass_bolts.clear()
@@ -301,6 +311,9 @@ func _ready() -> void:
 	_landing_up_mats.clear()
 	_landing_down_mats.clear()
 	_facility_lights.clear()
+	_floor_landings.clear()
+	_active_floor_lights.clear()
+	_floor_occluders.clear()
 	_controls.clear()
 	_control_order.clear()
 	_hovered_ctrl_id = ""
@@ -327,6 +340,7 @@ func _ready() -> void:
 	_build_landings_and_test_rooms()
 	_build_moving_cab()
 	_flush_static_bolts()
+	_base_proxy_count = _proxy_count
 	_apply_cab_and_door_transforms()
 	_update_indicators()
 
@@ -337,6 +351,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_unload_upper_floor()
+	_floor_landings.clear()
 	if not Engine.is_editor_hint() and SignalBus.security_clearance_changed.is_connected(_on_clearance_changed):
 		SignalBus.security_clearance_changed.disconnect(_on_clearance_changed)
 	if _door_tween != null and _door_tween.is_valid():
@@ -473,7 +489,7 @@ func is_doors_open() -> bool:
 
 
 func get_collision_proxy_count() -> int:
-	return _proxy_count
+	return _base_proxy_count + _loaded_floor_proxy_count
 
 
 func get_bolt_instance_count() -> int:
@@ -482,6 +498,126 @@ func get_bolt_instance_count() -> int:
 
 func get_facility_lights() -> Array[Dictionary]:
 	return _facility_lights
+
+
+func get_loaded_upper_floor() -> int:
+	return _loaded_floor_idx
+
+
+func get_target_floor() -> int:
+	return _target_floor
+
+
+func apply_facility_power_scale(sodium_scale: float) -> void:
+	for entry: Dictionary in _active_floor_lights:
+		var light_node: Light3D = entry.get("light") as Light3D
+		if is_instance_valid(light_node):
+			light_node.light_energy = float(entry.get("base", 1.0)) * sodium_scale
+		if entry.has("mat"):
+			var f_mat: StandardMaterial3D = entry.get("mat") as StandardMaterial3D
+			if f_mat != null:
+				f_mat.emission_energy_multiplier = float(entry.get("base_em", 2.4)) * sodium_scale
+
+
+func ensure_floor_loaded(floor_idx: int) -> void:
+	var idx: int = clampi(floor_idx, 0, FLOOR_DEFS.size() - 1)
+	if idx == _loaded_floor_idx:
+		return
+
+	_unload_upper_floor()
+	if idx <= 0:
+		return
+
+	var landing: Node3D = _floor_landings.get(idx) as Node3D
+	if not is_instance_valid(landing):
+		return
+
+	var floor_scene_path: String = ""
+	var floor_node_name: String = ""
+	if idx == 1:
+		floor_scene_path = PATH_LOBBY_SCENE
+		floor_node_name = "LobbyFloor13D"
+	elif idx == 2:
+		floor_scene_path = PATH_CONTROL_ROOM_SCENE
+		floor_node_name = "ControlRoomA3D"
+	elif idx == 3:
+		floor_scene_path = PATH_SERVER_ROOM_SCENE
+		floor_node_name = "KomradServerRoom3D"
+
+	if floor_scene_path.is_empty() or not ResourceLoader.exists(floor_scene_path):
+		return
+	var floor_ps: PackedScene = load(floor_scene_path) as PackedScene
+	if floor_ps == null:
+		return
+	var floor_inst: Node3D = floor_ps.instantiate() as Node3D
+	if floor_inst == null:
+		return
+
+	floor_inst.name = floor_node_name
+	landing.add_child(floor_inst)
+	_loaded_floor_node = floor_inst
+	_loaded_floor_idx = idx
+
+	if floor_inst.has_method("get_collision_proxy_count"):
+		_loaded_floor_proxy_count = int(floor_inst.call("get_collision_proxy_count"))
+	if floor_inst.has_method("get_facility_lights"):
+		var floor_lights: Array = floor_inst.call("get_facility_lights") as Array
+		for l_item: Variant in floor_lights:
+			if l_item is Dictionary:
+				_active_floor_lights.append(l_item as Dictionary)
+
+	_attach_floor_occluders(floor_inst, idx)
+
+	var par: Node = get_parent()
+	if par != null and par.has_method("physicalize_subtree_signage"):
+		par.call("physicalize_subtree_signage", floor_inst)
+
+
+func _unload_upper_floor() -> void:
+	for occ: OccluderInstance3D in _floor_occluders:
+		if is_instance_valid(occ):
+			occ.occluder = null
+	_floor_occluders.clear()
+	_active_floor_lights.clear()
+	_loaded_floor_proxy_count = 0
+	if is_instance_valid(_loaded_floor_node):
+		var old_floor: Node3D = _loaded_floor_node
+		_loaded_floor_node = null
+		var par: Node = old_floor.get_parent()
+		if par != null:
+			par.remove_child(old_floor)
+		old_floor.queue_free()
+	_loaded_floor_node = null
+	_loaded_floor_idx = 0
+
+
+func _attach_floor_occluders(floor_inst: Node3D, idx: int) -> void:
+	var fy: float = float(FLOOR_DEFS[idx]["y"])
+	var occ_root: Node3D = Node3D.new()
+	occ_root.name = "FloorOccluderSlabs_%d" % idx
+	floor_inst.add_child(occ_root)
+
+	# Horizontal floor slab occluder (sits 6-14cm below walking surface so subfloor trenches remain unclipped)
+	var floor_y_off: float = -0.26 if idx == 3 else -0.14
+	var slab_occ: OccluderInstance3D = OccluderInstance3D.new()
+	slab_occ.name = "FloorSlabOccluder_%d" % idx
+	var slab_box: BoxOccluder3D = BoxOccluder3D.new()
+	slab_box.size = Vector3(17.6, 0.14, 14.0)
+	slab_occ.occluder = slab_box
+	slab_occ.position = Vector3(-6.40, fy + floor_y_off, -40.00)
+	occ_root.add_child(slab_occ)
+	_floor_occluders.append(slab_occ)
+
+	# Upper ceiling slab occluder
+	var ceil_h: float = 4.20 if idx == 2 else (5.40 if idx == 3 else 4.10)
+	var ceil_occ: OccluderInstance3D = OccluderInstance3D.new()
+	ceil_occ.name = "CeilSlabOccluder_%d" % idx
+	var ceil_box: BoxOccluder3D = BoxOccluder3D.new()
+	ceil_box.size = Vector3(17.6, 0.14, 14.0)
+	ceil_occ.occluder = ceil_box
+	ceil_occ.position = Vector3(-6.40, fy + ceil_h + 0.12, -40.00)
+	occ_root.add_child(ceil_occ)
+	_floor_occluders.append(ceil_occ)
 
 
 func get_control_targets() -> Dictionary:
@@ -501,6 +637,7 @@ func press_control(ctrl_id: String) -> bool:
 
 func qa_set_floor_immediate(floor_idx: int, doors_open_frac: float = 1.0) -> void:
 	var idx: int = clampi(floor_idx, 0, FLOOR_DEFS.size() - 1)
+	ensure_floor_loaded(idx)
 	if _door_tween != null and _door_tween.is_valid():
 		_door_tween.kill()
 	_door_tween = null
@@ -1067,6 +1204,7 @@ func _build_landings_and_test_rooms() -> void:
 		var landing: Node3D = Node3D.new()
 		landing.name = "Landing_Floor_%d" % fi
 		add_child(landing)
+		_floor_landings[fi] = landing
 
 		# Walkable landing threshold proxy at Y = fy (zero floor-slab Z-fighting!)
 		_add_static_box_proxy("ThresholdProxy_%d" % fi, Vector3(0.72, 0.18, PORTAL_WIDTH + 0.08), Vector3(2.56, fy - 0.09, PORTAL_Z_CENTER))
@@ -1147,36 +1285,7 @@ func _build_landings_and_test_rooms() -> void:
 			Vector3(0.0, -0.088, 0.060)
 		)
 
-		# Floor 1 = Retro-Soviet Lobby; Floor 2 = Control Room A (БЩУ-4); Floor 3 = K.O.M.R.A.D.-84 Server Room
-		if bool(fdef["build_room"]):
-			var floor_scene_path: String = ""
-			var floor_node_name: String = ""
-			if fi == 1:
-				floor_scene_path = PATH_LOBBY_SCENE
-				floor_node_name = "LobbyFloor13D"
-			elif fi == 2:
-				floor_scene_path = PATH_CONTROL_ROOM_SCENE
-				floor_node_name = "ControlRoomA3D"
-			elif fi == 3:
-				floor_scene_path = PATH_SERVER_ROOM_SCENE
-				floor_node_name = "KomradServerRoom3D"
-			if not floor_scene_path.is_empty() and ResourceLoader.exists(floor_scene_path):
-				var floor_ps: PackedScene = load(floor_scene_path) as PackedScene
-				if floor_ps != null:
-					var floor_inst: Node3D = floor_ps.instantiate() as Node3D
-					floor_inst.name = floor_node_name
-					landing.add_child(floor_inst)
-					if floor_inst.has_method("get_collision_proxy_count"):
-						_proxy_count += int(floor_inst.call("get_collision_proxy_count"))
-					if floor_inst.has_method("get_facility_lights"):
-						var floor_lights: Array = floor_inst.call("get_facility_lights") as Array
-						for l_item: Variant in floor_lights:
-							if l_item is Dictionary:
-								_facility_lights.append(l_item as Dictionary)
-				else:
-					_build_simple_test_room(fi, fdef)
-			else:
-				_build_simple_test_room(fi, fdef)
+		# Upper floors (F1 Lobby, F2 Control Room A, F3 Server Room) stream on demand via ensure_floor_loaded()!
 
 
 func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:
@@ -2010,11 +2119,13 @@ func _command_go_to_floor(floor_idx: int) -> void:
 		return
 
 	if _state == ElevState.MOVING:
+		ensure_floor_loaded(_target_floor)
 		_status_banner = "REROUTING TO %s" % str(FLOOR_DEFS[_target_floor]["short"])
 		_update_indicators()
 		return
 
 	if _doors_open_frac <= 0.02:
+		ensure_floor_loaded(_target_floor)
 		_state = ElevState.MOVING
 		_cab_vel_y = 0.0
 		_cab_accel_y = 0.0
@@ -2067,6 +2178,7 @@ func _on_doors_finished_closing() -> void:
 		_status_banner = "DOORS CLOSED"
 		_update_indicators()
 		return
+	ensure_floor_loaded(_target_floor)
 	_state = ElevState.MOVING
 	_cab_vel_y = 0.0
 	_cab_accel_y = 0.0

@@ -55,43 +55,62 @@ void vertex() {
 void fragment() {
 	vec3 wn = normalize(v_world_nrm);
 	vec3 awn = abs(wn);
-	vec3 blend = pow(awn, vec3(4.0));
-	blend /= max(blend.x + blend.y + blend.z, 0.0001);
+	bool is_x = (awn.x >= awn.y && awn.x >= awn.z);
+	bool is_y = (!is_x && awn.y >= awn.z);
 
-	vec2 uv_x = v_world_pos.zy * uv_scale;
-	vec2 uv_y = v_world_pos.xz * uv_scale;
-	vec2 uv_z = v_world_pos.xy * uv_scale;
-
-	// Dominant-plane 2.8x fine aggregate detail (cuts 18->11 texture taps at native 4K!)
-	vec2 dom_p = (awn.x >= awn.y && awn.x >= awn.z) ? v_world_pos.zy : ((awn.y >= awn.z) ? v_world_pos.xz : v_world_pos.xy);
-	vec2 d_uv = dom_p * uv_scale * 2.80 + vec2(0.41, 0.27);
-
-	vec3 raw_base = texture(albedo_tex, uv_x).rgb * blend.x
-		+ texture(albedo_tex, uv_y).rgb * blend.y
-		+ texture(albedo_tex, uv_z).rgb * blend.z;
-	vec3 raw = mix(raw_base, texture(albedo_tex, d_uv).rgb, 0.34);
-
-	vec3 arm = texture(arm_tex, uv_x).rgb * blend.x
-		+ texture(arm_tex, uv_y).rgb * blend.y
-		+ texture(arm_tex, uv_z).rgb * blend.z;
-
-	// Authentic poured formwork board seams & subtle aggregate spalling (ZERO topographic contour-loop rings!)
-	float spall_patch = smoothstep(0.68, 0.84, grad_noise(dom_p * 5.2 + vec2(4.4, -2.1)) * (1.0 - arm.r * 0.45));
-	float form_seam = (1.0 - smoothstep(0.008, 0.022, abs(fract(v_world_pos.y * 0.833 + 0.5) - 0.5) / 0.833)) * (1.0 - abs(wn.y));
-
+	// Dominant-plane 2.8x fine aggregate detail + fast dominant-axis path on flat faces (11->5 taps!)
+	vec2 dom_p = is_x ? v_world_pos.zy : (is_y ? v_world_pos.xz : v_world_pos.xy);
+	vec2 dom_uv = dom_p * uv_scale;
+	vec2 d_uv = dom_uv * 2.80 + vec2(0.41, 0.27);
 	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.32;
-	vec3 tnormal_x = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
-	vec3 tnormal_y = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
-	vec3 tnormal_z = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
 	float ns = normal_strength * 0.72;
-	tnormal_x.xy *= ns;
-	tnormal_y.xy *= ns;
-	tnormal_z.xy *= ns;
 
-	vec3 n_x = vec3(wn.x, tnormal_x.y + wn.y, tnormal_x.x + wn.z);
-	vec3 n_y = vec3(tnormal_y.x + wn.x, wn.y, tnormal_y.y + wn.z);
-	vec3 n_z = vec3(tnormal_z.x + wn.x, tnormal_z.y + wn.y, wn.z);
-	vec3 world_n = normalize(n_x * blend.x + n_y * blend.y + n_z * blend.z + vec3(0.0, -spall_patch * 0.08, 0.0));
+	vec3 raw_base;
+	vec3 arm;
+	float spall_patch;
+	vec3 world_n;
+
+	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+		raw_base = texture(albedo_tex, dom_uv).rgb;
+		arm = texture(arm_tex, dom_uv).rgb;
+		spall_patch = smoothstep(0.68, 0.84, grad_noise(dom_p * 5.2 + vec2(4.4, -2.1)) * (1.0 - arm.r * 0.45));
+		vec3 tn = (texture(normal_tex, dom_uv).xyz * 2.0 - 1.0) + t_fine;
+		tn.xy *= ns;
+		vec3 n_dom = is_x
+			? vec3(wn.x, tn.y + wn.y, tn.x + wn.z)
+			: (is_y ? vec3(tn.x + wn.x, wn.y, tn.y + wn.z)
+			        : vec3(tn.x + wn.x, tn.y + wn.y, wn.z));
+		world_n = normalize(n_dom + vec3(0.0, -spall_patch * 0.08, 0.0));
+	} else {
+		vec3 blend = pow(awn, vec3(4.0));
+		blend /= max(blend.x + blend.y + blend.z, 0.0001);
+		vec2 uv_x = v_world_pos.zy * uv_scale;
+		vec2 uv_y = v_world_pos.xz * uv_scale;
+		vec2 uv_z = v_world_pos.xy * uv_scale;
+
+		raw_base = texture(albedo_tex, uv_x).rgb * blend.x
+			+ texture(albedo_tex, uv_y).rgb * blend.y
+			+ texture(albedo_tex, uv_z).rgb * blend.z;
+		arm = texture(arm_tex, uv_x).rgb * blend.x
+			+ texture(arm_tex, uv_y).rgb * blend.y
+			+ texture(arm_tex, uv_z).rgb * blend.z;
+		spall_patch = smoothstep(0.68, 0.84, grad_noise(dom_p * 5.2 + vec2(4.4, -2.1)) * (1.0 - arm.r * 0.45));
+
+		vec3 tnormal_x = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tnormal_y = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tnormal_z = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
+		tnormal_x.xy *= ns;
+		tnormal_y.xy *= ns;
+		tnormal_z.xy *= ns;
+
+		vec3 n_x = vec3(wn.x, tnormal_x.y + wn.y, tnormal_x.x + wn.z);
+		vec3 n_y = vec3(tnormal_y.x + wn.x, wn.y, tnormal_y.y + wn.z);
+		vec3 n_z = vec3(tnormal_z.x + wn.x, tnormal_z.y + wn.y, wn.z);
+		world_n = normalize(n_x * blend.x + n_y * blend.y + n_z * blend.z + vec3(0.0, -spall_patch * 0.08, 0.0));
+	}
+
+	vec3 raw = mix(raw_base, texture(albedo_tex, d_uv).rgb, 0.34);
+	float form_seam = (1.0 - smoothstep(0.008, 0.022, abs(fract(v_world_pos.y * 0.833 + 0.5) - 0.5) / 0.833)) * (1.0 - abs(wn.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 
 	float luma = dot(raw, vec3(0.299, 0.587, 0.114));
@@ -125,8 +144,11 @@ void fragment() {
 	}
 
 	float vert_mask = 1.0 - smoothstep(0.25, 0.42, abs(wn.y));
-	vec2 streak_uv = vec2(v_world_pos.z * 1.1 + v_world_pos.x * 1.1, v_world_pos.y * 0.18);
-	float streak_pattern = smoothstep(0.42, 0.60, fbm2(streak_uv + vec2(3.7, -1.2)));
+	float streak_pattern = 0.0;
+	if (vert_mask > 0.001 && streak_strength > 0.001) {
+		vec2 streak_uv = vec2(v_world_pos.z * 1.1 + v_world_pos.x * 1.1, v_world_pos.y * 0.18);
+		streak_pattern = smoothstep(0.42, 0.60, fbm2(streak_uv + vec2(3.7, -1.2)));
+	}
 
 	float under_sill = smoothstep(sill_y - 4.8, sill_y - 0.8, v_world_pos.y)
 	                 * (1.0 - smoothstep(sill_y - 0.10, sill_y + 0.12, v_world_pos.y));

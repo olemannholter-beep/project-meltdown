@@ -198,6 +198,7 @@ func _exit_tree() -> void:
 	_mat_catwalk_rail_dark = null
 	_mat_catwalk_rail_yellow = null
 	_catwalk_overhead_sconces.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -234,6 +235,7 @@ func _ready() -> void:
 	_mat_catwalk_rail_dark = null
 	_mat_catwalk_rail_yellow = null
 	_catwalk_overhead_sconces.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 	_bulkhead_dragging = false
 	_drag_seal_hiss_armed = false
 	_bulkhead_open_frac = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
@@ -258,6 +260,19 @@ func _ready() -> void:
 	_build_catwalk_fluorescent_fixtures()
 	_build_catwalk_overhead_sconces()
 
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_bulkhead_door_pivot):
+		batch_excl.append(_bulkhead_door_pivot)
+	if is_instance_valid(_bulkhead_wheel_pivot):
+		batch_excl.append(_bulkhead_wheel_pivot)
+	if is_instance_valid(_flickering_lamp_bulb):
+		batch_excl.append(_flickering_lamp_bulb)
+	for br: Node3D in _stanchion_beacon_rotors:
+		if is_instance_valid(br):
+			batch_excl.append(br)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
 
 func is_dragging() -> bool:
 	return _bulkhead_dragging
@@ -270,6 +285,10 @@ func cancel_drag() -> void:
 
 func is_bulkhead_door_open() -> bool:
 	return _bulkhead_open_frac > 0.25
+
+
+func get_bulkhead_open_frac() -> float:
+	return _bulkhead_open_frac
 
 
 func set_bulkhead_door_open_immediate(open_frac: float) -> void:
@@ -1608,9 +1627,13 @@ func _build_turbine_foundation_island() -> void:
 		_add_mesh_box(rotor, "BeaconParabolicScoop", Vector3(0.096, 0.16, 0.018), Vector3(0.0, 0.0, 0.044), mat_chrome_refl)
 		_add_mesh_box(rotor, "BeaconParabolicWingL", Vector3(0.016, 0.16, 0.052), Vector3(-0.048, 0.0, 0.022), mat_chrome_refl, Vector3(0.0, 26.0, 0.0))
 		_add_mesh_box(rotor, "BeaconParabolicWingR", Vector3(0.016, 0.16, 0.052), Vector3(0.048, 0.0, 0.022), mat_chrome_refl, Vector3(0.0, -26.0, 0.0))
+		_disable_shadows_recursive(rotor)
 		_stanchion_beacon_rotors.append(rotor)
 
 		_add_mesh_cyl(island, "BeaconLens_%d" % b_idx, 0.098, 0.22, bp + Vector3(0.0, 1.38, 0.0), mat_beacon_glass, Vector3.ZERO, 16)
+		var lens_mi: MeshInstance3D = island.get_node_or_null("BeaconLens_%d" % b_idx) as MeshInstance3D
+		if lens_mi != null:
+			lens_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# 4-bar steel protective wire guard around beacon dome
 		for wi: int in range(4):
 			var wa: float = TAU * float(wi) / 4.0 + PI * 0.25
@@ -3084,3 +3107,12 @@ func _resolve_pbr_slot(mat_name: String, is_bulkhead: bool = false) -> Material:
 	if mat_name.contains("glass"):
 		return _mat_frosted_glass
 	return _mat_doorframe_iron if is_bulkhead else _mat_dark_steel
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)

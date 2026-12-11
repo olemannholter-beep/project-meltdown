@@ -152,6 +152,7 @@ func _exit_tree() -> void:
 	_mat_blueprint = null
 	_mat_pegboard_backing = null
 	_mat_warm_bulb = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -185,6 +186,13 @@ func _ready() -> void:
 	_build_lighting_fixtures()
 	_build_workshop_decals()
 	_flush_batched_hex_bolts()
+
+	var batch_excl: Array[Node] = []
+	var fuse_rack: Node = get_node_or_null("PK6FuseStorageRack")
+	if is_instance_valid(fuse_rack):
+		batch_excl.append(fuse_rack)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
 func get_collision_proxy_count() -> int:

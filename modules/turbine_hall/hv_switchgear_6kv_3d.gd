@@ -1170,6 +1170,7 @@ func _build_square_analog_ammeters() -> void:
 		n_mi.mesh = n_bm
 		n_mi.material_override = needle_mat
 		n_mi.position = Vector3(0.0, 0.048, 0.0)
+		n_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(n_mi)
 
 		var cap_mi: MeshInstance3D = MeshInstance3D.new()
@@ -1181,6 +1182,7 @@ func _build_square_analog_ammeters() -> void:
 		cap_mi.mesh = c_cm
 		cap_mi.material_override = _mat_bakelite
 		cap_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		cap_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(cap_mi)
 
 		_ammeter_needles.append(pivot)
@@ -1341,6 +1343,7 @@ func _build_arc_sparks_and_lights() -> void:
 		fm.mesh = _build_jagged_arc_mesh(float(arc_specs[ai][1]), int(arc_specs[ai][2]))
 		fm.material_override = arc_mat
 		fm.position = arc_specs[ai][0] as Vector3
+		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fm.visible = false
 		add_child(fm)
 		_arc_filaments.append(fm)

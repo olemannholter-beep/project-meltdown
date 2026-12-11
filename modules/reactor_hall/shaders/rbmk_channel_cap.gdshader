@@ -38,30 +38,47 @@ void vertex() {
 
 void fragment() {
 	vec3 wn = normalize(v_world_nrm);
-	vec3 w = abs(wn);
-	w = w * w * w;
-	w /= max(w.x + w.y + w.z, 1e-5);
+	vec3 awn = abs(wn);
+	bool is_x = (awn.x >= awn.y && awn.x >= awn.z);
+	bool is_y = (!is_x && awn.y >= awn.z);
+	vec2 dom_p = is_x ? v_world_pos.zy : (is_y ? v_world_pos.xz : v_world_pos.xy);
+	vec2 dom_uv = dom_p * uv_scale;
 
-	vec2 uv_x = v_world_pos.zy * uv_scale;
-	vec2 uv_y = v_world_pos.xz * uv_scale;
-	vec2 uv_z = v_world_pos.xy * uv_scale;
+	vec3 arm;
+	vec3 bumped_w;
+	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+		arm = texture(arm_tex, dom_uv).rgb;
+		vec3 tn = texture(normal_tex, dom_uv).xyz * 2.0 - 1.0;
+		tn.xy *= normal_strength;
+		bumped_w = is_x
+			? normalize(vec3(wn.x, tn.y + wn.y, tn.x + wn.z))
+			: (is_y ? normalize(vec3(tn.x + wn.x, wn.y, tn.y + wn.z))
+			        : normalize(vec3(tn.x + wn.x, tn.y + wn.y, wn.z)));
+	} else {
+		vec3 w = awn * awn * awn;
+		w /= max(w.x + w.y + w.z, 1e-5);
 
-	vec3 arm = texture(arm_tex, uv_x).rgb * w.x
-		+ texture(arm_tex, uv_y).rgb * w.y
-		+ texture(arm_tex, uv_z).rgb * w.z;
+		vec2 uv_x = v_world_pos.zy * uv_scale;
+		vec2 uv_y = v_world_pos.xz * uv_scale;
+		vec2 uv_z = v_world_pos.xy * uv_scale;
 
-	vec3 tx = texture(normal_tex, uv_x).xyz * 2.0 - 1.0;
-	vec3 ty = texture(normal_tex, uv_y).xyz * 2.0 - 1.0;
-	vec3 tz = texture(normal_tex, uv_z).xyz * 2.0 - 1.0;
-	tx.xy *= normal_strength;
-	ty.xy *= normal_strength;
-	tz.xy *= normal_strength;
+		arm = texture(arm_tex, uv_x).rgb * w.x
+			+ texture(arm_tex, uv_y).rgb * w.y
+			+ texture(arm_tex, uv_z).rgb * w.z;
 
-	vec3 bumped_w = normalize(
-		vec3(wn.x, tx.y + wn.y, tx.x + wn.z) * w.x
-		+ vec3(ty.x + wn.x, wn.y, ty.y + wn.z) * w.y
-		+ vec3(tz.x + wn.x, tz.y + wn.y, wn.z) * w.z
-	);
+		vec3 tx = texture(normal_tex, uv_x).xyz * 2.0 - 1.0;
+		vec3 ty = texture(normal_tex, uv_y).xyz * 2.0 - 1.0;
+		vec3 tz = texture(normal_tex, uv_z).xyz * 2.0 - 1.0;
+		tx.xy *= normal_strength;
+		ty.xy *= normal_strength;
+		tz.xy *= normal_strength;
+
+		bumped_w = normalize(
+			vec3(wn.x, tx.y + wn.y, tx.x + wn.z) * w.x
+			+ vec3(ty.x + wn.x, wn.y, ty.y + wn.z) * w.y
+			+ vec3(tz.x + wn.x, tz.y + wn.y, wn.z) * w.z
+		);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped_w, 0.0)).xyz);
 
 	// Per-tile boot-wear patina & beveled steel edge wear around outer tile lip

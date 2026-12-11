@@ -563,6 +563,7 @@ func _apply_pbr_overrides_and_bind(node: Node) -> void:
 		var n3: Node3D = node as Node3D
 		if n3.name == "Aux_RotatingRotor":
 			_rotor_node = n3
+			_disable_shadows_recursive(_rotor_node)
 
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
@@ -917,6 +918,7 @@ func _build_cylindrical_gauge(
 
 	_add_cyl(g, "GlassCover", 0.088, 0.003, Vector3(0.0, 0.0, 0.066), _mat_gauge_glass, Vector3(90.0, 0.0, 0.0), 18)
 
+	_disable_shadows_recursive(needle_pivot)
 	_gauge_needles.append({
 		"pivot": needle_pivot,
 		"kind": kind,
@@ -1000,6 +1002,8 @@ func _build_caged_red_beacon() -> void:
 		_disable_shadow_on_slot(inst, "fresnel")
 		_disable_shadow_on_slot(inst, "beacon_core")
 		_beacon_rotor = inst.find_child("BeaconRotor", true, false) as Node3D
+		if _beacon_rotor != null:
+			_disable_shadows_recursive(_beacon_rotor)
 
 	if _beacon_rotor == null:
 		_beacon_rotor = Node3D.new()
@@ -1174,3 +1178,12 @@ func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for ch: Node in node.get_children():
 		_disable_shadow_on_slot(ch, slot_substr)
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)

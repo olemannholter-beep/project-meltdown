@@ -24,10 +24,17 @@ var _shader_main: RID = RID()
 var _pipeline_main: RID = RID()
 var _shader_copy: RID = RID()
 var _pipeline_copy: RID = RID()
+var _shader_hal_down: RID = RID()
+var _pipeline_hal_down: RID = RID()
+var _shader_hal_blur: RID = RID()
+var _pipeline_hal_blur: RID = RID()
 var _sampler: RID = RID()
 var _scratch_tex: RID = RID()
 var _scratch_size: Vector2i = Vector2i.ZERO
 var _scratch_format: int = -1
+var _hal_tex_a: RID = RID()
+var _hal_tex_b: RID = RID()
+var _hal_size: Vector2i = Vector2i.ZERO
 var _init_attempted: bool = false
 
 const _GLSL_MAIN_SRC: String = """
@@ -37,6 +44,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D src_color;
 layout(rgba16f, set = 0, binding = 1) uniform restrict writeonly image2D dst_color;
+layout(set = 0, binding = 2) uniform sampler2D hal_tex;
 
 layout(push_constant, std430) uniform Params {
 	vec2 resolution;
@@ -93,28 +101,9 @@ void main() {
 		c_center.b = b_ch;
 	}
 
-	// 1B. 35mm Red-Orange Film Halation strictly around HDR highlights (> 1.45)
+	// 1B. 35mm Red-Orange Film Halation sampled cleanly from 1/4-res separable Gaussian buffer
 	if (params.halation_strength > 0.001) {
-		float res_scale = params.resolution.y / 1080.0;
-		float r1 = 5.5 * res_scale;
-		float r2 = 14.5 * res_scale;
-		float hal_acc = 0.0;
-		const float PI_OVER_4 = 0.78539816339;
-		for (int hi = 0; hi < 8; hi++) {
-			float a1 = float(hi) * PI_OVER_4;
-			vec2 o1 = vec2(cos(a1), sin(a1)) * (r1 * inv_res);
-			vec3 s1 = max(textureLod(src_color, clamp(uv + o1, vec2(0.0), vec2(1.0)), 0.0).rgb, vec3(0.0));
-			float sl1 = dot(s1, vec3(0.2126, 0.7152, 0.0722));
-			float ex1 = max(sl1 - 1.20, 0.0);
-			hal_acc += (ex1 / (1.0 + ex1 * 0.28)) * (0.65 / 8.0);
-
-			float a2 = (float(hi) + 0.5) * PI_OVER_4;
-			vec2 o2 = vec2(cos(a2), sin(a2)) * (r2 * inv_res);
-			vec3 s2 = max(textureLod(src_color, clamp(uv + o2, vec2(0.0), vec2(1.0)), 0.0).rgb, vec3(0.0));
-			float sl2 = dot(s2, vec3(0.2126, 0.7152, 0.0722));
-			float ex2 = max(sl2 - 1.20, 0.0);
-			hal_acc += (ex2 / (1.0 + ex2 * 0.28)) * (0.35 / 8.0);
-		}
+		float hal_acc = textureLod(hal_tex, uv, 0.0).r;
 		c_center += vec3(1.0, 0.20, 0.035) * (hal_acc * params.halation_strength);
 	}
 
@@ -224,6 +213,78 @@ void main() {
 }
 """
 
+const _GLSL_HAL_DOWN_SRC: String = """
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D src_color;
+layout(r16f, set = 0, binding = 1) uniform restrict writeonly image2D dst_hal;
+
+layout(push_constant, std430) uniform HalDownParams {
+	vec2 hal_res;
+	vec2 inv_full_res;
+} params;
+
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 res_i = ivec2(params.hal_res);
+	if (px.x >= res_i.x || px.y >= res_i.y) {
+		return;
+	}
+
+	vec2 uv = (vec2(px) + 0.5) / max(params.hal_res, vec2(1.0));
+	vec2 d = params.inv_full_res;
+	float acc = 0.0;
+	vec2 offs[4] = vec2[4](
+		vec2(-d.x, -d.y),
+		vec2( d.x, -d.y),
+		vec2(-d.x,  d.y),
+		vec2( d.x,  d.y)
+	);
+	for (int i = 0; i < 4; i++) {
+		vec3 s = max(textureLod(src_color, clamp(uv + offs[i], vec2(0.0), vec2(1.0)), 0.0).rgb, vec3(0.0));
+		float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+		float ex = max(lum - 1.20, 0.0);
+		acc += (ex / (1.0 + ex * 0.28)) * 0.25;
+	}
+	imageStore(dst_hal, px, vec4(acc, 0.0, 0.0, 1.0));
+}
+"""
+
+const _GLSL_HAL_BLUR_SRC: String = """
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D src_hal;
+layout(r16f, set = 0, binding = 1) uniform restrict writeonly image2D dst_hal;
+
+layout(push_constant, std430) uniform HalBlurParams {
+	vec2 hal_res;
+	vec2 step_uv;
+} params;
+
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 res_i = ivec2(params.hal_res);
+	if (px.x >= res_i.x || px.y >= res_i.y) {
+		return;
+	}
+
+	vec2 uv = (vec2(px) + 0.5) / max(params.hal_res, vec2(1.0));
+	const float W[5] = float[5](0.22, 0.19, 0.12, 0.055, 0.025);
+	float acc = textureLod(src_hal, uv, 0.0).r * W[0];
+	for (int k = 1; k <= 4; k++) {
+		vec2 off = params.step_uv * float(k);
+		float s_pos = textureLod(src_hal, clamp(uv + off, vec2(0.0), vec2(1.0)), 0.0).r;
+		float s_neg = textureLod(src_hal, clamp(uv - off, vec2(0.0), vec2(1.0)), 0.0).r;
+		acc += (s_pos + s_neg) * W[k];
+	}
+	imageStore(dst_hal, px, vec4(acc, 0.0, 0.0, 1.0));
+}
+"""
+
 
 func _init() -> void:
 	effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
@@ -247,14 +308,33 @@ func _notification(what: int) -> void:
 			if _shader_copy.is_valid():
 				_rd.free_rid(_shader_copy)
 				_shader_copy = RID()
+			if _pipeline_hal_down.is_valid():
+				_rd.free_rid(_pipeline_hal_down)
+				_pipeline_hal_down = RID()
+			if _shader_hal_down.is_valid():
+				_rd.free_rid(_shader_hal_down)
+				_shader_hal_down = RID()
+			if _pipeline_hal_blur.is_valid():
+				_rd.free_rid(_pipeline_hal_blur)
+				_pipeline_hal_blur = RID()
+			if _shader_hal_blur.is_valid():
+				_rd.free_rid(_shader_hal_blur)
+				_shader_hal_blur = RID()
 			if _sampler.is_valid():
 				_rd.free_rid(_sampler)
 				_sampler = RID()
 			if _scratch_tex.is_valid():
 				_rd.free_rid(_scratch_tex)
 				_scratch_tex = RID()
+			if _hal_tex_a.is_valid():
+				_rd.free_rid(_hal_tex_a)
+				_hal_tex_a = RID()
+			if _hal_tex_b.is_valid():
+				_rd.free_rid(_hal_tex_b)
+				_hal_tex_b = RID()
 			_scratch_size = Vector2i.ZERO
 			_scratch_format = -1
+			_hal_size = Vector2i.ZERO
 			_rd = null
 
 
@@ -273,14 +353,33 @@ func free_rd_resources() -> void:
 	if _shader_copy.is_valid():
 		_rd.free_rid(_shader_copy)
 		_shader_copy = RID()
+	if _pipeline_hal_down.is_valid():
+		_rd.free_rid(_pipeline_hal_down)
+		_pipeline_hal_down = RID()
+	if _shader_hal_down.is_valid():
+		_rd.free_rid(_shader_hal_down)
+		_shader_hal_down = RID()
+	if _pipeline_hal_blur.is_valid():
+		_rd.free_rid(_pipeline_hal_blur)
+		_pipeline_hal_blur = RID()
+	if _shader_hal_blur.is_valid():
+		_rd.free_rid(_shader_hal_blur)
+		_shader_hal_blur = RID()
 	if _sampler.is_valid():
 		_rd.free_rid(_sampler)
 		_sampler = RID()
 	if _scratch_tex.is_valid():
 		_rd.free_rid(_scratch_tex)
 		_scratch_tex = RID()
+	if _hal_tex_a.is_valid():
+		_rd.free_rid(_hal_tex_a)
+		_hal_tex_a = RID()
+	if _hal_tex_b.is_valid():
+		_rd.free_rid(_hal_tex_b)
+		_hal_tex_b = RID()
 	_scratch_size = Vector2i.ZERO
 	_scratch_format = -1
+	_hal_size = Vector2i.ZERO
 	_init_attempted = false
 
 
@@ -300,7 +399,7 @@ func _compile_compute(glsl_src: String, label: String) -> RID:
 
 
 func _ensure_initialized() -> bool:
-	if _pipeline_main.is_valid() and _pipeline_copy.is_valid() and _sampler.is_valid():
+	if _pipeline_main.is_valid() and _pipeline_copy.is_valid() and _pipeline_hal_down.is_valid() and _pipeline_hal_blur.is_valid() and _sampler.is_valid():
 		return true
 	if _init_attempted:
 		return false
@@ -326,6 +425,24 @@ func _ensure_initialized() -> bool:
 		return false
 	_pipeline_copy = _rd.compute_pipeline_create(_shader_copy)
 	if not _pipeline_copy.is_valid():
+		free_rd_resources()
+		return false
+
+	_shader_hal_down = _compile_compute(_GLSL_HAL_DOWN_SRC, "HalDown")
+	if not _shader_hal_down.is_valid():
+		free_rd_resources()
+		return false
+	_pipeline_hal_down = _rd.compute_pipeline_create(_shader_hal_down)
+	if not _pipeline_hal_down.is_valid():
+		free_rd_resources()
+		return false
+
+	_shader_hal_blur = _compile_compute(_GLSL_HAL_BLUR_SRC, "HalBlur")
+	if not _shader_hal_blur.is_valid():
+		free_rd_resources()
+		return false
+	_pipeline_hal_blur = _rd.compute_pipeline_create(_shader_hal_blur)
+	if not _pipeline_hal_blur.is_valid():
 		free_rd_resources()
 		return false
 
@@ -368,6 +485,48 @@ func _ensure_scratch_texture(render_size: Vector2i, src_rid: RID) -> bool:
 	return true
 
 
+func _ensure_halation_textures(render_size: Vector2i) -> bool:
+	var target_hal: Vector2i = Vector2i(
+		maxi(1, int((render_size.x + 3) / 4)),
+		maxi(1, int((render_size.y + 3) / 4))
+	)
+	if _hal_tex_a.is_valid() and _hal_tex_b.is_valid() and _hal_size == target_hal:
+		return true
+
+	if _hal_tex_a.is_valid():
+		_rd.free_rid(_hal_tex_a)
+		_hal_tex_a = RID()
+	if _hal_tex_b.is_valid():
+		_rd.free_rid(_hal_tex_b)
+		_hal_tex_b = RID()
+
+	var tf: RDTextureFormat = RDTextureFormat.new()
+	tf.texture_type = RenderingDevice.TEXTURE_TYPE_2D
+	tf.format = RenderingDevice.DATA_FORMAT_R16_SFLOAT
+	tf.width = target_hal.x
+	tf.height = target_hal.y
+	tf.depth = 1
+	tf.array_layers = 1
+	tf.mipmaps = 1
+	tf.samples = RenderingDevice.TEXTURE_SAMPLES_1
+	tf.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+
+	_hal_tex_a = _rd.texture_create(tf, RDTextureView.new())
+	_hal_tex_b = _rd.texture_create(tf, RDTextureView.new())
+	if not _hal_tex_a.is_valid() or not _hal_tex_b.is_valid():
+		if _hal_tex_a.is_valid():
+			_rd.free_rid(_hal_tex_a)
+			_hal_tex_a = RID()
+		if _hal_tex_b.is_valid():
+			_rd.free_rid(_hal_tex_b)
+			_hal_tex_b = RID()
+		_hal_size = Vector2i.ZERO
+		return false
+
+	_hal_size = target_hal
+	return true
+
+
 func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) -> void:
 	if p_effect_callback_type != CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT:
 		return
@@ -383,12 +542,40 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		return
 
 	var render_size: Vector2i = buffers.get_internal_size()
-	if render_size.x <= 0 or render_size.y <= 0:
+	if render_size.x < 320 or render_size.y < 180:
 		return
 
 	var view_count: int = buffers.get_view_count()
 	var groups_x: int = int((render_size.x + 7) / 8)
 	var groups_y: int = int((render_size.y + 7) / 8)
+	var hal_w: int = maxi(1, int((render_size.x + 3) / 4))
+	var hal_h: int = maxi(1, int((render_size.y + 3) / 4))
+	var hal_groups_x: int = int((hal_w + 7) / 8)
+	var hal_groups_y: int = int((hal_h + 7) / 8)
+	var inv_full_x: float = 1.0 / maxf(float(render_size.x), 1.0)
+	var inv_full_y: float = 1.0 / maxf(float(render_size.y), 1.0)
+	var step_px: float = 3.6 * (float(render_size.y) / 1080.0)
+
+	var hal_down_push: PackedByteArray = PackedFloat32Array([
+		float(hal_w),
+		float(hal_h),
+		inv_full_x,
+		inv_full_y,
+	]).to_byte_array()
+
+	var hal_blur_h_push: PackedByteArray = PackedFloat32Array([
+		float(hal_w),
+		float(hal_h),
+		step_px * inv_full_x,
+		0.0,
+	]).to_byte_array()
+
+	var hal_blur_v_push: PackedByteArray = PackedFloat32Array([
+		float(hal_w),
+		float(hal_h),
+		0.0,
+		step_px * inv_full_y,
+	]).to_byte_array()
 
 	var main_push: PackedByteArray = PackedFloat32Array([
 		float(render_size.x),
@@ -418,8 +605,72 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 			continue
 		if not _ensure_scratch_texture(render_size, color_image):
 			continue
+		if not _ensure_halation_textures(render_size):
+			continue
 
-		# Pass 1: Read color_image via sampler2D -> write CAS + CA + Vignette + Grain + Radiation into _scratch_tex
+		# Pass 0: 1/4-res Bright Highlight Extract + Separable Horizontal/Vertical Halation Blur
+		if halation_strength > 0.001:
+			var u_hsrc: RDUniform = RDUniform.new()
+			u_hsrc.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+			u_hsrc.binding = 0
+			u_hsrc.add_id(_sampler)
+			u_hsrc.add_id(color_image)
+
+			var u_hdst: RDUniform = RDUniform.new()
+			u_hdst.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+			u_hdst.binding = 1
+			u_hdst.add_id(_hal_tex_a)
+
+			var uset_hdown: RID = UniformSetCacheRD.get_cache(_shader_hal_down, 0, [u_hsrc, u_hdst])
+			if uset_hdown.is_valid():
+				var cl0a: int = _rd.compute_list_begin()
+				_rd.compute_list_bind_compute_pipeline(cl0a, _pipeline_hal_down)
+				_rd.compute_list_bind_uniform_set(cl0a, uset_hdown, 0)
+				_rd.compute_list_set_push_constant(cl0a, hal_down_push, hal_down_push.size())
+				_rd.compute_list_dispatch(cl0a, hal_groups_x, hal_groups_y, 1)
+				_rd.compute_list_end()
+
+			var u_bhsrc: RDUniform = RDUniform.new()
+			u_bhsrc.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+			u_bhsrc.binding = 0
+			u_bhsrc.add_id(_sampler)
+			u_bhsrc.add_id(_hal_tex_a)
+
+			var u_bhdst: RDUniform = RDUniform.new()
+			u_bhdst.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+			u_bhdst.binding = 1
+			u_bhdst.add_id(_hal_tex_b)
+
+			var uset_bh: RID = UniformSetCacheRD.get_cache(_shader_hal_blur, 0, [u_bhsrc, u_bhdst])
+			if uset_bh.is_valid():
+				var cl0b: int = _rd.compute_list_begin()
+				_rd.compute_list_bind_compute_pipeline(cl0b, _pipeline_hal_blur)
+				_rd.compute_list_bind_uniform_set(cl0b, uset_bh, 0)
+				_rd.compute_list_set_push_constant(cl0b, hal_blur_h_push, hal_blur_h_push.size())
+				_rd.compute_list_dispatch(cl0b, hal_groups_x, hal_groups_y, 1)
+				_rd.compute_list_end()
+
+			var u_bvsrc: RDUniform = RDUniform.new()
+			u_bvsrc.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+			u_bvsrc.binding = 0
+			u_bvsrc.add_id(_sampler)
+			u_bvsrc.add_id(_hal_tex_b)
+
+			var u_bvdst: RDUniform = RDUniform.new()
+			u_bvdst.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+			u_bvdst.binding = 1
+			u_bvdst.add_id(_hal_tex_a)
+
+			var uset_bv: RID = UniformSetCacheRD.get_cache(_shader_hal_blur, 0, [u_bvsrc, u_bvdst])
+			if uset_bv.is_valid():
+				var cl0c: int = _rd.compute_list_begin()
+				_rd.compute_list_bind_compute_pipeline(cl0c, _pipeline_hal_blur)
+				_rd.compute_list_bind_uniform_set(cl0c, uset_bv, 0)
+				_rd.compute_list_set_push_constant(cl0c, hal_blur_v_push, hal_blur_v_push.size())
+				_rd.compute_list_dispatch(cl0c, hal_groups_x, hal_groups_y, 1)
+				_rd.compute_list_end()
+
+		# Pass 1: Read color_image + hal_tex_a via sampler2D -> write CAS + Halation + CA + Vignette + Grain + Radiation into _scratch_tex
 		var u_src: RDUniform = RDUniform.new()
 		u_src.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 		u_src.binding = 0
@@ -431,7 +682,13 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		u_dst.binding = 1
 		u_dst.add_id(_scratch_tex)
 
-		var uset_main: RID = UniformSetCacheRD.get_cache(_shader_main, 0, [u_src, u_dst])
+		var u_hal: RDUniform = RDUniform.new()
+		u_hal.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		u_hal.binding = 2
+		u_hal.add_id(_sampler)
+		u_hal.add_id(_hal_tex_a)
+
+		var uset_main: RID = UniformSetCacheRD.get_cache(_shader_main, 0, [u_src, u_dst, u_hal])
 		if not uset_main.is_valid():
 			continue
 

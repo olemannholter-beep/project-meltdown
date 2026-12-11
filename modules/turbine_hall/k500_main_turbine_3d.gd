@@ -513,9 +513,11 @@ func _apply_pbr_overrides_and_bind_kinematics(node: Node) -> void:
 		var n3: Node3D = node as Node3D
 		if n3.name == "K500_RotatingRotor":
 			_rotor_node = n3
+			_disable_shadows_recursive(_rotor_node)
 		elif n3.name.begins_with("BearingCap_") and not n3.name.contains("Bolt") and not n3.name.contains("TempBoss"):
 			_bearing_caps.append(n3)
 			_bearing_cap_base_pos.append(n3.position)
+			_disable_shadows_recursive(n3)
 
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
@@ -816,6 +818,8 @@ func _build_caged_crimson_beacon() -> void:
 		_disable_shadow_on_slot(inst, "fresnel")
 		_disable_shadow_on_slot(inst, "beacon_core")
 		_beacon_rotor = inst.find_child("BeaconRotor", true, false) as Node3D
+		if _beacon_rotor != null:
+			_disable_shadows_recursive(_beacon_rotor)
 
 	if _beacon_rotor == null:
 		_beacon_rotor = Node3D.new()
@@ -1125,6 +1129,7 @@ func _build_cylindrical_gauge(
 	# Ultra-clear Protective Glass Cover Disc (Z = 0.074)
 	_add_cyl(g, "GaugeGlassCover", 0.100, 0.003, Vector3(0.0, 0.0, 0.074), _mat_gauge_glass, Vector3(90.0, 0.0, 0.0), 20)
 
+	_disable_shadows_recursive(needle_pivot)
 	_gauge_needles.append({
 		"pivot": needle_pivot,
 		"kind": kind,
@@ -1434,3 +1439,12 @@ func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for ch: Node in node.get_children():
 		_disable_shadow_on_slot(ch, slot_substr)
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)

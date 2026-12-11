@@ -52,42 +52,62 @@ void vertex() {
 void fragment() {
 	vec3 wn = normalize(v_world_nrm);
 	vec3 awn = abs(wn);
-	vec3 w = pow(awn, vec3(triplanar_sharpness));
-	w /= max(w.x + w.y + w.z, 1e-5);
+	bool is_x = (awn.x >= awn.y && awn.x >= awn.z);
+	bool is_y = (!is_x && awn.y >= awn.z);
 
 	float scale_boost = (wear_mode == 2) ? 1.65 : 1.30;
 	float eff_uv = uv_scale * scale_boost;
-	vec2 uv_x = v_world_pos.zy * eff_uv;
-	vec2 uv_y = v_world_pos.xz * eff_uv;
-	vec2 uv_z = v_world_pos.xy * eff_uv;
+	vec2 dom_p = is_x ? v_world_pos.zy : (is_y ? v_world_pos.xz : v_world_pos.xy);
+	vec2 dom_uv = dom_p * eff_uv;
+	vec2 d_uv = dom_uv * 2.75 + vec2(0.31, 0.67);
 
-	// Dominant-plane detail taps + isotropic gradient noise (zero diagonal crane stripes, 40% leaner 4K cost!)
-	vec2 dom_p = (awn.x >= awn.y && awn.x >= awn.z) ? v_world_pos.zy : ((awn.y >= awn.z) ? v_world_pos.xz : v_world_pos.xy);
-	vec2 d_uv = dom_p * eff_uv * 2.75 + vec2(0.31, 0.67);
-
-	vec3 diff_base = texture(albedo_tex, uv_x).rgb * w.x
-		+ texture(albedo_tex, uv_y).rgb * w.y
-		+ texture(albedo_tex, uv_z).rgb * w.z;
 	vec3 diff_fine = texture(albedo_tex, d_uv).rgb;
-	vec3 diff = mix(diff_base, diff_fine, 0.34);
-
-	vec3 arm = texture(arm_tex, uv_x).rgb * w.x
-		+ texture(arm_tex, uv_y).rgb * w.y
-		+ texture(arm_tex, uv_z).rgb * w.z;
-
-	float nrm_mul = (wear_mode == 2) ? (normal_strength * 0.58) : (normal_strength * 0.86);
 	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.36;
-	vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
-	vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
-	vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
-	tx.xy *= nrm_mul;
-	ty.xy *= nrm_mul;
-	tz.xy *= nrm_mul;
+	float nrm_mul = (wear_mode == 2) ? (normal_strength * 0.58) : (normal_strength * 0.86);
 
-	vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
-	vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
-	vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
-	vec3 bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
+	vec3 w;
+	vec3 diff_base;
+	vec3 arm;
+	vec3 bumped_world_nrm;
+
+	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+		w = is_x ? vec3(1.0, 0.0, 0.0) : (is_y ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		diff_base = texture(albedo_tex, dom_uv).rgb;
+		arm = texture(arm_tex, dom_uv).rgb;
+		vec3 tn = (texture(normal_tex, dom_uv).xyz * 2.0 - 1.0) + t_fine;
+		tn.xy *= nrm_mul;
+		bumped_world_nrm = is_x
+			? normalize(vec3(wn.x, tn.y + wn.y, tn.x + wn.z))
+			: (is_y ? normalize(vec3(tn.x + wn.x, wn.y, tn.y + wn.z))
+			        : normalize(vec3(tn.x + wn.x, tn.y + wn.y, wn.z)));
+	} else {
+		w = pow(awn, vec3(triplanar_sharpness));
+		w /= max(w.x + w.y + w.z, 1e-5);
+		vec2 uv_x = v_world_pos.zy * eff_uv;
+		vec2 uv_y = v_world_pos.xz * eff_uv;
+		vec2 uv_z = v_world_pos.xy * eff_uv;
+
+		diff_base = texture(albedo_tex, uv_x).rgb * w.x
+			+ texture(albedo_tex, uv_y).rgb * w.y
+			+ texture(albedo_tex, uv_z).rgb * w.z;
+		arm = texture(arm_tex, uv_x).rgb * w.x
+			+ texture(arm_tex, uv_y).rgb * w.y
+			+ texture(arm_tex, uv_z).rgb * w.z;
+
+		vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
+		vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
+		tx.xy *= nrm_mul;
+		ty.xy *= nrm_mul;
+		tz.xy *= nrm_mul;
+
+		vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
+		vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
+		vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
+		bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
+	}
+
+	vec3 diff = mix(diff_base, diff_fine, 0.34);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped_world_nrm, 0.0)).xyz);
 
 	float luma = dot(diff, vec3(0.299, 0.587, 0.114));

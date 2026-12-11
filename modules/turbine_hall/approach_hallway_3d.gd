@@ -246,6 +246,7 @@ func _exit_tree() -> void:
 	_mat_wood_bench = null
 	_mat_canvas_hose = null
 	_mat_paper_ledger = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -290,6 +291,14 @@ func _ready() -> void:
 	_build_corridor_decals()
 	_flush_batched_hex_bolts()
 
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_south_door_pivot):
+		batch_excl.append(_south_door_pivot)
+	if is_instance_valid(_south_door_wheel_pivot):
+		batch_excl.append(_south_door_wheel_pivot)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
 
 func is_dragging() -> bool:
 	return _south_door_dragging
@@ -302,6 +311,10 @@ func cancel_drag() -> void:
 
 func is_south_door_open() -> bool:
 	return _south_door_open_frac > 0.25
+
+
+func get_south_door_open_frac() -> float:
+	return _south_door_open_frac
 
 
 func set_south_door_open_immediate(open_frac: float) -> void:

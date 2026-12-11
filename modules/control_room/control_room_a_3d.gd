@@ -137,6 +137,7 @@ var _cctv_prime_idx: int = 0
 var _cctv_rr_idx: int = 0
 var _cctv_rr_acc: float = 0.0
 var _cctv_osd_acc: float = 0.0
+var _facility_scene_root: Node = null
 
 var _crt_entries: Array[Dictionary] = []
 var _crt_materials: Array[StandardMaterial3D] = []
@@ -251,6 +252,9 @@ func _exit_tree() -> void:
 			em.set_shader_parameter("arm_tex", null)
 	_owned_enamel_mats.clear()
 	_owned_textures.clear()
+	if is_instance_valid(_facility_scene_root) and _facility_scene_root.has_method("set_cctv_capture_zones"):
+		_facility_scene_root.call("set_cctv_capture_zones", PackedStringArray())
+	_facility_scene_root = null
 
 
 func _process(delta: float) -> void:
@@ -269,11 +273,13 @@ func _process(delta: float) -> void:
 	var on_floor2: bool = active_cam != null and active_cam.global_position.y >= 8.0 and active_cam.global_position.y <= 14.8
 
 	# Startup prime: render each CCTV SubViewport once sequentially so every screen is immediately live!
+	var capture_zones: PackedStringArray = PackedStringArray()
 	if _cctv_prime_idx < _cctv_entries.size():
 		var p_entry: Dictionary = _cctv_entries[_cctv_prime_idx]
 		var pvp: SubViewport = p_entry.get("vp") as SubViewport
 		if is_instance_valid(pvp):
 			pvp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			capture_zones = p_entry.get("zones", PackedStringArray()) as PackedStringArray
 		_cctv_prime_idx += 1
 	elif on_floor2 and not _cctv_entries.is_empty():
 		_cctv_rr_acc += delta
@@ -286,7 +292,12 @@ func _process(delta: float) -> void:
 				rosd.set_sim_time(_anim_time)
 			if is_instance_valid(rvp):
 				rvp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				capture_zones = r_entry.get("zones", PackedStringArray()) as PackedStringArray
 			_cctv_rr_idx = (_cctv_rr_idx + 1) % _cctv_entries.size()
+
+	var fac_root: Node = _resolve_facility_scene_root()
+	if is_instance_valid(fac_root):
+		fac_root.call("set_cctv_capture_zones", capture_zones)
 
 	# Refresh 2D schematic SubViewports (Mimic wall + wing CRTs) every 0.42s when visible on Floor 2
 	if on_floor2 or _anim_time < 1.2:
@@ -359,6 +370,20 @@ func get_facility_lights() -> Array[Dictionary]:
 	return _facility_lights
 
 
+func _resolve_facility_scene_root() -> Node:
+	if is_instance_valid(_facility_scene_root):
+		return _facility_scene_root
+	var cur: Node = get_parent()
+	for _hop: int in range(6):
+		if cur == null:
+			break
+		if cur.has_method("set_cctv_capture_zones"):
+			_facility_scene_root = cur
+			return _facility_scene_root
+		cur = cur.get_parent()
+	return null
+
+
 func _rebuild_control_room() -> void:
 	for ch: Node in get_children():
 		ch.queue_free()
@@ -383,6 +408,9 @@ func _rebuild_control_room() -> void:
 			em.set_shader_parameter("arm_tex", null)
 	_owned_enamel_mats.clear()
 	_owned_textures.clear()
+	if is_instance_valid(_facility_scene_root) and _facility_scene_root.has_method("set_cctv_capture_zones"):
+		_facility_scene_root.call("set_cctv_capture_zones", PackedStringArray())
+	_facility_scene_root = null
 	for fm: ShaderMaterial in _owned_fog_mats:
 		if fm != null:
 			fm.set_shader_parameter("noise_tex", null)
@@ -892,14 +920,14 @@ func _build_cctv_surveillance_wall() -> void:
 
 	# 8 Live Sector 84 World Cameras mounted across 4 side-by-side CCTV Monitor Bays
 	var cam_feeds: Array[Dictionary] = [
-		{"id": "CAM-01", "name": "TURBINE HALL K-500", "bay": 0, "tier": "upper", "pos": Vector3(5.40, 4.85, 19.20), "target": Vector3(0.45, 2.35, 3.20), "fov": 64.0},
-		{"id": "CAM-02", "name": "TURBINE GALLERY / HV", "bay": 1, "tier": "upper", "pos": Vector3(6.80, 4.10, 21.00), "target": Vector3(9.40, 1.85, 11.20), "fov": 66.0},
-		{"id": "CAM-03", "name": "REACTOR HALL ELENA", "bay": 2, "tier": "upper", "pos": Vector3(6.20, 4.40, -57.80), "target": Vector3(-0.40, 1.85, -72.80), "fov": 68.0},
-		{"id": "CAM-04", "name": "SPENT FUEL POOL", "bay": 3, "tier": "upper", "pos": Vector3(3.20, 4.80, -62.20), "target": Vector3(9.55, 1.15, -72.50), "fov": 64.0},
-		{"id": "CAM-05", "name": "NORTH CORRIDOR B1", "bay": 0, "tier": "lower", "pos": Vector3(1.15, 2.72, -31.80), "target": Vector3(0.0, 1.45, -49.50), "fov": 68.0},
-		{"id": "CAM-06", "name": "ELEVATOR BAY B1", "bay": 1, "tier": "lower", "pos": Vector3(-1.35, 2.70, -37.00), "target": Vector3(2.20, 1.50, -40.00), "fov": 66.0},
-		{"id": "CAM-07", "name": "SOUTH CORRIDOR B1", "bay": 2, "tier": "lower", "pos": Vector3(1.15, 2.72, 31.40), "target": Vector3(0.0, 1.45, 48.00), "fov": 68.0},
-		{"id": "CAM-08", "name": "SPARE PARTS WORKSHOP", "bay": 3, "tier": "lower", "pos": Vector3(-0.75, 2.75, 51.80), "target": Vector3(3.60, 1.25, 55.60), "fov": 68.0},
+		{"id": "CAM-01", "name": "TURBINE HALL K-500", "bay": 0, "tier": "upper", "pos": Vector3(5.40, 4.85, 19.20), "target": Vector3(0.45, 2.35, 3.20), "fov": 64.0, "zones": PackedStringArray(["turbine"])},
+		{"id": "CAM-02", "name": "TURBINE GALLERY / HV", "bay": 1, "tier": "upper", "pos": Vector3(6.80, 4.10, 21.00), "target": Vector3(9.40, 1.85, 11.20), "fov": 66.0, "zones": PackedStringArray(["turbine"])},
+		{"id": "CAM-03", "name": "REACTOR HALL ELENA", "bay": 2, "tier": "upper", "pos": Vector3(6.20, 4.40, -57.80), "target": Vector3(-0.40, 1.85, -72.80), "fov": 68.0, "zones": PackedStringArray(["reactor"])},
+		{"id": "CAM-04", "name": "SPENT FUEL POOL", "bay": 3, "tier": "upper", "pos": Vector3(3.20, 4.80, -62.20), "target": Vector3(9.55, 1.15, -72.50), "fov": 64.0, "zones": PackedStringArray(["reactor"])},
+		{"id": "CAM-05", "name": "NORTH CORRIDOR B1", "bay": 0, "tier": "lower", "pos": Vector3(1.15, 2.72, -31.80), "target": Vector3(0.0, 1.45, -49.50), "fov": 68.0, "zones": PackedStringArray(["north", "reactor"])},
+		{"id": "CAM-06", "name": "ELEVATOR BAY B1", "bay": 1, "tier": "lower", "pos": Vector3(-1.35, 2.70, -37.00), "target": Vector3(2.20, 1.50, -40.00), "fov": 66.0, "zones": PackedStringArray(["north"])},
+		{"id": "CAM-07", "name": "SOUTH CORRIDOR B1", "bay": 2, "tier": "lower", "pos": Vector3(1.15, 2.72, 31.40), "target": Vector3(0.0, 1.45, 48.00), "fov": 68.0, "zones": PackedStringArray(["approach", "workshop"])},
+		{"id": "CAM-08", "name": "SPARE PARTS WORKSHOP", "bay": 3, "tier": "lower", "pos": Vector3(-0.75, 2.75, 51.80), "target": Vector3(3.60, 1.25, 55.60), "fov": 68.0, "zones": PackedStringArray(["workshop"])},
 	]
 
 	var bay_xs: Array[float] = [-10.80, -9.05, -7.30, -5.55]
@@ -1003,7 +1031,7 @@ func _build_cctv_surveillance_wall() -> void:
 		smat.set_shader_parameter("emission_boost", 1.48)
 		smat.set_shader_parameter("cam_seed", float(ci) * 1.37)
 		_cctv_materials.append(smat)
-		_cctv_entries.append({"vp": vp, "cam": cam, "osd": osd, "mat": smat})
+		_cctv_entries.append({"vp": vp, "cam": cam, "osd": osd, "mat": smat, "zones": cf["zones"]})
 
 		var holder: Node3D = Node3D.new()
 		holder.name = "CCTVScreenMount_%02d" % (ci + 1)

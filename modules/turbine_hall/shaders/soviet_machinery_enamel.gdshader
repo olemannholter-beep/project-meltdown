@@ -62,25 +62,57 @@ void vertex() {
 void fragment() {
 	vec3 wn = normalize(v_world_nrm);
 	vec3 awn = abs(wn);
-	vec3 w = pow(awn, vec3(triplanar_sharpness));
-	w /= max(w.x + w.y + w.z, 1e-5);
+	bool is_x = (awn.x >= awn.y && awn.x >= awn.z);
+	bool is_y = (!is_x && awn.y >= awn.z);
 
 	float eff_uv = uv_scale * 1.28;
-	vec2 uv_x = v_world_pos.zy * eff_uv;
-	vec2 uv_y = v_world_pos.xz * eff_uv;
-	vec2 uv_z = v_world_pos.xy * eff_uv;
-
-	// Dominant projection plane for ultra-lean 4K micro-detail taps & C2 FBM (cuts 21->12 taps & 36->5 noise ALU!)
-	vec2 dom_p = (awn.x >= awn.y && awn.x >= awn.z) ? v_world_pos.zy : ((awn.y >= awn.z) ? v_world_pos.xz : v_world_pos.xy);
+	vec2 dom_p = is_x ? v_world_pos.zy : (is_y ? v_world_pos.xz : v_world_pos.xy);
 	vec2 dom_uv = dom_p * eff_uv;
 	vec2 d_uv = dom_uv * 2.75 + vec2(0.37, 0.71);
 
-	vec3 diff = texture(albedo_tex, uv_x).rgb * w.x
-		+ texture(albedo_tex, uv_y).rgb * w.y
-		+ texture(albedo_tex, uv_z).rgb * w.z;
-	vec3 arm = texture(arm_tex, uv_x).rgb * w.x
-		+ texture(arm_tex, uv_y).rgb * w.y
-		+ texture(arm_tex, uv_z).rgb * w.z;
+	vec3 w;
+	vec3 diff;
+	vec3 arm;
+	vec3 bumped_world_nrm;
+	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.42;
+	float ns = normal_strength * 0.82;
+
+	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+		w = is_x ? vec3(1.0, 0.0, 0.0) : (is_y ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		diff = texture(albedo_tex, dom_uv).rgb;
+		arm = texture(arm_tex, dom_uv).rgb;
+		vec3 tn = (texture(normal_tex, dom_uv).xyz * 2.0 - 1.0) + t_fine;
+		tn.xy *= ns;
+		bumped_world_nrm = is_x
+			? normalize(vec3(wn.x, tn.y + wn.y, tn.x + wn.z))
+			: (is_y ? normalize(vec3(tn.x + wn.x, wn.y, tn.y + wn.z))
+			        : normalize(vec3(tn.x + wn.x, tn.y + wn.y, wn.z)));
+	} else {
+		w = pow(awn, vec3(triplanar_sharpness));
+		w /= max(w.x + w.y + w.z, 1e-5);
+		vec2 uv_x = v_world_pos.zy * eff_uv;
+		vec2 uv_y = v_world_pos.xz * eff_uv;
+		vec2 uv_z = v_world_pos.xy * eff_uv;
+
+		diff = texture(albedo_tex, uv_x).rgb * w.x
+			+ texture(albedo_tex, uv_y).rgb * w.y
+			+ texture(albedo_tex, uv_z).rgb * w.z;
+		arm = texture(arm_tex, uv_x).rgb * w.x
+			+ texture(arm_tex, uv_y).rgb * w.y
+			+ texture(arm_tex, uv_z).rgb * w.z;
+
+		vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
+		vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
+		tx.xy *= ns;
+		ty.xy *= ns;
+		tz.xy *= ns;
+
+		vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
+		vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
+		vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
+		bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
+	}
 
 	vec3 rust_base = texture(rust_albedo_tex, dom_uv * 1.45).rgb;
 	vec3 rust_fine = texture(rust_albedo_tex, d_uv * 1.35).rgb;
@@ -97,21 +129,6 @@ void fragment() {
 	float rust_detail_luma = dot(rust_fine_p, vec3(0.299, 0.587, 0.114));
 	float luma = dot(diff, vec3(0.299, 0.587, 0.114));
 	vec3 tex_tint = mix(vec3(clamp(luma / 0.34, 0.58, 1.12)), clamp(diff / 0.34, vec3(0.48), vec3(1.14)), 0.40);
-
-	// Crisp 2K triplanar base normal + dominant-axis high-freq micro-normal
-	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.42;
-	vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
-	vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
-	vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
-	float ns = normal_strength * 0.82;
-	tx.xy *= ns;
-	ty.xy *= ns;
-	tz.xy *= ns;
-
-	vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
-	vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
-	vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
-	vec3 bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
 
 	// 1. Weathered Soviet machinery enamel with crisp micro-mottling (only 5 C2 grad_noise calls total!)
 	float fade_fbm = fbm2(dom_p * 0.85 + vec2(1.7, -2.3));
