@@ -67,8 +67,12 @@ const PATH_CHEVRON_MAT: String = "res://modules/turbine_hall/materials/door_haza
 const PATH_GLASS_MAT: String = "res://modules/turbine_hall/materials/door_armored_glass.tres"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
 const PATH_AUDIO_HUM: String = "res://assets/audio/reactor_hall/corridor_fluorescent_hum_50hz_loop.wav"
 const PATH_AUDIO_DRONE: String = "res://assets/audio/reactor_hall/rbmk_core_coolant_drone_loop.wav"
+const PATH_AUDIO_CRYO_HISS: String = "res://assets/audio/turbine_hall/steam_relief_hiss_loop.wav"
+const PATH_AUDIO_ROOM_TONE: String = "res://assets/audio/reactor_hall/reactor_hall_room_tone_loop.wav"
+const PATH_AUDIO_TAPE_WHINE: String = "res://assets/audio/turbine_hall/k500_bearing_whine_loop.wav"
 
 var _mat_floor: Material
 var _mat_wall: Material
@@ -108,6 +112,17 @@ var _crt_entries: Array[Dictionary] = []
 var _crt_materials: Array[StandardMaterial3D] = []
 var _owned_materials: Array[Material] = []
 var _owned_textures: Array[Texture2D] = []
+var _owned_fog_mats: Array[ShaderMaterial] = []
+var _vfx_emitters: Array[GPUParticles3D] = []
+var _all_decals: Array[Decal] = []
+var _decal_textures: Array[Texture2D] = []
+var _dust_material: ShaderMaterial = null
+var _flicker_light: Light3D = null
+var _flicker_base_energy: float = 0.0
+var _core_pulse_omni: OmniLight3D = null
+var _core_pulse_base_energy: float = 9.5
+var _core_undergrate_omni: OmniLight3D = null
+var _arch_crimson_omni: OmniLight3D = null
 var _facility_lights: Array[Dictionary] = []
 var _audio_players: Array[AudioStreamPlayer3D] = []
 
@@ -127,6 +142,32 @@ func _exit_tree() -> void:
 			ap.stop()
 			ap.stream = null
 	_audio_players.clear()
+
+	for gp: GPUParticles3D in _vfx_emitters:
+		if is_instance_valid(gp):
+			gp.emitting = false
+			gp.process_material = null
+			gp.draw_pass_1 = null
+	_vfx_emitters.clear()
+
+	for fm: ShaderMaterial in _owned_fog_mats:
+		if fm != null:
+			fm.set_shader_parameter("noise_tex", null)
+	_owned_fog_mats.clear()
+
+	for dc: Decal in _all_decals:
+		if is_instance_valid(dc):
+			dc.texture_albedo = null
+			dc.texture_orm = null
+			dc.texture_normal = null
+	_all_decals.clear()
+	_decal_textures.clear()
+	_dust_material = null
+	_flicker_light = null
+	_flicker_base_energy = 0.0
+	_core_pulse_omni = null
+	_core_undergrate_omni = null
+	_arch_crimson_omni = null
 
 	for dm: StandardMaterial3D in _crt_materials:
 		if dm != null:
@@ -168,6 +209,35 @@ func _process(delta: float) -> void:
 				drawer.set_sim_time(_anim_time)
 				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+	var active_cam: Camera3D = get_viewport().get_camera_3d()
+	var on_floor3: bool = active_cam != null and active_cam.global_position.y >= 13.5
+	if on_floor3:
+		var redline: bool = false
+		var fac_mw: float = 33.3
+		if is_instance_valid(GameState):
+			redline = GameState.is_redline() or GameState.get_alert_level() >= Sector84Types.AlertLevel.REDLINE
+			fac_mw = GameState.facility_mw
+		var core_col: Color = Color("#ff2a2a") if redline else Color("#33ff66")
+		var pulse_spd: float = 4.2 if redline else 1.45
+
+		if is_instance_valid(_core_pulse_omni):
+			_core_pulse_omni.light_color = core_col
+			_core_pulse_omni.light_energy = _core_pulse_base_energy * (0.88 + 0.14 * sin(_anim_time * pulse_spd))
+		if is_instance_valid(_core_undergrate_omni):
+			_core_undergrate_omni.light_color = core_col
+			_core_undergrate_omni.light_energy = 4.6 * (0.90 + 0.12 * sin(_anim_time * pulse_spd + 0.6))
+		if is_instance_valid(_arch_crimson_omni):
+			_arch_crimson_omni.light_energy = 2.4 * (0.84 + 0.16 * sin(_anim_time * (5.4 if redline else 2.1)))
+		if is_instance_valid(_flicker_light):
+			if fac_mw <= 0.5:
+				_flicker_light.light_energy = 0.0
+			else:
+				var mw_factor: float = clampf(fac_mw / 33.3, 0.15, 1.0)
+				var cycle: float = fmod(_anim_time, 6.8)
+				var dip: float = 0.42 if (cycle > 5.4 and cycle < 5.65) else (0.70 if (cycle > 5.75 and cycle < 5.90) else 1.0)
+				var ripple: float = 0.92 + 0.08 * sin(_anim_time * 29.0) * cos(_anim_time * 11.3)
+				_flicker_light.light_energy = _flicker_base_energy * mw_factor * dip * ripple
+
 
 func get_collision_proxy_count() -> int:
 	return _proxy_count
@@ -178,6 +248,24 @@ func get_facility_lights() -> Array[Dictionary]:
 
 
 func _rebuild_server_room() -> void:
+	for ap: AudioStreamPlayer3D in _audio_players:
+		if is_instance_valid(ap):
+			ap.stop()
+			ap.stream = null
+	for gp: GPUParticles3D in _vfx_emitters:
+		if is_instance_valid(gp):
+			gp.emitting = false
+			gp.process_material = null
+			gp.draw_pass_1 = null
+	for fm: ShaderMaterial in _owned_fog_mats:
+		if fm != null:
+			fm.set_shader_parameter("noise_tex", null)
+	for dc: Decal in _all_decals:
+		if is_instance_valid(dc):
+			dc.texture_albedo = null
+			dc.texture_orm = null
+			dc.texture_normal = null
+
 	for ch: Node in get_children():
 		ch.queue_free()
 
@@ -187,6 +275,16 @@ func _rebuild_server_room() -> void:
 	_crt_materials.clear()
 	_owned_materials.clear()
 	_owned_textures.clear()
+	_owned_fog_mats.clear()
+	_vfx_emitters.clear()
+	_all_decals.clear()
+	_decal_textures.clear()
+	_dust_material = null
+	_flicker_light = null
+	_flicker_base_energy = 0.0
+	_core_pulse_omni = null
+	_core_undergrate_omni = null
+	_arch_crimson_omni = null
 	_facility_lights.clear()
 	_audio_players.clear()
 	_proxy_count = 0
@@ -209,6 +307,8 @@ func _rebuild_server_room() -> void:
 	_build_cryo_chillers()
 	_build_techno_nest_canopy()
 	_build_lighting_and_probe()
+	_build_volumetrics_and_dust()
+	_build_atmosphere_decals()
 	_build_spatial_audio()
 
 
@@ -570,11 +670,11 @@ func _build_core_mainframe() -> void:
 		al.name = "CoreCRTAreaLight_%d" % bi
 		al.position = Vector3(0.0, 0.0, 0.08)
 		al.area_size = Vector2(0.86, 0.52)
-		al.area_range = 5.4
+		al.area_range = 6.0
 		al.area_attenuation = 1.35
 		al.area_normalize_energy = true
 		al.light_color = Color("#33ff66")
-		al.light_energy = 1.65
+		al.light_energy = 2.05
 		al.light_specular = 1.25
 		al.shadow_enabled = false
 		crt_mount.add_child(al)
@@ -587,12 +687,13 @@ func _build_core_mainframe() -> void:
 	pit_glow.name = "CoreUnderGrateEmeraldGlow"
 	pit_glow.position = CORE_CENTER + Vector3(0.0, 0.65, 0.0)
 	pit_glow.light_color = Color("#33ff66")
-	pit_glow.light_energy = 3.4
-	pit_glow.omni_range = 6.2
+	pit_glow.light_energy = 4.6
+	pit_glow.omni_range = 6.8
 	pit_glow.omni_attenuation = 1.45
-	pit_glow.light_volumetric_fog_energy = 0.9
+	pit_glow.light_volumetric_fog_energy = 1.25
 	pit_glow.shadow_enabled = false
 	add_child(pit_glow)
+	_core_undergrate_omni = pit_glow
 
 
 func _build_tape_rack_rings() -> void:
@@ -684,15 +785,15 @@ func _build_diagnostic_consoles() -> void:
 		task_spot.name = "ConsoleTaskSodium_%d" % idx
 		task_spot.position = cpos + Vector3(0.0, 2.75, 0.0) - dir_v.normalized() * 0.35
 		task_spot.look_at_from_position(task_spot.position, cpos + Vector3(0.0, 0.95, 0.0), Vector3.UP)
-		task_spot.light_color = Color("#ff9e3b")
-		task_spot.light_energy = 12.0
+		task_spot.light_color = Color("#ff9b38")
+		task_spot.light_energy = 14.5
 		task_spot.spot_range = 4.8
-		task_spot.spot_angle = 44.0
-		task_spot.spot_attenuation = 1.65
-		task_spot.light_volumetric_fog_energy = 0.35
+		task_spot.spot_angle = 38.0
+		task_spot.spot_attenuation = 1.75
+		task_spot.light_volumetric_fog_energy = 0.55
 		task_spot.shadow_enabled = false
 		add_child(task_spot)
-		_facility_lights.append({"light": task_spot, "base": 12.0})
+		_facility_lights.append({"light": task_spot, "base": 14.5})
 
 
 func _mount_console_crts(parent_desk: Node3D) -> void:
@@ -754,14 +855,14 @@ func _build_cryo_chillers() -> void:
 		var cryo_fill: OmniLight3D = OmniLight3D.new()
 		cryo_fill.name = "CryoChillerFill_%d" % ci
 		cryo_fill.position = pos + Vector3(-1.35, 2.25, 0.0)
-		cryo_fill.light_color = Color("#80c8e8")
-		cryo_fill.light_energy = 7.5
-		cryo_fill.omni_range = 6.0
+		cryo_fill.light_color = Color("#6cc4ec")
+		cryo_fill.light_energy = 6.8
+		cryo_fill.omni_range = 5.6
 		cryo_fill.omni_attenuation = 1.45
-		cryo_fill.light_volumetric_fog_energy = 0.25
+		cryo_fill.light_volumetric_fog_energy = 0.65
 		cryo_fill.shadow_enabled = false
 		cryo_root.add_child(cryo_fill)
-		_facility_lights.append({"light": cryo_fill, "base": 7.5})
+		_facility_lights.append({"light": cryo_fill, "base": 6.8})
 
 		# Connect insulated overhead coolant pipe from chiller top flange toward the Core plenum
 		var pipe_start: Vector3 = pos + Vector3(0.0, 2.40, 0.0)
@@ -907,17 +1008,17 @@ func _build_lighting_and_probe() -> void:
 	lroot.name = "ServerRoomLightingAndProbe"
 	add_child(lroot)
 
-	# 1. Dedicated ReflectionProbe bounding Vestibule + Cathedral Mainframe Room
+	# 1. Dedicated ReflectionProbe bounding Vestibule + Cathedral Mainframe Room (tight chiaroscuro floor)
 	var probe: ReflectionProbe = ReflectionProbe.new()
 	probe.name = "ServerRoomReflectionProbe"
 	probe.position = Vector3(-6.70, FLOOR_Y + 2.75, -40.00)
 	probe.size = Vector3(19.0, 6.2, 15.0)
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.intensity = 1.05
+	probe.intensity = 1.00
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color("#0c1a13")
-	probe.ambient_color_energy = 0.25
+	probe.ambient_color = Color("#07130d")
+	probe.ambient_color_energy = 0.13
 	lroot.add_child(probe)
 
 	# 2. Primary Hero Cold Mercury Ceiling Key SpotLight3D (only 1 shadow-caster for 4K perf!)
@@ -925,33 +1026,46 @@ func _build_lighting_and_probe() -> void:
 	core_key.name = "CoreCathedralMercuryKey"
 	core_key.position = CORE_CENTER + Vector3(1.60, 5.15, 0.0)
 	core_key.look_at_from_position(core_key.position, CORE_CENTER + Vector3(0.0, 1.40, 0.0), Vector3.UP)
-	core_key.light_color = Color("#8ebcd4")
-	core_key.light_energy = 26.0
+	core_key.light_color = Color("#7cb8d6")
+	core_key.light_energy = 28.0
 	core_key.spot_range = 14.0
-	core_key.spot_angle = 58.0
+	core_key.spot_angle = 54.0
 	core_key.spot_attenuation = 1.35
-	core_key.light_volumetric_fog_energy = 0.65
+	core_key.light_volumetric_fog_energy = 1.05
 	core_key.shadow_enabled = true
 	core_key.distance_fade_enabled = true
 	core_key.distance_fade_begin = 38.0
 	core_key.distance_fade_length = 8.0
 	lroot.add_child(core_key)
-	_facility_lights.append({"light": core_key, "base": 26.0})
+	_facility_lights.append({"light": core_key, "base": 28.0})
 
-	# 3. Vestibule Overhead Cage Fixture Illumination + Transition Warm/Emerald Rim
+	# 2b. Living Mainframe Emerald Breathing Heart (exempt from facility brownouts!)
+	var core_pulse: OmniLight3D = OmniLight3D.new()
+	core_pulse.name = "CoreEmeraldPulseOmni"
+	core_pulse.position = CORE_CENTER + Vector3(0.0, 2.35, 0.0)
+	core_pulse.light_color = Color("#33ff66")
+	core_pulse.light_energy = _core_pulse_base_energy
+	core_pulse.omni_range = 7.6
+	core_pulse.omni_attenuation = 1.50
+	core_pulse.light_volumetric_fog_energy = 0.85
+	core_pulse.shadow_enabled = false
+	lroot.add_child(core_pulse)
+	_core_pulse_omni = core_pulse
+
+	# 3. Vestibule Overhead Cage Fixture Illumination (tight warm contrast before cathedral reveal)
 	var vest_light: OmniLight3D = OmniLight3D.new()
 	vest_light.name = "VestibuleLight"
 	vest_light.position = Vector3(0.30, FLOOR_Y + 3.00, PORTAL_Z_CENTER)
 	vest_light.light_color = Color("#e8b670")
-	vest_light.light_energy = 6.5
-	vest_light.omni_range = 7.5
-	vest_light.omni_attenuation = 1.40
-	vest_light.light_volumetric_fog_energy = 0.25
+	vest_light.light_energy = 4.4
+	vest_light.omni_range = 6.6
+	vest_light.omni_attenuation = 1.50
+	vest_light.light_volumetric_fog_energy = 0.10
 	vest_light.shadow_enabled = false
 	lroot.add_child(vest_light)
-	_facility_lights.append({"light": vest_light, "base": 6.5})
+	_facility_lights.append({"light": vest_light, "base": 4.4})
 
-	# 4. Perimeter Mercury-Teal & Phosphor Corner Fills so Tape Reels, Cryo-Chillers & Cable Trenches read crisply
+	# 4. Dialed-Back Perimeter Mercury-Teal Fills for dramatic Tape Rack & Cable Arch silhouettes
 	var corner_fills: Array[Vector3] = [
 		Vector3(-13.40, FLOOR_Y + 3.80, -44.80),
 		Vector3(-13.40, FLOOR_Y + 3.80, -35.20),
@@ -963,26 +1077,357 @@ func _build_lighting_and_probe() -> void:
 		fill.name = "CathedralMercuryFill_%d" % fi
 		fill.position = corner_fills[fi]
 		fill.light_color = Color("#74a8cc") if fi < 2 else Color("#6ebca0")
-		fill.light_energy = 5.8
-		fill.omni_range = 10.5
-		fill.omni_attenuation = 1.40
-		fill.light_volumetric_fog_energy = 0.22
+		fill.light_energy = 2.8
+		fill.omni_range = 8.4
+		fill.omni_attenuation = 1.55
+		fill.light_volumetric_fog_energy = 0.0
 		fill.shadow_enabled = false
 		lroot.add_child(fill)
-		_facility_lights.append({"light": fill, "base": 5.8})
+		_facility_lights.append({"light": fill, "base": 2.8})
+		if fi == 3:
+			_flicker_light = fill
+			_flicker_base_energy = 2.8
 
 	# 5. Architectural Ceiling Caged LSP Fluorescent Lamps + Bulkhead Warning Lamps
 	for lx: float in [-11.80, -5.40]:
 		for lz: float in [-43.60, -36.40]:
 			_spawn_shared_prop(lroot, "CathedralLSP_%d_%d" % [int(-lx * 10.0), int(-lz * 10.0)], PATH_LSP_LAMP_GLB, Vector3(lx, FLOOR_Y + HALL_HEIGHT - 0.02, lz), Vector3(0.0, 90.0, 0.0))
 
-	# Twin Crimson Bulkhead Beacons flanking Core Archway Header
+	# Twin Crimson Bulkhead Beacons flanking Core Archway Header + surgical crimson rim Omni
 	var red_bulb_mat: StandardMaterial3D = _make_std_mat("ArchBeaconRed", Color("#a81c18"), 0.1, 0.15)
 	red_bulb_mat.emission_enabled = true
 	red_bulb_mat.emission = Color("#ff2a2a")
 	red_bulb_mat.emission_energy_multiplier = 2.6
 	for bz: float in [-41.35, -38.65]:
 		_spawn_cage_lamp(lroot, "ArchWarningBeacon_%d" % int(-bz * 10.0), Vector3(HALL_X_MAX + 0.14, FLOOR_Y + 3.06, bz), Vector3(0.0, 90.0, 0.0), Vector3(0.95, 0.95, 0.95), red_bulb_mat)
+
+	var arch_red: OmniLight3D = OmniLight3D.new()
+	arch_red.name = "ArchClearanceCrimsonOmni"
+	arch_red.position = Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 3.04, PORTAL_Z_CENTER)
+	arch_red.light_color = Color("#ff2a2a")
+	arch_red.light_energy = 2.4
+	arch_red.omni_range = 3.8
+	arch_red.omni_attenuation = 1.65
+	arch_red.light_volumetric_fog_energy = 0.45
+	arch_red.shadow_enabled = false
+	lroot.add_child(arch_red)
+	_arch_crimson_omni = arch_red
+
+
+func _build_volumetrics_and_dust() -> void:
+	var vroot: Node3D = Node3D.new()
+	vroot.name = "ServerRoomVolumetricsAndDust"
+	add_child(vroot)
+
+	# 1. Three Localized Forward+ FogVolume Ellipsoids (Core Emerald Haze + Dual Cold Cryo-Chiller Mists)
+	var fog_specs: Array[Dictionary] = [
+		{
+			"name": "MainframeCoreEmeraldHaze",
+			"pos": CORE_CENTER + Vector3(0.0, 2.35, 0.0),
+			"size": Vector3(6.80, 4.60, 6.80),
+			"col": Color("#3ee07e"),
+			"dens": 0.018,
+			"drift1": Vector3(0.008, 0.012, -0.006),
+			"drift2": Vector3(-0.010, 0.018, 0.008),
+		},
+		{
+			"name": "CryoChillerMist_N",
+			"pos": Vector3(-3.35, FLOOR_Y + 0.85, -44.85),
+			"size": Vector3(3.80, 1.85, 3.80),
+			"col": Color("#80c6e8"),
+			"dens": 0.028,
+			"drift1": Vector3(-0.014, -0.006, 0.008),
+			"drift2": Vector3(0.009, -0.010, -0.006),
+		},
+		{
+			"name": "CryoChillerMist_S",
+			"pos": Vector3(-3.35, FLOOR_Y + 0.85, -35.15),
+			"size": Vector3(3.80, 1.85, 3.80),
+			"col": Color("#80c6e8"),
+			"dens": 0.028,
+			"drift1": Vector3(-0.014, -0.006, -0.008),
+			"drift2": Vector3(0.009, -0.010, 0.006),
+		},
+	]
+	for fs: Dictionary in fog_specs:
+		var fv: FogVolume = FogVolume.new()
+		fv.name = str(fs["name"])
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		fv.size = fs["size"] as Vector3
+		fv.position = fs["pos"] as Vector3
+		var fmat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
+			fs["col"] as Color,
+			float(fs["dens"]),
+			Vector3(0.24, 0.22, 0.24),
+			Vector3(0.46, 0.40, 0.46),
+			fs["drift1"] as Vector3,
+			fs["drift2"] as Vector3,
+			Vector3(0.30, 0.28, 0.30),
+			0.14,
+			0.45,
+			1.15,
+			0.80,
+			0.22,
+			1.55
+		)
+		fv.material = fmat
+		vroot.add_child(fv)
+		_owned_fog_mats.append(fmat)
+
+	# 2. Ultra-Lean Ionized Emerald & Cryogenic Vapor Dust Motes
+	if ResourceLoader.exists(PATH_DUST_MOTE_SHADER):
+		var dsh: Shader = load(PATH_DUST_MOTE_SHADER) as Shader
+		_dust_material = ShaderMaterial.new()
+		_dust_material.shader = dsh
+		_dust_material.set_shader_parameter("brightness", 0.34)
+
+		var dquad: QuadMesh = QuadMesh.new()
+		dquad.size = Vector2(1.0, 1.0)
+		dquad.material = _dust_material
+
+		var dust_specs: Array[Dictionary] = [
+			{
+				"name": "CoreIonizedEmeraldDust",
+				"pos": CORE_CENTER + Vector3(0.0, 2.50, 0.0),
+				"ext": Vector3(2.90, 1.65, 2.90),
+				"cnt": 42,
+				"col": Color("#5cff99"),
+				"grav": Vector3(0.0, 0.018, 0.0),
+				"smin": 0.017,
+				"smax": 0.036,
+			},
+			{
+				"name": "CryoChillerVaporMotes",
+				"pos": Vector3(-3.45, FLOOR_Y + 1.05, -40.00),
+				"ext": Vector3(1.45, 0.85, 5.40),
+				"cnt": 28,
+				"col": Color("#98d8f8"),
+				"grav": Vector3(-0.012, -0.014, 0.0),
+				"smin": 0.016,
+				"smax": 0.034,
+			},
+		]
+		for ds: Dictionary in dust_specs:
+			var gp: GPUParticles3D = GPUParticles3D.new()
+			gp.name = str(ds["name"])
+			gp.position = ds["pos"] as Vector3
+			gp.amount = int(ds["cnt"])
+			gp.lifetime = 7.5
+			gp.preprocess = 6.0
+			gp.fixed_fps = 30
+			var ex: Vector3 = ds["ext"] as Vector3
+			gp.visibility_aabb = AABB(-ex - Vector3.ONE, ex * 2.0 + Vector3(2.0, 2.0, 2.0))
+			gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gp.layers = Sector84Volumetrics.PARTICLE_VISUAL_LAYER
+			gp.draw_pass_1 = dquad
+
+			var col: Color = ds["col"] as Color
+			var grad: Gradient = Gradient.new()
+			grad.offsets = PackedFloat32Array([0.0, 0.18, 0.78, 1.0])
+			grad.colors = PackedColorArray([
+				Color(col.r, col.g, col.b, 0.0),
+				Color(col.r, col.g, col.b, 0.85),
+				Color(col.r, col.g, col.b, 0.75),
+				Color(col.r, col.g, col.b, 0.0),
+			])
+			var ramp: GradientTexture1D = GradientTexture1D.new()
+			ramp.gradient = grad
+
+			var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			pm.emission_box_extents = ex
+			pm.direction = Vector3(0.0, 1.0, 0.0)
+			pm.spread = 180.0
+			pm.initial_velocity_min = 0.01
+			pm.initial_velocity_max = 0.04
+			pm.gravity = ds["grav"] as Vector3
+			pm.turbulence_enabled = true
+			pm.turbulence_noise_strength = 0.12
+			pm.turbulence_noise_scale = 2.0
+			pm.scale_min = float(ds["smin"])
+			pm.scale_max = float(ds["smax"])
+			pm.color_ramp = ramp
+			gp.process_material = pm
+			vroot.add_child(gp)
+			_vfx_emitters.append(gp)
+
+
+func _build_atmosphere_decals() -> void:
+	var droot: Node3D = Node3D.new()
+	droot.name = "ServerRoomWeatheringDecals"
+	add_child(droot)
+
+	var scuff_tex: ImageTexture = _make_scuff_ring_texture()
+	var tide_tex: ImageTexture = _make_damp_tide_texture()
+	var grime_tex: ImageTexture = _make_floor_grime_texture()
+	var cryo_ring_tex: ImageTexture = _make_cryo_condensation_texture()
+	var st_komrad_tex: ImageTexture = _make_stencil_text_tex("ЭВМ КОМРАД-84", "#d49a2a")
+	var st_access_tex: ImageTexture = _make_stencil_text_tex("ДОПУСК 3", "#b8362a")
+	_decal_textures.append_array([scuff_tex, tide_tex, grime_tex, cryo_ring_tex, st_komrad_tex, st_access_tex])
+
+	# 1. Cold Cryo-Condensation Damp Rings under both Cryo-Chiller Units
+	_spawn_decal(droot, "CryoCondensationRing_N", Vector3(-2.55, FLOOR_Y + 0.04, -45.25), Vector3(2.90, 0.22, 2.70), Vector3.ZERO, cryo_ring_tex, 0.72)
+	_spawn_decal(droot, "CryoCondensationRing_S", Vector3(-2.55, FLOOR_Y + 0.04, -34.75), Vector3(2.90, 0.22, 2.70), Vector3.ZERO, cryo_ring_tex, 0.72)
+
+	# 2. Oil & Grime Seepage Strips flanking the Subfloor Cable Grate Trenches
+	_spawn_decal(droot, "TrenchSeepage_Entry", Vector3(-5.20, FLOOR_Y + 0.04, -40.00), Vector3(4.20, 0.20, 1.35), Vector3.ZERO, grime_tex, 0.62)
+	_spawn_decal(droot, "TrenchSeepage_West", Vector3(-12.20, FLOOR_Y + 0.04, -40.00), Vector3(4.80, 0.20, 1.35), Vector3.ZERO, grime_tex, 0.62)
+	_spawn_decal(droot, "TrenchSeepage_North", Vector3(-8.60, FLOOR_Y + 0.04, -43.60), Vector3(1.35, 0.20, 4.60), Vector3.ZERO, grime_tex, 0.58)
+	_spawn_decal(droot, "TrenchSeepage_South", Vector3(-8.60, FLOOR_Y + 0.04, -36.40), Vector3(1.35, 0.20, 4.60), Vector3.ZERO, grime_tex, 0.58)
+
+	# 3. Operator Chair Caster Scuff Marks behind the 3 Diagnostic Consoles
+	var chair_spots: Array[Vector3] = [
+		Vector3(-3.95, FLOOR_Y + 0.04, -43.05),
+		Vector3(-3.95, FLOOR_Y + 0.04, -36.95),
+		Vector3(-12.95, FLOOR_Y + 0.04, -36.65),
+	]
+	for ci: int in range(chair_spots.size()):
+		_spawn_decal(droot, "ConsoleChairScuff_%d" % ci, chair_spots[ci], Vector3(1.28, 0.22, 1.28), Vector3.ZERO, scuff_tex, 0.70)
+
+	# 4. Damp Capillary Floor-Wall Tide Lines around Hall & Vestibule
+	var wall_tides: Array[Dictionary] = [
+		{"name": "WallTide_N", "pos": Vector3(-8.60, FLOOR_Y + 0.14, HALL_Z_MIN + 0.02), "sz": Vector3(13.2, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
+		{"name": "WallTide_S", "pos": Vector3(-8.60, FLOOR_Y + 0.14, HALL_Z_MAX - 0.02), "sz": Vector3(13.2, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "WallTide_W", "pos": Vector3(HALL_X_MIN + 0.02, FLOOR_Y + 0.14, -40.00), "sz": Vector3(13.2, 0.28, 0.30), "rot": Vector3(90.0, 90.0, 0.0)},
+		{"name": "WallTide_EN", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -44.20), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
+		{"name": "WallTide_ES", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -35.80), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
+		{"name": "WallTide_VestN", "pos": Vector3(0.30, FLOOR_Y + 0.14, VEST_Z_MIN + 0.02), "sz": Vector3(3.6, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
+		{"name": "WallTide_VestS", "pos": Vector3(0.30, FLOOR_Y + 0.14, VEST_Z_MAX - 0.02), "sz": Vector3(3.6, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
+	]
+	for wt: Dictionary in wall_tides:
+		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, tide_tex, 0.74)
+
+	# 5. Weathered Soviet Floor Bay Stencils readable walking West from the Elevator
+	_spawn_decal(droot, "FloorStencil_Access3", Vector3(-0.15, FLOOR_Y + 0.04, -40.00), Vector3(1.85, 0.22, 0.62), Vector3(0.0, 90.0, 0.0), st_access_tex, 0.82)
+	_spawn_decal(droot, "FloorStencil_Komrad84", Vector3(-4.35, FLOOR_Y + 0.04, -40.00), Vector3(2.85, 0.22, 0.64), Vector3(0.0, 90.0, 0.0), st_komrad_tex, 0.82)
+
+
+func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot_deg: Vector3, tex: Texture2D, mix: float) -> void:
+	var d: Decal = Decal.new()
+	d.name = d_name
+	d.position = pos
+	d.size = sz
+	d.rotation_degrees = rot_deg
+	d.texture_albedo = tex
+	d.albedo_mix = mix
+	d.normal_fade = 0.45
+	d.upper_fade = 0.16
+	d.lower_fade = 0.16
+	d.cull_mask = 1
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 18.0
+	d.distance_fade_length = 6.0
+	parent.add_child(d)
+	_all_decals.append(d)
+
+
+func _make_cryo_condensation_texture() -> ImageTexture:
+	var s: int = 128
+	var img: Image = Image.create(s, s, false, Image.FORMAT_RGBA8)
+	for py: int in range(s):
+		for px: int in range(s):
+			var u: float = (float(px) / float(s - 1)) * 2.0 - 1.0
+			var v: float = (float(py) / float(s - 1)) * 2.0 - 1.0
+			var r: float = sqrt(u * u + v * v)
+			var ang: float = atan2(v, u)
+			var w: float = 0.08 * sin(ang * 5.0 + 0.8) + 0.04 * cos(ang * 9.0)
+			var rr: float = r + w
+			var rim: float = exp(-pow((rr - 0.68) / 0.16, 2.0)) * 0.72
+			var pool: float = (1.0 - smoothstep(0.45, 0.88, rr)) * 0.42
+			var a: float = clampf((rim + pool) * (1.0 - smoothstep(0.84, 1.0, rr)), 0.0, 0.68)
+			img.set_pixel(px, py, Color(0.03, 0.06, 0.075, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_scuff_ring_texture() -> ImageTexture:
+	var s: int = 128
+	var img: Image = Image.create(s, s, false, Image.FORMAT_RGBA8)
+	for py: int in range(s):
+		for px: int in range(s):
+			var u: float = (float(px) / float(s - 1)) * 2.0 - 1.0
+			var v: float = (float(py) / float(s - 1)) * 2.0 - 1.0
+			var r: float = sqrt(u * u + v * v)
+			var ang: float = atan2(v, u)
+			var ring: float = exp(-pow((r - 0.58) / 0.18, 2.0)) * 0.75 + exp(-pow((r - 0.34) / 0.22, 2.0)) * 0.35
+			var n: float = fposmod(sin(ang * 7.0 + r * 19.0) * 4375.5, 1.0)
+			var a: float = clampf(ring * (0.55 + 0.45 * n) * (1.0 - smoothstep(0.75, 0.98, r)), 0.0, 0.62)
+			img.set_pixel(px, py, Color(0.045, 0.05, 0.045, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_damp_tide_texture() -> ImageTexture:
+	var w: int = 256
+	var h: int = 128
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for py: int in range(h):
+		var vy: float = float(py) / float(h - 1)
+		for px: int in range(w):
+			var ux: float = float(px) / float(w - 1)
+			var wave: float = 0.16 * sin(ux * TAU * 4.0) + 0.08 * cos(ux * TAU * 9.0 + 1.3)
+			var edge: float = smoothstep(0.22 + wave, 0.96, vy)
+			img.set_pixel(px, py, Color(0.04, 0.05, 0.045, clampf(edge * 0.68, 0.0, 0.72)))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_floor_grime_texture() -> ImageTexture:
+	var w: int = 256
+	var h: int = 128
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for py: int in range(h):
+		var v: float = float(py) / float(h - 1)
+		for px: int in range(w):
+			var u: float = float(px) / float(w - 1)
+			var env_x: float = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.86, 1.0, u))
+			var env_y: float = smoothstep(0.0, 0.20, v) * (1.0 - smoothstep(0.80, 1.0, v))
+			var blotch: float = 0.5 + 0.5 * sin(u * 29.0 + sin(v * 11.0)) * cos(v * 17.0)
+			img.set_pixel(px, py, Color(0.038, 0.044, 0.040, clampf(env_x * env_y * (0.28 + 0.45 * blotch), 0.0, 0.60)))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_stencil_text_tex(text_str: String, hex_col: String) -> ImageTexture:
+	var glyphs: Dictionary = {
+		"А": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+		"В": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+		"Д": ["00110", "01010", "01010", "01010", "01010", "11111", "10001"],
+		"К": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+		"М": ["10001", "11011", "10101", "10001", "10001", "10001", "10001"],
+		"О": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+		"П": ["11111", "10001", "10001", "10001", "10001", "10001", "10001"],
+		"Р": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+		"С": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+		"У": ["10001", "10001", "10001", "01111", "00001", "00001", "11110"],
+		"Э": ["01110", "10001", "00001", "01111", "00001", "10001", "01110"],
+		"3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+		"4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+		"8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+		"-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+		" ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+	}
+	var cw: int = text_str.length()
+	var w: int = clampi(cw * 22 + 24, 128, 384)
+	var h: int = 64
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var pc: Color = Color(hex_col)
+	var start_x: int = int((w - (cw * 18 - 4)) * 0.5)
+	for ci: int in range(cw):
+		var ch_s: String = text_str.substr(ci, 1)
+		if not glyphs.has(ch_s):
+			continue
+		var rows: Array = glyphs[ch_s] as Array
+		for gy: int in range(7):
+			var row_s: String = str(rows[gy])
+			for gx: int in range(5):
+				if row_s.substr(gx, 1) != "1":
+					continue
+				for sy: int in range(5):
+					for sx: int in range(3):
+						var px: int = start_x + ci * 18 + gx * 3 + sx
+						var py: int = 14 + gy * 5 + sy
+						if px >= 0 and px < w and py >= 0 and py < h:
+							var chip: float = fposmod(sin(float(px) * 19.3 + float(py) * 41.7) * 931.7, 1.0)
+							if chip > 0.14:
+								img.set_pixel(px, py, Color(pc.r, pc.g, pc.b, clampf(0.58 + 0.34 * chip, 0.0, 0.88)))
+	return ImageTexture.create_from_image(img)
 
 
 func _build_spatial_audio() -> void:
@@ -993,6 +1438,10 @@ func _build_spatial_audio() -> void:
 	var aud_specs: Array[Dictionary] = [
 		{"name": "MainframeCoreDrone", "path": PATH_AUDIO_DRONE, "pos": CORE_CENTER + Vector3(0.0, 2.2, 0.0), "db": -14.0, "dist": 16.0, "pitch": 1.18},
 		{"name": "ServerRackHum", "path": PATH_AUDIO_HUM, "pos": Vector3(-5.0, FLOOR_Y + 1.8, -40.0), "db": -18.0, "dist": 12.0, "pitch": 1.04},
+		{"name": "CryoChillerHiss_N", "path": PATH_AUDIO_CRYO_HISS, "pos": Vector3(-2.60, FLOOR_Y + 1.40, -45.25), "db": -23.0, "dist": 8.5, "pitch": 0.72},
+		{"name": "CryoChillerHiss_S", "path": PATH_AUDIO_CRYO_HISS, "pos": Vector3(-2.60, FLOOR_Y + 1.40, -34.75), "db": -23.0, "dist": 8.5, "pitch": 0.68},
+		{"name": "ServerCathedralRoomTone", "path": PATH_AUDIO_ROOM_TONE, "pos": CORE_CENTER + Vector3(0.0, 3.60, 0.0), "db": -19.0, "dist": 18.0, "pitch": 0.88},
+		{"name": "TapeDriveBankWhine", "path": PATH_AUDIO_TAPE_WHINE, "pos": Vector3(-12.20, FLOOR_Y + 1.80, -40.00), "db": -26.0, "dist": 10.5, "pitch": 1.42},
 	]
 	for sp: Dictionary in aud_specs:
 		var p: String = str(sp["path"])

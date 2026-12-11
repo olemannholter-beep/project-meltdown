@@ -83,7 +83,10 @@ const PATH_CEIL_MAT: String = "res://modules/turbine_hall/materials/corridor_con
 const PATH_RIB_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_rib.tres"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
 const PATH_AUDIO_HUM: String = "res://assets/audio/reactor/server_rack_hum_loop.wav"
+const PATH_AUDIO_BOOTH_FLUOR: String = "res://assets/audio/reactor_hall/corridor_fluorescent_hum_50hz_loop.wav"
+const PATH_AUDIO_SUBFLOOR_TONE: String = "res://assets/audio/reactor_hall/reactor_hall_room_tone_loop.wav"
 
 var _mat_terrazzo: StandardMaterial3D
 var _mat_plaster: StandardMaterial3D
@@ -119,7 +122,14 @@ var _cyr_font: SystemFont
 var _crt_entries: Array[Dictionary] = []
 var _crt_materials: Array[StandardMaterial3D] = []
 var _owned_materials: Array[Material] = []
+var _owned_fog_mats: Array[ShaderMaterial] = []
+var _vfx_emitters: Array[GPUParticles3D] = []
+var _all_decals: Array[Decal] = []
+var _decal_textures: Array[Texture2D] = []
+var _dust_material: ShaderMaterial
 var _facility_lights: Array[Dictionary] = []
+var _flicker_light: Light3D
+var _flicker_base_energy: float = 0.0
 var _audio_players: Array[AudioStreamPlayer3D] = []
 var _proxy_count: int = 0
 var _static_body: StaticBody3D
@@ -145,6 +155,25 @@ func _exit_tree() -> void:
 	_crt_materials.clear()
 	_crt_entries.clear()
 
+	for gp: GPUParticles3D in _vfx_emitters:
+		if is_instance_valid(gp):
+			gp.emitting = false
+			gp.process_material = null
+			gp.draw_pass_1 = null
+	_vfx_emitters.clear()
+	_dust_material = null
+	for fm: ShaderMaterial in _owned_fog_mats:
+		if fm != null:
+			fm.set_shader_parameter("noise_tex", null)
+	_owned_fog_mats.clear()
+	for d: Decal in _all_decals:
+		if is_instance_valid(d):
+			d.texture_albedo = null
+			d.texture_orm = null
+			d.texture_normal = null
+	_all_decals.clear()
+	_decal_textures.clear()
+	_flicker_light = null
 	_facility_lights.clear()
 	_owned_materials.clear()
 
@@ -171,6 +200,17 @@ func _process(delta: float) -> void:
 					drawer.set_sim_time(_anim_time)
 					vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+	if on_floor1 and is_instance_valid(_flicker_light):
+		var fac_mw: float = GameState.facility_mw if is_instance_valid(GameState) else 30.0
+		if fac_mw <= 0.5:
+			_flicker_light.light_energy = 0.0
+		else:
+			var brown: float = clampf(fac_mw / 30.0, 0.25, 1.0)
+			var cycle: float = fmod(_anim_time, 9.2)
+			var dip: float = 0.68 if (cycle > 7.4 and cycle < 7.72) else 1.0
+			var ripple: float = 0.92 + 0.08 * sin(_anim_time * 24.0) * cos(_anim_time * 9.5)
+			_flicker_light.light_energy = _flicker_base_energy * brown * dip * ripple
+
 
 func get_collision_proxy_count() -> int:
 	return _proxy_count
@@ -187,6 +227,25 @@ func _rebuild_lobby() -> void:
 	_crt_entries.clear()
 	_crt_materials.clear()
 	_owned_materials.clear()
+	for fm: ShaderMaterial in _owned_fog_mats:
+		if fm != null:
+			fm.set_shader_parameter("noise_tex", null)
+	_owned_fog_mats.clear()
+	for gp: GPUParticles3D in _vfx_emitters:
+		if is_instance_valid(gp):
+			gp.emitting = false
+			gp.process_material = null
+			gp.draw_pass_1 = null
+	_vfx_emitters.clear()
+	_dust_material = null
+	for d: Decal in _all_decals:
+		if is_instance_valid(d):
+			d.texture_albedo = null
+			d.texture_orm = null
+			d.texture_normal = null
+	_all_decals.clear()
+	_decal_textures.clear()
+	_flicker_light = null
 	_facility_lights.clear()
 	_audio_players.clear()
 	_proxy_count = 0
@@ -205,6 +264,8 @@ func _rebuild_lobby() -> void:
 	_build_west_portal_and_lounge()
 	_build_soviet_propaganda_dressing()
 	_build_lighting_and_probe()
+	_build_volumetrics_and_dust()
+	_build_atmosphere_decals()
 	_build_spatial_audio()
 
 
@@ -868,7 +929,7 @@ func _build_lighting_and_probe() -> void:
 	lroot.name = "LobbyLightingAndProbe"
 	add_child(lroot)
 
-	# 1. Dedicated Interior ReflectionProbe covering Vestibule + Grand Foyer
+	# 1. Dedicated Interior ReflectionProbe covering Vestibule + Grand Foyer (low ambient for chiaroscuro!)
 	var probe: ReflectionProbe = ReflectionProbe.new()
 	probe.name = "LobbyReflectionProbe"
 	probe.position = Vector3(-6.30, FLOOR_Y + 2.05, -40.00)
@@ -877,8 +938,8 @@ func _build_lighting_and_probe() -> void:
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.intensity = 1.05
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color("#1b1812")
-	probe.ambient_color_energy = 0.34
+	probe.ambient_color = Color("#120f0b")
+	probe.ambient_color_energy = 0.16
 	lroot.add_child(probe)
 
 	# 2. Primary Hero Shadow-Casting Overhead SpotLight3D illuminating Turnstiles & Burgundy Carpet
@@ -886,46 +947,60 @@ func _build_lighting_and_probe() -> void:
 	hero_spot.name = "LobbyHeroChandelierSpot"
 	hero_spot.position = Vector3(-6.20, FLOOR_Y + 3.65, -40.00)
 	hero_spot.look_at_from_position(hero_spot.position, Vector3(-8.40, FLOOR_Y + 0.40, -40.80), Vector3.UP)
-	hero_spot.light_color = Color("#ffd598")
-	hero_spot.light_energy = 28.0
+	hero_spot.light_color = Color("#ffca82")
+	hero_spot.light_energy = 26.0
 	hero_spot.spot_range = 14.0
-	hero_spot.spot_angle = 65.0
-	hero_spot.spot_attenuation = 1.30
-	hero_spot.light_volumetric_fog_energy = 0.35
+	hero_spot.spot_angle = 58.0
+	hero_spot.spot_attenuation = 1.35
+	hero_spot.light_volumetric_fog_energy = 0.85
 	hero_spot.shadow_enabled = true
 	hero_spot.distance_fade_enabled = true
 	hero_spot.distance_fade_begin = 38.0
 	hero_spot.distance_fade_length = 8.0
 	lroot.add_child(hero_spot)
-	_facility_lights.append({"light": hero_spot, "base": 28.0})
+	_facility_lights.append({"light": hero_spot, "base": 26.0})
 
-	# 3. Cold Siberian Winter Twilight AreaLight3D through West Frosted Glass-Block Entrance!
+	# 3. Cold Siberian Winter Twilight AreaLight3D + Volumetric Shaft through West Frosted Entrance (exempt from brownout!)
 	var portal_daylight: AreaLight3D = AreaLight3D.new()
 	portal_daylight.name = "MainEntranceTwilightAreaLight"
 	portal_daylight.position = Vector3(-14.15, FLOOR_Y + 1.85, PORTAL_Z_CENTER)
 	portal_daylight.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 	portal_daylight.area_size = Vector2(3.80, 2.70)
-	portal_daylight.light_color = Color("#8ebcdb")
-	portal_daylight.light_energy = 14.5
+	portal_daylight.light_color = Color("#6baee6")
+	portal_daylight.light_energy = 24.0
 	portal_daylight.area_normalize_energy = true
-	portal_daylight.area_range = 9.0
-	portal_daylight.area_attenuation = 1.45
-	portal_daylight.light_volumetric_fog_energy = 0.30
+	portal_daylight.area_range = 10.5
+	portal_daylight.area_attenuation = 1.35
+	portal_daylight.light_volumetric_fog_energy = 0.90
 	portal_daylight.shadow_enabled = false
 	lroot.add_child(portal_daylight)
-	_facility_lights.append({"light": portal_daylight, "base": 14.5})
 
-	# 4. Warm Chandelier Pools (no shadows -> 4K 60fps perf!) + Security Booth Banker Lamp Glow + Honor Board Wash
+	var winter_shaft: SpotLight3D = SpotLight3D.new()
+	winter_shaft.name = "WestPortalWinterShaft"
+	winter_shaft.position = Vector3(-14.20, FLOOR_Y + 2.65, PORTAL_Z_CENTER)
+	winter_shaft.look_at_from_position(winter_shaft.position, Vector3(-10.20, FLOOR_Y + 0.10, PORTAL_Z_CENTER), Vector3.UP)
+	winter_shaft.light_color = Color("#7bb8e8")
+	winter_shaft.light_energy = 14.0
+	winter_shaft.spot_range = 8.5
+	winter_shaft.spot_angle = 48.0
+	winter_shaft.spot_attenuation = 1.40
+	winter_shaft.light_volumetric_fog_energy = 0.85
+	winter_shaft.shadow_enabled = false
+	lroot.add_child(winter_shaft)
+
+	# 4. Sculpted Warm Chandelier Pools (lower West pools so winter twilight owns the portal!) + Focal Accents
 	var omni_specs: Array[Dictionary] = [
-		{"name": "VestibuleWarmPool", "pos": Vector3(0.30, FLOOR_Y + 2.65, PORTAL_Z_CENTER), "col": Color("#ffd08e"), "e": 8.2, "r": 7.8},
-		{"name": "ChandPool_NW", "pos": Vector3(-11.40, FLOOR_Y + 3.25, -43.00), "col": Color("#ffca80"), "e": 10.5, "r": 10.0},
-		{"name": "ChandPool_NC", "pos": Vector3(-7.80, FLOOR_Y + 3.25, -43.00), "col": Color("#ffca80"), "e": 11.5, "r": 10.5},
-		{"name": "ChandPool_NE", "pos": Vector3(-4.20, FLOOR_Y + 3.25, -43.00), "col": Color("#ffca80"), "e": 10.0, "r": 10.0},
-		{"name": "ChandPool_SW", "pos": Vector3(-11.40, FLOOR_Y + 3.25, -37.00), "col": Color("#ffca80"), "e": 10.5, "r": 10.0},
-		{"name": "ChandPool_SC", "pos": Vector3(-7.80, FLOOR_Y + 3.25, -37.00), "col": Color("#ffca80"), "e": 11.5, "r": 10.5},
-		{"name": "ChandPool_SE", "pos": Vector3(-4.20, FLOOR_Y + 3.25, -37.00), "col": Color("#ffca80"), "e": 10.0, "r": 10.0},
-		{"name": "SecurityBoothInteriorLamp", "pos": Vector3(-7.60, FLOOR_Y + 1.85, -45.00), "col": Color("#ffbc64"), "e": 9.5, "r": 6.0},
-		{"name": "HonorBoardWash", "pos": Vector3(-8.10, FLOOR_Y + 2.45, -34.25), "col": Color("#ffcf86"), "e": 8.0, "r": 6.5},
+		{"name": "VestibuleWarmPool", "pos": Vector3(0.30, FLOOR_Y + 2.65, PORTAL_Z_CENTER), "col": Color("#ffc67c"), "e": 5.8, "r": 6.6, "vf": 0.14},
+		{"name": "ChandPool_NW", "pos": Vector3(-11.40, FLOOR_Y + 3.25, -43.00), "col": Color("#ffbe70"), "e": 5.4, "r": 7.4, "vf": 0.12},
+		{"name": "ChandPool_NC", "pos": Vector3(-7.80, FLOOR_Y + 3.25, -43.00), "col": Color("#ffc478"), "e": 6.8, "r": 8.0, "vf": 0.14},
+		{"name": "ChandPool_NE", "pos": Vector3(-4.20, FLOOR_Y + 3.25, -43.00), "col": Color("#ffc274"), "e": 6.2, "r": 7.8, "vf": 0.12},
+		{"name": "ChandPool_SW", "pos": Vector3(-11.40, FLOOR_Y + 3.25, -37.00), "col": Color("#ffbe70"), "e": 5.4, "r": 7.4, "vf": 0.12},
+		{"name": "ChandPool_SC", "pos": Vector3(-7.80, FLOOR_Y + 3.25, -37.00), "col": Color("#ffc478"), "e": 6.8, "r": 8.0, "vf": 0.14},
+		{"name": "ChandPool_SE", "pos": Vector3(-4.20, FLOOR_Y + 3.25, -37.00), "col": Color("#ffc274"), "e": 6.2, "r": 7.8, "vf": 0.12},
+		{"name": "SecurityBoothInteriorLamp", "pos": Vector3(-7.60, FLOOR_Y + 1.85, -45.00), "col": Color("#ffae4d"), "e": 11.5, "r": 5.2, "vf": 0.35},
+		{"name": "HonorBoardWash", "pos": Vector3(-8.10, FLOOR_Y + 2.45, -34.25), "col": Color("#ffc46e"), "e": 9.0, "r": 5.8, "vf": 0.25},
+		{"name": "IncidentBoardRedGlow", "pos": Vector3(-5.05, FLOOR_Y + 2.58, HALL_Z_MIN + 0.28), "col": Color("#ff3b30"), "e": 1.4, "r": 2.8, "vf": 0.25},
+		{"name": "ArchwayWarmAccent", "pos": Vector3(-1.95, FLOOR_Y + 3.05, PORTAL_Z_CENTER), "col": Color("#ffb048"), "e": 2.2, "r": 3.8, "vf": 0.20},
 	]
 	for sp: Dictionary in omni_specs:
 		var om: OmniLight3D = OmniLight3D.new()
@@ -935,11 +1010,228 @@ func _build_lighting_and_probe() -> void:
 		var base_e: float = float(sp["e"])
 		om.light_energy = base_e
 		om.omni_range = float(sp["r"])
-		om.omni_attenuation = 1.40
-		om.light_volumetric_fog_energy = 0.22
+		om.omni_attenuation = 1.45
+		om.light_volumetric_fog_energy = float(sp["vf"])
 		om.shadow_enabled = false
 		lroot.add_child(om)
 		_facility_lights.append({"light": om, "base": base_e})
+		if om.name == "VestibuleWarmPool":
+			_flicker_light = om
+			_flicker_base_energy = base_e
+
+
+func _build_volumetrics_and_dust() -> void:
+	var vroot: Node3D = Node3D.new()
+	vroot.name = "LobbyVolumetricsAndDust"
+	add_child(vroot)
+
+	# 1. Cold Siberian Entry Draft Haze + Subtle Warm Chandelier Mist
+	var west_fog: FogVolume = FogVolume.new()
+	west_fog.name = "WestPortalColdDraftHaze"
+	west_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	west_fog.size = Vector3(4.60, 3.20, 6.20)
+	west_fog.position = Vector3(-12.60, FLOOR_Y + 1.65, PORTAL_Z_CENTER)
+	var west_fog_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
+		Color("#8abce0"),
+		0.020,
+		Vector3(0.22, 0.18, 0.22),
+		Vector3(0.42, 0.36, 0.42),
+		Vector3(0.018, 0.028, -0.010),
+		Vector3(-0.016, 0.040, 0.014),
+		Vector3(0.28, 0.26, 0.30),
+		0.14,
+		0.52,
+		1.15,
+		0.80,
+		0.24,
+		1.55
+	)
+	west_fog.material = west_fog_mat
+	vroot.add_child(west_fog)
+	_owned_fog_mats.append(west_fog_mat)
+
+	var foyer_fog: FogVolume = FogVolume.new()
+	foyer_fog.name = "GrandFoyerChandelierHaze"
+	foyer_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	foyer_fog.size = Vector3(8.20, 2.80, 8.60)
+	foyer_fog.position = Vector3(-7.40, FLOOR_Y + 2.45, PORTAL_Z_CENTER)
+	var foyer_fog_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
+		Color("#d6b588"),
+		0.012,
+		Vector3(0.20, 0.18, 0.20),
+		Vector3(0.38, 0.34, 0.38),
+		Vector3(0.010, 0.024, -0.008),
+		Vector3(-0.012, 0.032, 0.010),
+		Vector3(0.30, 0.26, 0.30),
+		0.16,
+		0.52,
+		1.15,
+		0.80,
+		0.20,
+		1.45
+	)
+	foyer_fog.material = foyer_fog_mat
+	vroot.add_child(foyer_fog)
+	_owned_fog_mats.append(foyer_fog_mat)
+
+	# 2. Spotlight-Caught Cold & Golden Dust Motes
+	if ResourceLoader.exists(PATH_DUST_MOTE_SHADER):
+		var dsh: Shader = load(PATH_DUST_MOTE_SHADER) as Shader
+		_dust_material = ShaderMaterial.new()
+		_dust_material.shader = dsh
+		_dust_material.set_shader_parameter("brightness", 0.28)
+
+		var dquad: QuadMesh = QuadMesh.new()
+		dquad.size = Vector2(1.0, 1.0)
+		dquad.material = _dust_material
+
+		var dust_specs: Array[Dictionary] = [
+			{
+				"name": "WestPortalColdDust",
+				"pos": Vector3(-12.40, FLOOR_Y + 1.75, PORTAL_Z_CENTER),
+				"ext": Vector3(1.80, 1.15, 2.30),
+				"cnt": 28,
+				"col": Color("#a8d4f5"),
+				"grav": Vector3(0.016, 0.008, 0.0),
+				"smin": 0.016,
+				"smax": 0.034,
+			},
+			{
+				"name": "FoyerChandelierDust",
+				"pos": Vector3(-7.60, FLOOR_Y + 2.35, PORTAL_Z_CENTER),
+				"ext": Vector3(3.40, 1.10, 3.20),
+				"cnt": 34,
+				"col": Color("#ffdc9e"),
+				"grav": Vector3(0.005, 0.012, -0.004),
+				"smin": 0.016,
+				"smax": 0.032,
+			},
+		]
+		for ds: Dictionary in dust_specs:
+			var gp: GPUParticles3D = GPUParticles3D.new()
+			gp.name = str(ds["name"])
+			gp.position = ds["pos"] as Vector3
+			gp.amount = int(ds["cnt"])
+			gp.lifetime = 7.5
+			gp.preprocess = 6.0
+			gp.fixed_fps = 30
+			var ex: Vector3 = ds["ext"] as Vector3
+			gp.visibility_aabb = AABB(-ex - Vector3.ONE, ex * 2.0 + Vector3(2.0, 2.0, 2.0))
+			gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gp.layers = Sector84Volumetrics.PARTICLE_VISUAL_LAYER
+			gp.draw_pass_1 = dquad
+
+			var col: Color = ds["col"] as Color
+			var grad: Gradient = Gradient.new()
+			grad.offsets = PackedFloat32Array([0.0, 0.18, 0.78, 1.0])
+			grad.colors = PackedColorArray([
+				Color(col.r, col.g, col.b, 0.0),
+				Color(col.r, col.g, col.b, 0.85),
+				Color(col.r, col.g, col.b, 0.75),
+				Color(col.r, col.g, col.b, 0.0),
+			])
+			var ramp: GradientTexture1D = GradientTexture1D.new()
+			ramp.gradient = grad
+
+			var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			pm.emission_box_extents = ex
+			pm.direction = Vector3(0.0, 1.0, 0.0)
+			pm.spread = 180.0
+			pm.initial_velocity_min = 0.01
+			pm.initial_velocity_max = 0.04
+			pm.gravity = ds["grav"] as Vector3
+			pm.turbulence_enabled = true
+			pm.turbulence_noise_strength = 0.11
+			pm.turbulence_noise_scale = 2.0
+			pm.scale_min = float(ds["smin"])
+			pm.scale_max = float(ds["smax"])
+			pm.color_ramp = ramp
+			gp.process_material = pm
+			vroot.add_child(gp)
+			_vfx_emitters.append(gp)
+
+
+func _build_atmosphere_decals() -> void:
+	var droot: Node3D = Node3D.new()
+	droot.name = "LobbyWeatheringDecals"
+	add_child(droot)
+
+	var wear_tex: ImageTexture = _make_soft_patch_texture(0.11, 0.10, 0.085, 0.44)
+	var slush_tex: ImageTexture = _make_soft_patch_texture(0.08, 0.09, 0.095, 0.56)
+	var patina_tex: ImageTexture = _make_baseboard_patina_texture()
+	_decal_textures.append_array([wear_tex, slush_tex, patina_tex])
+
+	# 1. Winter Entry Slush / Damp Boot Track Inside Frosted Portal
+	_spawn_decal(droot, "WestPortalWinterSlush", Vector3(-13.45, FLOOR_Y + 0.04, PORTAL_Z_CENTER), Vector3(2.40, 0.22, 2.20), Vector3.ZERO, slush_tex, 0.56)
+
+	# 2. Terrazzo Foot-Traffic Scuff Lanes at Turnstiles, Waiting Benches & Elevator Vestibule
+	for ti: int in range(3):
+		var tz: float = [-42.10, -40.85, -39.40][ti]
+		_spawn_decal(droot, "TurnstileWear_%d" % ti, Vector3(-7.80, FLOOR_Y + 0.04, tz), Vector3(2.20, 0.20, 0.72), Vector3.ZERO, wear_tex, 0.48)
+	_spawn_decal(droot, "BenchWear_W", Vector3(-11.40, FLOOR_Y + 0.04, -34.70), Vector3(2.80, 0.20, 0.95), Vector3.ZERO, wear_tex, 0.46)
+	_spawn_decal(droot, "BenchWear_E", Vector3(-4.80, FLOOR_Y + 0.04, -34.70), Vector3(2.80, 0.20, 0.95), Vector3.ZERO, wear_tex, 0.46)
+	_spawn_decal(droot, "VestibuleEntryWear", Vector3(-0.30, FLOOR_Y + 0.04, PORTAL_Z_CENTER), Vector3(2.40, 0.20, 1.40), Vector3.ZERO, wear_tex, 0.42)
+
+	# 3. Subtle Baseboard Floor-Wall Patina Strips ("clean men litt sliten")
+	var wall_tides: Array[Dictionary] = [
+		{"name": "BasePatina_N", "pos": Vector3(-8.20, FLOOR_Y + 0.13, HALL_Z_MIN + 0.02), "sz": Vector3(13.0, 0.26, 0.26), "rot": Vector3(90.0, 0.0, 0.0)},
+		{"name": "BasePatina_S", "pos": Vector3(-8.20, FLOOR_Y + 0.13, HALL_Z_MAX - 0.02), "sz": Vector3(13.0, 0.26, 0.26), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "BasePatina_W", "pos": Vector3(HALL_X_MIN + 0.02, FLOOR_Y + 0.13, -40.00), "sz": Vector3(13.4, 0.26, 0.26), "rot": Vector3(90.0, 90.0, 0.0)},
+		{"name": "BasePatina_EN", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.13, -44.20), "sz": Vector3(5.0, 0.26, 0.26), "rot": Vector3(90.0, -90.0, 0.0)},
+		{"name": "BasePatina_ES", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.13, -35.80), "sz": Vector3(5.0, 0.26, 0.26), "rot": Vector3(90.0, -90.0, 0.0)},
+		{"name": "BasePatina_VestN", "pos": Vector3(0.30, FLOOR_Y + 0.13, VEST_Z_MIN + 0.02), "sz": Vector3(3.6, 0.26, 0.26), "rot": Vector3(90.0, 0.0, 0.0)},
+		{"name": "BasePatina_VestS", "pos": Vector3(0.30, FLOOR_Y + 0.13, VEST_Z_MAX - 0.02), "sz": Vector3(3.6, 0.26, 0.26), "rot": Vector3(90.0, 180.0, 0.0)},
+	]
+	for wt: Dictionary in wall_tides:
+		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, patina_tex, 0.50)
+
+
+func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot_deg: Vector3, tex: Texture2D, mix: float) -> void:
+	var d: Decal = Decal.new()
+	d.name = d_name
+	d.position = pos
+	d.size = sz
+	d.rotation_degrees = rot_deg
+	d.texture_albedo = tex
+	d.albedo_mix = mix
+	d.normal_fade = 0.45
+	d.upper_fade = 0.16
+	d.lower_fade = 0.16
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 26.0
+	d.distance_fade_length = 8.0
+	parent.add_child(d)
+	_all_decals.append(d)
+
+
+func _make_soft_patch_texture(r_c: float, g_c: float, b_c: float, peak_a: float) -> ImageTexture:
+	var w: int = 128
+	var h: int = 128
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for py: int in range(h):
+		var v: float = (float(py) / float(h - 1)) * 2.0 - 1.0
+		for px: int in range(w):
+			var u: float = (float(px) / float(w - 1)) * 2.0 - 1.0
+			var dist: float = sqrt(u * u + v * v)
+			var n: float = 0.55 + 0.45 * sin(u * 13.0 + cos(v * 9.0)) * cos(v * 11.0)
+			var a: float = clampf((1.0 - smoothstep(0.25, 0.98, dist)) * peak_a * n, 0.0, peak_a)
+			img.set_pixel(px, py, Color(r_c, g_c, b_c, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_baseboard_patina_texture() -> ImageTexture:
+	var w: int = 256
+	var h: int = 128
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for py: int in range(h):
+		var vy: float = float(py) / float(h - 1)
+		for px: int in range(w):
+			var ux: float = float(px) / float(w - 1)
+			var wave: float = 0.12 * sin(ux * TAU * 5.0) + 0.06 * cos(ux * TAU * 11.0 + 0.8)
+			var edge: float = smoothstep(0.32 + wave, 0.96, vy)
+			img.set_pixel(px, py, Color(0.08, 0.065, 0.055, clampf(edge * 0.48, 0.0, 0.52)))
+	return ImageTexture.create_from_image(img)
 
 
 func _build_spatial_audio() -> void:
@@ -947,22 +1239,29 @@ func _build_spatial_audio() -> void:
 		return
 	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
 		return
-	if not ResourceLoader.exists(PATH_AUDIO_HUM):
-		return
-	var stream: AudioStream = load(PATH_AUDIO_HUM) as AudioStream
-	if stream == null:
-		return
-	var ap: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-	ap.name = "LobbyBallastHum"
-	ap.stream = stream
-	ap.position = Vector3(-7.80, FLOOR_Y + 2.5, -42.00)
-	ap.volume_db = -21.0
-	ap.max_distance = 14.0
-	ap.pitch_scale = 0.88
-	ap.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-	ap.autoplay = true
-	add_child(ap)
-	_audio_players.append(ap)
+	var aud_specs: Array[Dictionary] = [
+		{"name": "LobbyBallastHum", "path": PATH_AUDIO_HUM, "pos": Vector3(-7.80, FLOOR_Y + 2.5, -42.00), "db": -21.0, "dist": 14.0, "pitch": 0.88},
+		{"name": "GuardBoothFluorescentHum", "path": PATH_AUDIO_BOOTH_FLUOR, "pos": Vector3(-7.80, FLOOR_Y + 2.2, -45.00), "db": -23.0, "dist": 9.0, "pitch": 1.02},
+		{"name": "SubfloorPlantRoomTone", "path": PATH_AUDIO_SUBFLOOR_TONE, "pos": Vector3(-8.00, FLOOR_Y + 0.3, -40.00), "db": -22.0, "dist": 16.0, "pitch": 0.85},
+	]
+	for sp: Dictionary in aud_specs:
+		var p: String = str(sp["path"])
+		if not ResourceLoader.exists(p):
+			continue
+		var stream: AudioStream = load(p) as AudioStream
+		if stream == null:
+			continue
+		var ap: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		ap.name = str(sp["name"])
+		ap.stream = stream
+		ap.position = sp["pos"] as Vector3
+		ap.volume_db = float(sp["db"])
+		ap.max_distance = float(sp["dist"])
+		ap.pitch_scale = float(sp["pitch"])
+		ap.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		ap.autoplay = true
+		add_child(ap)
+		_audio_players.append(ap)
 
 
 func _build_slot_map() -> Dictionary:
