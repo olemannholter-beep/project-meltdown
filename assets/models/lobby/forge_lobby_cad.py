@@ -798,6 +798,127 @@ def build_main_entrance_portal():
     return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_main_entrance_portal.glb"), "MainPortal", cube_size=0.50)
 
 
+def build_main_entrance_frame():
+    b = CADBuilder("LobbyMainEntranceFrame")
+    m = lobby_mats(b)
+
+    # Heavy Travertine Stone Surround Piers + Fluted Brass Collars + Lintel Cornice (open 2.22m x 2.38m doorway!)
+    b.add_box("StonePierL", (0.52, 3.60, 0.56), g2b(-2.04, 1.80, -0.02), m["terrazzo_stone"], bevel=0.005)
+    b.add_box("StonePierR", (0.52, 3.60, 0.56), g2b(2.04, 1.80, -0.02), m["terrazzo_stone"], bevel=0.005)
+    for sp_x in (-2.04, 2.04):
+        b.add_box(f"PierBaseBrass_{int(sp_x*100)}", (0.56, 0.16, 0.60), g2b(sp_x, 0.08, -0.02), m["cast_iron"], bevel=0.003)
+        b.add_box(f"PierBrassBelt_{int(sp_x*100)}", (0.55, 0.05, 0.59), g2b(sp_x, 0.19, -0.02), m["brass"], bevel=0.002)
+        b.add_box(f"PierCapBrass_{int(sp_x*100)}", (0.55, 0.06, 0.59), g2b(sp_x, 3.16, -0.02), m["brass"], bevel=0.002)
+        for fl_i in (-0.12, 0.0, 0.12):
+            b.add_box(f"PierFlute_{int(sp_x*100)}_{int(fl_i*100)}", (0.04, 2.86, 0.022), g2b(sp_x + fl_i, 1.68, 0.265), m["brass"], bevel=0.002)
+    b.add_box("StoneLintelMain", (4.60, 0.48, 0.60), g2b(0.0, 3.46, -0.02), m["terrazzo_stone"], bevel=0.005)
+    b.add_box("BronzeCorniceTrim", (4.64, 0.07, 0.62), g2b(0.0, 3.22, -0.02), m["brass"], bevel=0.003)
+    b.add_box("PortalThresholdMat", (2.36, 0.024, 0.68), g2b(0.0, 0.012, -0.02), m["bakelite"], bevel=0.002)
+    b.add_box("BrassThresholdStripIn", (2.36, 0.028, 0.06), g2b(0.0, 0.014, 0.31), m["brass"], bevel=0.002)
+    b.add_box("BrassThresholdStripOut", (2.36, 0.028, 0.06), g2b(0.0, 0.014, -0.35), m["brass"], bevel=0.002)
+
+    # Bronze & Cast-Iron Inner Door Frame + Transom Mullion Bar + Weatherstrip Beads (Y=2.42m)
+    b.add_box("DoorJambL", (0.14, 3.20, 0.38), g2b(-1.19, 1.60, -0.01), m["cast_iron"], bevel=0.003)
+    b.add_box("DoorJambR", (0.14, 3.20, 0.38), g2b(1.19, 1.60, -0.01), m["cast_iron"], bevel=0.003)
+    b.add_box("TransomCrossbar", (3.60, 0.14, 0.40), g2b(0.0, 2.46, -0.01), m["cast_iron"], bevel=0.003)
+    b.add_box("TransomWeatherBeadT", (3.56, 0.028, 0.16), g2b(0.0, 3.13, -0.02), m["brass"], bevel=0.001)
+    b.add_box("TransomWeatherBeadB", (3.56, 0.028, 0.16), g2b(0.0, 2.54, -0.02), m["brass"], bevel=0.001)
+    for sx in (-1.0, 1.0):
+        for hy in (0.42, 1.20, 1.98):
+            b.add_cyl(f"FrameHingeBarrel_{int(sx)}_{int(hy*100)}", 0.020, 0.11, g2b(sx * 1.11, hy, -0.18), m["brass"], verts=14)
+        for ri in range(4):
+            b.add_hex_bolt(f"FrameJambBolt_{int(sx)}_{ri}", 0.008, 0.012, g2b(sx * 1.19, 0.45 + ri * 0.62, 0.190), m["brass"])
+
+    # Grand Frosted Glass-Block Sidelights & Upper Transom Grid
+    for side_x in (-1.52, 1.52):
+        for r in range(6):
+            by = 0.22 + r * 0.36
+            b.add_box(f"SideGlassBlock_{int(side_x*100)}_{r}", (0.44, 0.30, 0.10), g2b(side_x, by, -0.02), m["glass_block_glow"], bevel=0.004)
+            b.add_box(f"SideMullionH_{int(side_x*100)}_{r}", (0.52, 0.035, 0.14), g2b(side_x, by + 0.175, -0.02), m["cast_iron"], bevel=0.001)
+    for ti in range(8):
+        tx = -1.48 + ti * 0.422
+        b.add_box(f"TransomMullionV_{ti}", (0.032, 0.62, 0.14), g2b(tx + 0.21, 2.82, -0.02), m["cast_iron"], bevel=0.001)
+        for tr in range(2):
+            ty = 2.68 + tr * 0.28
+            b.add_box(f"TransomBlock_{ti}_{tr}", (0.36, 0.23, 0.10), g2b(tx, ty, -0.02), m["glass_block_glow"], bevel=0.004)
+
+    # Sculpted 1984 Soviet Peace-Atom Orbital Crest (both Lobby interior & exterior cornice faces!)
+    for z_face in (-0.34, 0.34):
+        tag_f = "Ext" if z_face < 0 else "Int"
+        b.add_sphere(f"AtomNucleus_{tag_f}", 0.085, g2b(0.0, 3.46, z_face), m["alarm_red"], segs=24, rings=14)
+        for ang_deg in (0.0, 60.0, -60.0):
+            b.add_torus(
+                f"AtomOrbit_{tag_f}_{int(ang_deg)}",
+                0.22,
+                0.015,
+                g2b(0.0, 3.46, z_face),
+                m["brass"],
+                rot=rot_g2b(90.0, 0.0, ang_deg),
+                major_segs=32,
+                minor_segs=10,
+            )
+        for wx in (-0.42, 0.42):
+            b.add_box(f"CrestWingUpper_{tag_f}_{int(wx*100)}", (0.34, 0.032, 0.04), g2b(wx, 3.50, z_face * 0.88), m["brass"], bevel=0.002)
+            b.add_box(f"CrestWingLower_{tag_f}_{int(wx*100)}", (0.26, 0.026, 0.04), g2b(wx * 0.9, 3.42, z_face * 0.88), m["brass"], bevel=0.002)
+
+    return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_main_entrance_frame.glb"), "MainFrame", cube_size=0.50)
+
+
+def build_main_entrance_door_leaf():
+    b = CADBuilder("LobbyMainEntranceDoorLeaf")
+    m = lobby_mats(b)
+
+    # Single hinged leaf (80+ parts): X = 0.0 (hinge edge) .. +1.105m (meeting stile), Y = 0.0..2.36m, symmetric around Z = 0.0
+    b.add_box("DoorStileHinge", (0.12, 2.36, 0.09), g2b(0.06, 1.18, 0.0), m["brass"], bevel=0.003)
+    b.add_box("DoorStileMeet", (0.105, 2.36, 0.09), g2b(1.052, 1.18, 0.0), m["brass"], bevel=0.003)
+    b.add_box("DoorMeetAstragal", (0.024, 2.36, 0.032), g2b(1.104, 1.18, 0.0), m["cast_iron"], bevel=0.002)
+    b.add_box("DoorMidRail", (0.88, 0.11, 0.088), g2b(0.56, 0.615, 0.0), m["brass"], bevel=0.003)
+    b.add_box("DoorKickCore", (0.88, 0.56, 0.064), g2b(0.56, 0.28, 0.0), m["wood_walnut"], bevel=0.003)
+    for si in range(7):
+        sx = 0.20 + si * 0.12
+        b.add_box(f"DoorKickSlat_{si}", (0.102, 0.38, 0.080), g2b(sx, 0.37, 0.0), m["wood_walnut"], bevel=0.003)
+    b.add_box("DoorKickBrass", (0.90, 0.18, 0.088), g2b(0.56, 0.09, 0.0), m["brass"], bevel=0.002)
+    b.add_box("DoorTopRail", (0.88, 0.18, 0.09), g2b(0.56, 2.27, 0.0), m["brass"], bevel=0.003)
+    b.add_box("DoorGlassLite", (0.88, 1.51, 0.026), g2b(0.56, 1.425, 0.0), m["glass_window"], bevel=0.002)
+
+    # Glass lite security muntin grid + brass glazing beads
+    for gy in (1.02, 1.42, 1.82):
+        b.add_box(f"DoorGlassMuntinH_{int(gy*100)}", (0.88, 0.028, 0.056), g2b(0.56, gy, 0.0), m["brass"], bevel=0.002)
+    for gx in (0.34, 0.56, 0.78):
+        b.add_box(f"DoorGlassMuntinV_{int(gx*100)}", (0.026, 1.51, 0.050), g2b(gx, 1.425, 0.0), m["cast_iron"], bevel=0.002)
+    b.add_box("DoorGrilleDiamond", (0.16, 0.16, 0.062), g2b(0.56, 1.42, 0.0), m["brass"], rot=rot_g2b(0.0, 0.0, 45.0), bevel=0.002)
+    b.add_cyl("DoorGrilleBoss", 0.036, 0.068, g2b(0.56, 1.42, 0.0), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
+
+    # Hydraulic closer body + bracket + articulated arm
+    b.add_box("DoorCloserBody", (0.26, 0.068, 0.078), g2b(0.24, 2.27, 0.068), m["cast_iron"], bevel=0.002)
+    b.add_box("DoorCloserPlate", (0.30, 0.092, 0.014), g2b(0.24, 2.27, 0.048), m["brass"], bevel=0.002)
+    b.add_cyl("DoorCloserSpindle", 0.018, 0.055, g2b(0.16, 2.31, 0.072), m["chrome_bezel"], verts=14)
+    b.add_box("DoorCloserArmA", (0.24, 0.020, 0.024), g2b(0.26, 2.34, 0.088), m["cast_iron"], rot=rot_g2b(0.0, -14.0, 0.0), bevel=0.001)
+    b.add_box("DoorCloserArmB", (0.20, 0.020, 0.024), g2b(0.36, 2.34, 0.032), m["cast_iron"], rot=rot_g2b(0.0, 22.0, 0.0), bevel=0.001)
+
+    for z_side in (-1.0, 1.0):
+        stag = "Ext" if z_side < 0.0 else "Int"
+        b.add_cyl(f"PullBar_{stag}", 0.018, 0.72, g2b(0.92, 1.16, z_side * 0.112), m["brass"], verts=16)
+        b.add_cyl(f"PullGripSleeve_{stag}", 0.023, 0.36, g2b(0.92, 1.16, z_side * 0.112), m["bakelite"], verts=16)
+        for sy in (0.84, 1.48):
+            b.add_cyl(f"PullStand_{stag}_{int(sy*100)}", 0.015, 0.09, g2b(0.92, sy, z_side * 0.068), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=14)
+            b.add_cyl(f"PullRosette_{stag}_{int(sy*100)}", 0.036, 0.016, g2b(0.92, sy, z_side * 0.048), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=18)
+        b.add_box(f"LockEscutcheon_{stag}", (0.048, 0.13, 0.018), g2b(1.03, 0.96, z_side * 0.050), m["brass"], bevel=0.002)
+        b.add_cyl(f"DeadboltCylinder_{stag}", 0.014, 0.022, g2b(1.03, 0.96, z_side * 0.060), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), verts=14)
+        b.add_box(f"PushPlaque_{stag}", (0.28, 0.062, 0.014), g2b(0.56, 0.615, z_side * 0.048), m["cast_iron"], bevel=0.002)
+        for ri in range(6):
+            b.add_hex_bolt(f"KickRivet_{stag}_{ri}", 0.007, 0.012, g2b(0.17 + ri * 0.156, 0.12, z_side * 0.048), m["cast_iron"])
+            b.add_hex_bolt(f"MidRailStud_{stag}_{ri}", 0.006, 0.010, g2b(0.17 + ri * 0.156, 0.615, z_side * 0.047), m["cast_iron"])
+            b.add_hex_bolt(f"TopRailStud_{stag}_{ri}", 0.006, 0.010, g2b(0.17 + ri * 0.156, 2.27, z_side * 0.047), m["cast_iron"])
+        for hi in range(6):
+            b.add_hex_bolt(f"HingeStileBolt_{stag}_{hi}", 0.006, 0.010, g2b(0.06, 0.24 + hi * 0.38, z_side * 0.048), m["cast_iron"])
+    for hy in (0.42, 1.20, 1.98):
+        b.add_cyl(f"DoorHingeKnuckle_{int(hy*100)}", 0.018, 0.09, g2b(0.0, hy, 0.0), m["brass"], verts=14)
+        b.add_box(f"DoorHingeStrap_{int(hy*100)}", (0.14, 0.068, 0.098), g2b(0.07, hy, 0.0), m["cast_iron"], bevel=0.002)
+
+    return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_main_entrance_door_leaf.glb"), "MainDoorLeaf", cube_size=0.50)
+
+
 # ==============================================================================
 # 4. lobby_waiting_bench_set.glb
 #    Mid-Century Soviet Chrome + Vinyl Bench, Coffee Table w/ Pravda, Terrazzo Planter
@@ -1461,6 +1582,8 @@ def main():
         build_security_booth,
         build_soviet_turnstile,
         build_main_entrance_portal,
+        build_main_entrance_frame,
+        build_main_entrance_door_leaf,
         build_waiting_bench_set,
         build_honor_board_display,
         build_soviet_chandelier,

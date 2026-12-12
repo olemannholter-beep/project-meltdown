@@ -1,0 +1,22 @@
+[gd_resource type="StandardMaterial3D" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.png" id="tex_diffuse"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.png" id="tex_nor_gl"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_floor_worn_001/concrete_floor_worn_001_arm_2k.png" id="tex_arm"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/concrete_floor_worn_001/concrete_floor_worn_001_rough_2k.png" id="tex_rough"]
+
+[resource]
+resource_name = "concrete_floor_worn_001"
+albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+albedo_texture = ExtResource("tex_diffuse")
+metallic = 1.0
+metallic_texture = ExtResource("tex_arm")
+metallic_texture_channel = 2
+roughness = 1.0
+roughness_texture = ExtResource("tex_arm")
+roughness_texture_channel = 1
+ao_enabled = true
+ao_texture = ExtResource("tex_arm")
+ao_texture_channel = 0
+normal_enabled = true
+normal_texture = ExtResource("tex_nor_gl")

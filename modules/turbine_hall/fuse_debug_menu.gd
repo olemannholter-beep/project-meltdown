@@ -116,15 +116,22 @@ func _toggle_menu() -> void:
 
 func _set_menu_open(open_state: bool) -> void:
 	visible = open_state
+	var lada: Lada2106Vehicle3D = _get_lada()
+	var in_lada: bool = lada != null and lada.is_driven()
 	if open_state:
 		_refresh_status()
-		if _player != null:
+		if in_lada:
+			lada.set_input_blocked(true)
+		elif _player != null:
 			_player.set_controls_enabled(false)
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	else:
-		if _player != null:
+		if in_lada:
+			lada.set_input_blocked(false)
+		elif _player != null:
 			_player.set_controls_enabled(true)
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		if not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
 func _build_ui() -> void:
@@ -248,6 +255,20 @@ func _build_ui() -> void:
 	btn_restock.pressed.connect(_on_restock_rack)
 	util_row.add_child(btn_restock)
 
+	var btn_spawn_items: Button = Button.new()
+	btn_spawn_items.text = "SPAWN TEST ITEMS"
+	btn_spawn_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_spawn_items)
+	btn_spawn_items.pressed.connect(_on_spawn_test_items)
+	util_row.add_child(btn_spawn_items)
+
+	var btn_satchel: Button = Button.new()
+	btn_satchel.text = "TOGGLE SATCHEL (I)"
+	btn_satchel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_satchel)
+	btn_satchel.pressed.connect(_on_toggle_satchel_btn)
+	util_row.add_child(btn_satchel)
+
 	var tp_row: HBoxContainer = HBoxContainer.new()
 	tp_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(tp_row)
@@ -272,6 +293,74 @@ func _build_ui() -> void:
 	_style_btn(btn_tp_rzm)
 	btn_tp_rzm.pressed.connect(_on_tp_rzm_booth)
 	tp_row.add_child(btn_tp_rzm)
+
+	var tp_row_2: HBoxContainer = HBoxContainer.new()
+	tp_row_2.add_theme_constant_override("separation", 10)
+	vbox.add_child(tp_row_2)
+
+	var btn_tp_lobby: Button = Button.new()
+	btn_tp_lobby.text = "TP: LOBBY (F1)"
+	btn_tp_lobby.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_lobby)
+	btn_tp_lobby.pressed.connect(_on_tp_lobby)
+	tp_row_2.add_child(btn_tp_lobby)
+
+	var btn_tp_ext: Button = Button.new()
+	btn_tp_ext.text = "TP: EXTERIOR YARD"
+	btn_tp_ext.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_ext)
+	btn_tp_ext.pressed.connect(_on_tp_exterior)
+	tp_row_2.add_child(btn_tp_ext)
+
+	var btn_tp_kpp: Button = Button.new()
+	btn_tp_kpp.text = "TP: KPP-1 GATE"
+	btn_tp_kpp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_kpp)
+	btn_tp_kpp.pressed.connect(_on_tp_kpp_gate)
+	tp_row_2.add_child(btn_tp_kpp)
+
+	var tp_row_3: HBoxContainer = HBoxContainer.new()
+	tp_row_3.add_theme_constant_override("separation", 10)
+	vbox.add_child(tp_row_3)
+
+	var btn_tp_330: Button = Button.new()
+	btn_tp_330.text = "TP: 330KV YARD"
+	btn_tp_330.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_330)
+	btn_tp_330.pressed.connect(_on_tp_330kv_yard)
+	tp_row_3.add_child(btn_tp_330)
+
+	var btn_tp_ct: Button = Button.new()
+	btn_tp_ct.text = "TP: COOLING TOWERS"
+	btn_tp_ct.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_ct)
+	btn_tp_ct.pressed.connect(_on_tp_cooling_towers)
+	tp_row_3.add_child(btn_tp_ct)
+
+	var lada_row: HBoxContainer = HBoxContainer.new()
+	lada_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(lada_row)
+
+	var btn_tp_lada: Button = Button.new()
+	btn_tp_lada.text = "TP: LADA"
+	btn_tp_lada.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_lada)
+	btn_tp_lada.pressed.connect(_on_tp_lada)
+	lada_row.add_child(btn_tp_lada)
+
+	var btn_drv_lada: Button = Button.new()
+	btn_drv_lada.text = "DRIVE LADA"
+	btn_drv_lada.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_drv_lada)
+	btn_drv_lada.pressed.connect(_on_drive_lada)
+	lada_row.add_child(btn_drv_lada)
+
+	var btn_rst_lada: Button = Button.new()
+	btn_rst_lada.text = "RESET LADA"
+	btn_rst_lada.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_rst_lada)
+	btn_rst_lada.pressed.connect(_on_reset_lada)
+	lada_row.add_child(btn_rst_lada)
 
 	var sep3: HSeparator = HSeparator.new()
 	vbox.add_child(sep3)
@@ -510,7 +599,7 @@ func _on_fuse_signal_changed(_cid: String, _state: Sector84Types.FuseState) -> v
 func _refresh_status() -> void:
 	if _held_lbl != null:
 		var htxt: String = _carry.get_held_fuse_summary() if _carry != null else "NONE"
-		_held_lbl.text = "HELD IN HAND: %s   [LMB/E interact | G drop]" % htxt
+		_held_lbl.text = "HELD IN HAND: %s   [E pickup/place | Q drop/throw | 1-4 belt]" % htxt
 	if _rack_lbl != null:
 		var rcnt: int = _workshop.get_fuse_count() if _workshop != null else 0
 		_rack_lbl.text = "WORKSHOP RACK SPARES: %d / 7" % rcnt
@@ -571,12 +660,66 @@ func _on_restock_rack() -> void:
 
 
 func _warp_player(pos: Vector3, look_target: Vector3) -> void:
+	var lada: Lada2106Vehicle3D = _get_lada()
+	if lada != null and lada.is_driven():
+		lada.exit_vehicle_for_warp()
 	if _player != null:
 		_player.set_fly_mode(false)
 		_player.velocity = Vector3.ZERO
 		_player.global_position = pos
 		_player.orient_toward(look_target)
 	_set_menu_open(false)
+
+
+func _get_lada() -> Lada2106Vehicle3D:
+	if _scene != null and _scene.exterior_compound != null:
+		return _scene.exterior_compound.get_lada_vehicle()
+	return null
+
+
+func _on_tp_lada() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	var lada: Lada2106Vehicle3D = _get_lada()
+	if lada == null:
+		_on_tp_exterior()
+		return
+	if lada.is_driven():
+		lada.exit_vehicle_for_warp()
+	var xf: Transform3D = lada.get_door_approach_transform()
+	_warp_player(xf.origin, lada.global_position + Vector3(0.0, 0.85, 0.0))
+
+
+func _on_drive_lada() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	var lada: Lada2106Vehicle3D = _get_lada()
+	if lada == null or _player == null:
+		return
+	_set_menu_open(false)
+	if not lada.is_driven():
+		lada.enter_vehicle(_player)
+
+
+func _on_reset_lada() -> void:
+	var lada: Lada2106Vehicle3D = _get_lada()
+	if lada != null:
+		lada.reset_to_parking_spot()
+	_set_menu_open(false)
+
+
+func _on_spawn_test_items() -> void:
+	if _scene != null and _player != null:
+		_scene.debug_spawn_items_in_front(_player)
+	_set_menu_open(false)
+
+
+func _on_toggle_satchel_btn() -> void:
+	_set_menu_open(false)
+	if _scene != null:
+		var inv: PlayerInventoryController3D = _scene.get_inventory_controller()
+		if inv != null:
+			inv.toggle_satchel()
 
 
 func _on_tp_6kv() -> void:
@@ -592,3 +735,33 @@ func _on_tp_workshop() -> void:
 func _on_tp_rzm_booth() -> void:
 	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
 	_warp_player(Vector3(-11.75, 4.66, -54.50 + z_shift), Vector3(-10.85, 5.45, -54.50 + z_shift))
+
+
+func _on_tp_lobby() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-8.50, 5.02, -40.00), Vector3(-14.52, 6.20, -40.00))
+
+
+func _on_tp_exterior() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-58.00, 4.42, -40.00), Vector3(-10.00, 18.00, -52.00))
+
+
+func _on_tp_kpp_gate() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-164.00, 4.42, -40.00), Vector3(-175.80, 6.20, -40.00))
+
+
+func _on_tp_330kv_yard() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-80.00, 4.42, -108.00), Vector3(-116.00, 10.00, -108.00))
+
+
+func _on_tp_cooling_towers() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(36.00, 4.42, -62.00), Vector3(76.00, 34.00, -82.00))

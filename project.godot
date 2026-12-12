@@ -77,6 +77,8 @@ interact={
 3d_physics/layer_3="TerminalControls"
 3d_physics/layer_4="InspectorDesk"
 3d_physics/layer_5="Documents"
+3d_physics/layer_6="WorldItems"
+3d_physics/layer_7="SatchelSlots"
 
 [physics]
 

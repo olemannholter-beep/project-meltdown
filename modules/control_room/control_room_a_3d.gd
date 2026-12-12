@@ -788,7 +788,7 @@ func _build_shell_and_vestibule() -> void:
 	_add_box(arch, "VestCeiling", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz), _mat_ceiling)
 	_add_box_proxy("VestCeilProxy", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz))
 
-	for side_z: Array in [["N", VEST_Z_MIN, 1.0], ["S", VEST_Z_MAX, -1.0]]:
+	for side_z: Array in [["N", VEST_Z_MIN, 1.0]]:
 		var tag: String = str(side_z[0])
 		var pz: float = float(side_z[1])
 		var in_s: float = float(side_z[2])
@@ -797,7 +797,27 @@ func _build_shell_and_vestibule() -> void:
 		_add_box(arch, "VestDado_%s" % tag, Vector3(v_wx - 0.06, 1.80, 0.03), Vector3(v_cx, FLOOR_Y + 0.902, pz + in_s * 0.015), _mat_dado)
 		_add_box(arch, "VestStripe_%s" % tag, Vector3(v_wx - 0.06, 0.09, 0.034), Vector3(v_cx, FLOOR_Y + 1.855, pz + in_s * 0.017), _mat_stripe)
 
-	for es: Array in [["N", VEST_Z_MIN, PORTAL_Z_MIN], ["S", PORTAL_Z_MAX, VEST_Z_MAX]]:
+	# Vestibule South wall split cleanly for Stairwell Alcove doorway (X = 0.54..1.86, Y = FLOOR_Y..FLOOR_Y + 2.38)
+	var sd_x0: float = 0.54
+	var sd_x1: float = 1.86
+	for sw_seg: Array in [["W", VEST_X_MIN - 0.04, sd_x0], ["E", sd_x1, VEST_X_MAX + 0.04]]:
+		var stag: String = str(sw_seg[0])
+		var sx0: float = float(sw_seg[1])
+		var sx1: float = float(sw_seg[2])
+		var sw_len: float = sx1 - sx0
+		var sw_cx: float = (sx0 + sx1) * 0.5
+		_add_box(arch, "VestWall_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09), _mat_wall)
+		_add_box_proxy("VestWallProxy_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09))
+		if sw_len > 0.20:
+			var t_len: float = sw_len - 0.06
+			var t_cx: float = sw_cx + (0.015 if stag == "W" else -0.015)
+			_add_box(arch, "VestDado_S_%s" % stag, Vector3(t_len, 1.80, 0.03), Vector3(t_cx, FLOOR_Y + 0.902, VEST_Z_MAX - 0.015), _mat_dado)
+			_add_box(arch, "VestStripe_S_%s" % stag, Vector3(t_len, 0.09, 0.034), Vector3(t_cx, FLOOR_Y + 1.855, VEST_Z_MAX - 0.017), _mat_stripe)
+	var s_lintel_h: float = VEST_HEIGHT - PORTAL_HEIGHT
+	_add_box(arch, "VestWall_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09), _mat_wall)
+	_add_box_proxy("VestWallProxy_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09))
+
+	for es: Array in [["N", VEST_Z_MIN, PORTAL_Z_MIN - 0.07], ["S", PORTAL_Z_MAX + 0.07, VEST_Z_MAX]]:
 		var etag: String = str(es[0])
 		var ez0: float = float(es[1])
 		var ez1: float = float(es[2])
@@ -805,18 +825,22 @@ func _build_shell_and_vestibule() -> void:
 		var ecz: float = (ez0 + ez1) * 0.5
 		_add_box(arch, "VestEast_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz), _mat_wall)
 		_add_box_proxy("VestEastProxy_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz))
-		_add_box(arch, "VestEastDado_%s" % etag, Vector3(0.03, 1.80, elen - 0.04), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.902, ecz), _mat_dado)
-		_add_box(arch, "VestEastStripe_%s" % etag, Vector3(0.034, 0.09, elen - 0.04), Vector3(VEST_X_MAX - 0.017, FLOOR_Y + 1.855, ecz), _mat_stripe)
+		var tz0: float = VEST_Z_MIN + 0.02 if etag == "N" else PORTAL_Z_MAX + 0.15
+		var tz1: float = PORTAL_Z_MIN - 0.15 if etag == "N" else VEST_Z_MAX - 0.02
+		var tlen: float = tz1 - tz0
+		var tcz: float = (tz0 + tz1) * 0.5
+		_add_box(arch, "VestEastDado_%s" % etag, Vector3(0.03, 1.80, tlen), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.902, tcz), _mat_dado)
+		_add_box(arch, "VestEastStripe_%s" % etag, Vector3(0.034, 0.09, tlen), Vector3(VEST_X_MAX - 0.017, FLOOR_Y + 1.855, tcz), _mat_stripe)
 
-	var lintel_h: float = VEST_HEIGHT - PORTAL_HEIGHT
-	_add_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall)
-	_add_box_proxy("VestEastLintelProxy", Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER))
+	var lintel_h: float = VEST_HEIGHT - (PORTAL_HEIGHT + 0.07)
+	_add_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall)
+	_add_box_proxy("VestEastLintelProxy", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER))
 
 	# Vestibule wall props tucked cleanly outside Z = -41.20..-38.80
 	_spawn_shared_prop(arch, "VestDP6Cabinet", PATH_DP6_CABINET_GLB, Vector3(0.65, FLOOR_Y + 1.48, VEST_Z_MIN + 0.02), Vector3.ZERO)
 	_spawn_shared_prop(arch, "VestTashPhone", PATH_TASH_PHONE_GLB, Vector3(1.55, FLOOR_Y + 1.48, VEST_Z_MIN + 0.02), Vector3.ZERO)
-	_spawn_shared_prop(arch, "VestAptechka", PATH_APTECHKA_GLB, Vector3(0.65, FLOOR_Y + 1.52, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
-	_spawn_shared_prop(arch, "VestAnalogClock", PATH_CLOCK_GLB, Vector3(1.55, FLOOR_Y + 2.35, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(arch, "VestAptechka", PATH_APTECHKA_GLB, Vector3(-0.65, FLOOR_Y + 1.52, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(arch, "VestAnalogClock", PATH_CLOCK_GLB, Vector3(-0.05, FLOOR_Y + 2.35, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
 	_spawn_shared_prop(arch, "VestLspLamp", PATH_LSP_LAMP_GLB, Vector3(0.35, FLOOR_Y + VEST_HEIGHT - 0.02, PORTAL_Z_CENTER), Vector3(0.0, 90.0, 0.0))
 
 	# 2. Armored Partition Wall at X = -1.60 with 3.00m x 2.85m Archway
@@ -1467,9 +1491,7 @@ func _build_lighting_and_probe() -> void:
 	hero_spot.spot_attenuation = 1.35
 	hero_spot.light_volumetric_fog_energy = 0.95
 	hero_spot.shadow_enabled = true
-	hero_spot.distance_fade_enabled = true
-	hero_spot.distance_fade_begin = 38.0
-	hero_spot.distance_fade_length = 8.0
+	hero_spot.distance_fade_enabled = false
 	lroot.add_child(hero_spot)
 	_facility_lights.append({"light": hero_spot, "base": 26.0})
 
@@ -1809,7 +1831,7 @@ func _build_atmosphere_decals() -> void:
 		{"name": "WallTide_EN", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -44.20), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
 		{"name": "WallTide_ES", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -35.80), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
 		{"name": "WallTide_VestN", "pos": Vector3(0.30, FLOOR_Y + 0.14, VEST_Z_MIN + 0.02), "sz": Vector3(3.6, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
-		{"name": "WallTide_VestS", "pos": Vector3(0.30, FLOOR_Y + 0.14, VEST_Z_MAX - 0.02), "sz": Vector3(3.6, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "WallTide_VestS", "pos": Vector3(-0.52, FLOOR_Y + 0.14, VEST_Z_MAX - 0.02), "sz": Vector3(2.0, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
 	]
 	for wt: Dictionary in wall_tides:
 		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, tide_tex, 0.42)

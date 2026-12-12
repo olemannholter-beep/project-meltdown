@@ -28,6 +28,11 @@ const ELEV_PORTAL_Z_MAX: float = -39.38
 const ELEV_PORTAL_Z_CENTER: float = -40.00
 const ELEV_PORTAL_H: float = 2.38
 
+const STAIR_PORTAL_Z_MIN: float = -37.10
+const STAIR_PORTAL_Z_MAX: float = -35.66
+const STAIR_PORTAL_Z_CENTER: float = -36.38
+const STAIR_PORTAL_H: float = 2.38
+
 const TRENCH_S_Z: float = -32.20
 const TRENCH_N_Z: float = -44.00
 const TRENCH_WIDTH: float = 0.76
@@ -166,6 +171,7 @@ var _cyrillic_font: SystemFont = null
 var _kremlin_font: Font = null
 
 var _airlock_doors: Array[Dictionary] = []
+var _blast_door_roots: Array[Node3D] = []
 var _dragging_door_idx: int = -1
 var _dragging_leaf_sign: float = 1.0
 var _dragging_screen_dir: Vector2 = Vector2.RIGHT
@@ -195,6 +201,7 @@ func _ready() -> void:
 	_procedural_mats.clear()
 	_all_decals.clear()
 	_airlock_doors.clear()
+	_blast_door_roots.clear()
 	_dragging_door_idx = -1
 	_drag_moved = false
 
@@ -215,6 +222,12 @@ func _ready() -> void:
 	_flush_batched_hex_bolts()
 
 	var batch_excl: Array[Node] = []
+	var bd_root_node: Node = get_node_or_null("RadiationBlastDoors")
+	if is_instance_valid(bd_root_node):
+		batch_excl.append(bd_root_node)
+	for br: Node3D in _blast_door_roots:
+		if is_instance_valid(br):
+			batch_excl.append(br)
 	for entry: Dictionary in _airlock_doors:
 		for k: String in ["pivot", "pivot_r", "wheel", "wheel_r"]:
 			var d_nd: Node = entry.get(k) as Node
@@ -222,6 +235,16 @@ func _ready() -> void:
 				batch_excl.append(d_nd)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
 	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
+
+func get_blast_door_assembly_node(idx: int) -> Node3D:
+	if idx < 0 or idx >= _blast_door_roots.size():
+		return null
+	return _blast_door_roots[idx]
+
+
+func toggle_airlock_door(idx: int) -> void:
+	_toggle_door(idx)
 
 
 func _exit_tree() -> void:
@@ -239,6 +262,7 @@ func _exit_tree() -> void:
 		entry["sfx_poly"] = null
 		entry["hinge_player"] = null
 	_airlock_doors.clear()
+	_blast_door_roots.clear()
 	_dragging_door_idx = -1
 	_door_wheel_streams.clear()
 	_door_bolt_streams.clear()
@@ -305,8 +329,11 @@ func cancel_drag() -> void:
 
 func get_airlock_door_open_frac(idx: int) -> float:
 	if idx < 0 or idx >= _airlock_doors.size():
-		return 1.0
-	return float(_airlock_doors[idx].get("open_frac", 1.0))
+		return 0.0
+	var pivot: Node3D = _airlock_doors[idx].get("pivot") as Node3D
+	if is_instance_valid(pivot):
+		return clampf(absf(pivot.rotation_degrees.y) / AIRLOCK_DOOR_MAX_DEG, 0.0, 1.0)
+	return float(_airlock_doors[idx].get("open_frac", 0.0))
 
 
 func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
@@ -314,6 +341,10 @@ func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
 		return
 	var entry: Dictionary = _airlock_doors[idx]
 	_kill_door_tweens(entry)
+	entry["auto_armed"] = false
+	entry["passed_through"] = false
+	entry["auto_timer"] = 0.0
+	entry["auto_closing"] = false
 	var frac: float = clampf(open_frac, 0.0, 1.0)
 	var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac)
 	var pivot: Node3D = entry.get("pivot") as Node3D
@@ -811,10 +842,11 @@ func _build_corridor_shell_and_trenches() -> void:
 	_add_mesh_box(shell, "CorridorWall_W", Vector3(0.44, CORR_HEIGHT, corr_len), Vector3(-CORR_HALF_W - 0.22, CORR_HEIGHT * 0.5, corr_cz), _mat_concrete_wall)
 	_add_box_proxy("CorridorWallProxy_W", Vector3(0.44, CORR_HEIGHT, corr_len), Vector3(-CORR_HALF_W - 0.22, CORR_HEIGHT * 0.5, corr_cz))
 
-	# East concrete wall split around Bay 3 Elevator Portal (Z = -40.62..-39.38, Y = 0..2.38)
+	# East concrete wall split around Bay 3 Elevator Portal (Z = -40.62..-39.38) & Bay 2 Stairwell Portal (Z = -37.10..-35.66)
 	var east_segs: Array[Array] = [
-		["S", ELEV_PORTAL_Z_MAX, Z_CORR_S],
-		["N", Z_CORR_N, ELEV_PORTAL_Z_MIN],
+		["S_South", STAIR_PORTAL_Z_MAX + 0.06, Z_CORR_S],
+		["S_Mid", ELEV_PORTAL_Z_MAX + 0.07, STAIR_PORTAL_Z_MIN - 0.06],
+		["N", Z_CORR_N, ELEV_PORTAL_Z_MIN - 0.07],
 	]
 	for es: Array in east_segs:
 		var etag: String = str(es[0])
@@ -825,10 +857,16 @@ func _build_corridor_shell_and_trenches() -> void:
 		_add_mesh_box(shell, "CorridorWall_E_%s" % etag, Vector3(0.44, CORR_HEIGHT, elen), Vector3(CORR_HALF_W + 0.22, CORR_HEIGHT * 0.5, ecz), _mat_concrete_wall)
 		_add_box_proxy("CorridorWallProxy_E_%s" % etag, Vector3(0.44, CORR_HEIGHT, elen), Vector3(CORR_HALF_W + 0.22, CORR_HEIGHT * 0.5, ecz))
 
-	var lintel_h: float = CORR_HEIGHT - ELEV_PORTAL_H
-	var lintel_w: float = ELEV_PORTAL_Z_MAX - ELEV_PORTAL_Z_MIN
-	_add_mesh_box(shell, "CorridorWall_E_ElevLintel", Vector3(0.44, lintel_h, lintel_w), Vector3(CORR_HALF_W + 0.22, ELEV_PORTAL_H + lintel_h * 0.5, ELEV_PORTAL_Z_CENTER), _mat_concrete_wall)
-	_add_box_proxy("CorridorWallProxy_E_ElevLintel", Vector3(0.44, lintel_h, lintel_w), Vector3(CORR_HALF_W + 0.22, ELEV_PORTAL_H + lintel_h * 0.5, ELEV_PORTAL_Z_CENTER))
+	var lintel_h: float = CORR_HEIGHT - (ELEV_PORTAL_H + 0.07)
+	var lintel_w: float = (ELEV_PORTAL_Z_MAX - ELEV_PORTAL_Z_MIN) + 0.14
+	_add_mesh_box(shell, "CorridorWall_E_ElevLintel", Vector3(0.44, lintel_h, lintel_w), Vector3(CORR_HALF_W + 0.22, (ELEV_PORTAL_H + 0.07) + lintel_h * 0.5, ELEV_PORTAL_Z_CENTER), _mat_concrete_wall)
+	_add_box_proxy("CorridorWallProxy_E_ElevLintel", Vector3(0.44, lintel_h, lintel_w), Vector3(CORR_HALF_W + 0.22, (ELEV_PORTAL_H + 0.07) + lintel_h * 0.5, ELEV_PORTAL_Z_CENTER))
+
+	var s_lintel_h: float = CORR_HEIGHT - (STAIR_PORTAL_H + 0.06)
+	var s_lintel_w: float = (STAIR_PORTAL_Z_MAX - STAIR_PORTAL_Z_MIN) + 0.12
+	_add_mesh_box(shell, "CorridorWall_E_StairLintel", Vector3(0.44, s_lintel_h, s_lintel_w), Vector3(CORR_HALF_W + 0.22, (STAIR_PORTAL_H + 0.06) + s_lintel_h * 0.5, STAIR_PORTAL_Z_CENTER), _mat_concrete_wall)
+	_add_box_proxy("CorridorWallProxy_E_StairLintel", Vector3(0.44, s_lintel_h, s_lintel_w), Vector3(CORR_HALF_W + 0.22, (STAIR_PORTAL_H + 0.06) + s_lintel_h * 0.5, STAIR_PORTAL_Z_CENTER))
+	_add_plaque(shell, "StairwellEntryPlaque", Vector3(CORR_HALF_W - 0.02, 2.74, STAIR_PORTAL_Z_CENTER), Vector3(0.0, -90.0, 0.0), 1.38, 0.24, "STAIRWELL  •  ЛЕСТНИЦА", "B1  •  F1  •  F2  •  F3", Color("#ffb000"), true)
 
 	# Portal Side Cheeks bridging |X| = 1.70..2.20 cleanly at South & North ends (zero overlap with TurbineHall/ReactorHall walls!)
 	for p_end: Array in [
@@ -907,7 +945,8 @@ func _build_pilasters_beams_and_walls_trim() -> void:
 	var east_spans: Array[Array] = [
 		["E0a", -32.25, -30.76, true],
 		["E0b", -33.83, -33.15, true],
-		["E1", -37.83, -34.17, true],
+		["E1_N", -37.83, -37.31, false],
+		["E1_S", -35.45, -34.17, true],
 		["E2_S", -39.20, -38.17, false],
 		["E2_N", -41.83, -40.80, false],
 		["E3a", -44.34, -42.17, false],
@@ -1006,13 +1045,19 @@ func _build_blast_doors() -> void:
 	bd_root.name = "RadiationBlastDoors"
 	add_child(bd_root)
 
+	_blast_door_roots.clear()
 	for d_idx: int in range(2):
+		var d_asm: Node3D = Node3D.new()
+		d_asm.name = "BlastDoorAssembly_%d" % d_idx
+		bd_root.add_child(d_asm)
+		_blast_door_roots.append(d_asm)
+
 		var door_z: float = -30.40 if d_idx == 0 else -53.62
-		var open_deg: float = 80.0 if d_idx == 0 else 82.0
-		_build_blast_doorframe(bd_root, d_idx, door_z)
+		var open_deg: float = 0.0
+		_build_blast_doorframe(d_asm, d_idx, door_z)
 		var leaves: Array[Dictionary] = []
 		for leaf_i: int in range(2):
-			leaves.append(_build_blast_door_leaf(bd_root, d_idx, leaf_i, door_z, open_deg))
+			leaves.append(_build_blast_door_leaf(d_asm, d_idx, leaf_i, door_z, open_deg))
 		_airlock_doors.append({
 			"door_z": door_z,
 			"pivot": leaves[0]["pivot"],
@@ -1023,10 +1068,15 @@ func _build_blast_doors() -> void:
 			"wheel_r": leaves[1]["wheel"],
 			"collider_r": leaves[1]["collider"],
 			"wheel_collider_r": leaves[1]["wheel_collider"],
-			"open_frac": clampf(open_deg / AIRLOCK_DOOR_MAX_DEG, 0.0, 1.0),
-			"prev_rot_deg": open_deg,
+			"open_frac": 0.0,
+			"prev_rot_deg": 0.0,
 			"ang_vel_smoothed": 0.0,
-			"drag_hiss_armed": open_deg < 5.0,
+			"drag_hiss_armed": true,
+			"auto_armed": false,
+			"entry_side": 0,
+			"passed_through": false,
+			"auto_timer": 0.0,
+			"auto_closing": false,
 			"tween": null,
 			"tween_r": null,
 			"wheel_tween": null,
@@ -1037,22 +1087,25 @@ func _build_blast_doors() -> void:
 			"hinge_player": null,
 		})
 
+	var d0_root: Node3D = _blast_door_roots[0]
+	var d1_root: Node3D = _blast_door_roots[1]
 	# Overhead portal banners strictly flush on lintel faces (zero floating Text)
-	_add_plaque(bd_root, "TurbineToNorthHallBanner", Vector3(0.0, 3.46, -29.92), Vector3.ZERO, 2.30, 0.30, "NORTH CORRIDOR  •  SECTOR 84", "ПЕРЕХОД В ЦЕНТРАЛЬНЫЙ ЗАЛ  •  ЛИФТ", Color("#e0a626"), true)
-	_add_plaque(bd_root, "NorthCorridorSouthReturnBanner", Vector3(0.0, 3.12, -30.80), Vector3(0.0, 180.0, 0.0), 2.06, 0.24, "TURBINE HALL  •  SECTOR 84", "МАШИННЫЙ ЗАЛ  •  СЕКТОР 84", Color("#e0a626"), true)
-	_add_plaque(bd_root, "NorthCorridorReactorEntryBanner", Vector3(0.0, 3.12, -53.20), Vector3.ZERO, 2.10, 0.24, "SCHEMA E  •  UNIT 4", "ЦЕНТРАЛЬНЫЙ ЗАЛ  •  РБМК-1000", Color("#e0a626"), true)
-	_add_plaque(bd_root, "ReactorSideExitBanner", Vector3(0.0, 3.46, -54.08), Vector3(0.0, 180.0, 0.0), 2.28, 0.30, "RADIATION AIRLOCK  •  04", "САНШЛЮЗ  •  ДЕЗАКТИВАЦИЯ", Color("#e0a626"), true)
+	_add_plaque(d0_root, "TurbineToNorthHallBanner", Vector3(0.0, 3.46, -29.92), Vector3.ZERO, 2.30, 0.30, "NORTH CORRIDOR  •  SECTOR 84", "ПЕРЕХОД В ЦЕНТРАЛЬНЫЙ ЗАЛ  •  ЛИФТ", Color("#e0a626"), true)
+	_add_plaque(d0_root, "NorthCorridorSouthReturnBanner", Vector3(0.0, 3.12, -30.80), Vector3(0.0, 180.0, 0.0), 2.06, 0.24, "TURBINE HALL  •  SECTOR 84", "МАШИННЫЙ ЗАЛ  •  СЕКТОР 84", Color("#e0a626"), true)
+	_add_plaque(d1_root, "NorthCorridorReactorEntryBanner", Vector3(0.0, 3.12, -53.20), Vector3.ZERO, 2.10, 0.24, "SCHEMA E  •  UNIT 4", "ЦЕНТРАЛЬНЫЙ ЗАЛ  •  РБМК-1000", Color("#e0a626"), true)
+	_add_plaque(d1_root, "ReactorSideExitBanner", Vector3(0.0, 3.46, -54.08), Vector3(0.0, 180.0, 0.0), 2.28, 0.30, "RADIATION AIRLOCK  •  04", "САНШЛЮЗ  •  ДЕЗАКТИВАЦИЯ", Color("#e0a626"), true)
 
 	# Crimson caged interlock beacons at both blast door ends
 	for b_cfg: Array in [
-		["NorthHallBeacon_S", Vector3(0.0, 3.44, -30.86)],
-		["NorthHallBeacon_N", Vector3(0.0, 3.44, -53.14)],
+		["NorthHallBeacon_S", Vector3(0.0, 3.44, -30.86), d0_root],
+		["NorthHallBeacon_N", Vector3(0.0, 3.44, -53.14), d1_root],
 	]:
 		var bname: String = str(b_cfg[0])
 		var bp: Vector3 = b_cfg[1] as Vector3
-		_add_mesh_cyl(bd_root, "%s_MountBase" % bname, 0.10, 0.055, bp + Vector3(0.0, 0.09, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
-		_add_mesh_cyl(bd_root, "%s_Globe" % bname, 0.070, 0.14, bp, _mat_beacon_red, Vector3.ZERO, 14)
-		_add_mesh_cyl(bd_root, "%s_Cap" % bname, 0.085, 0.026, bp - Vector3(0.0, 0.082, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
+		var b_par: Node3D = b_cfg[2] as Node3D
+		_add_mesh_cyl(b_par, "%s_MountBase" % bname, 0.10, 0.055, bp + Vector3(0.0, 0.09, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
+		_add_mesh_cyl(b_par, "%s_Globe" % bname, 0.070, 0.14, bp, _mat_beacon_red, Vector3.ZERO, 14)
+		_add_mesh_cyl(b_par, "%s_Cap" % bname, 0.085, 0.026, bp - Vector3(0.0, 0.082, 0.0), _mat_cast_iron, Vector3.ZERO, 14)
 		var bl: OmniLight3D = OmniLight3D.new()
 		bl.name = bname
 		bl.position = bp - Vector3(0.0, 0.12, 0.0)
@@ -1062,10 +1115,8 @@ func _build_blast_doors() -> void:
 		bl.omni_attenuation = 2.0
 		bl.light_volumetric_fog_energy = 0.0
 		bl.shadow_enabled = false
-		bl.distance_fade_enabled = true
-		bl.distance_fade_begin = 32.0
-		bl.distance_fade_length = 8.0
-		bd_root.add_child(bl)
+		bl.distance_fade_enabled = false
+		b_par.add_child(bl)
 		_beacon_lights.append(bl)
 
 	if not Engine.is_editor_hint():
@@ -1082,6 +1133,7 @@ func _build_blast_doors() -> void:
 		var playback_ok: bool = TurbineHallAudioRig3D.is_audio_playback_supported()
 		for d_i: int in range(_airlock_doors.size()):
 			var d_entry: Dictionary = _airlock_doors[d_i]
+			var d_par: Node3D = _blast_door_roots[d_i]
 			var dz: float = float(d_entry.get("door_z", -30.40))
 			var pref_bus: StringName = TurbineHallAudioRig3D.BUS_CORRIDOR_REVERB if dz > -42.0 else TurbineHallAudioRig3D.BUS_REACTOR_HALL
 			var bus_name: StringName = _resolve_door_bus(pref_bus)
@@ -1097,7 +1149,7 @@ func _build_blast_doors() -> void:
 			sp.unit_size = 3.2
 			sp.max_distance = 24.0
 			sp.volume_db = 0.0
-			bd_root.add_child(sp)
+			d_par.add_child(sp)
 			if playback_ok:
 				sp.play()
 
@@ -1111,7 +1163,7 @@ func _build_blast_doors() -> void:
 			hp.max_distance = 24.0
 			hp.volume_db = -60.0
 			hp.pitch_scale = 0.90
-			bd_root.add_child(hp)
+			d_par.add_child(hp)
 
 			d_entry["sfx_poly"] = poly
 			d_entry["sfx_player"] = sp
@@ -1659,7 +1711,6 @@ func _build_lighting_fixtures() -> void:
 	add_child(lights_root)
 
 	# 6 Caged CAD Ceiling ЛСП-2х40 Fixtures (one centered in every 4.0m bay)
-	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
 	var lsp_scene: PackedScene = load(PATH_LSP_LAMP_GLB) as PackedScene
 	var bay_zs: Array[float] = [-32.0, -36.0, -40.0, -44.0, -48.0, -52.0]
 	for i: int in range(bay_zs.size()):
@@ -1693,40 +1744,48 @@ func _build_lighting_fixtures() -> void:
 		var base_e: float = (34.0 if i == 2 else 28.0) * 1.15
 		spot.light_energy = base_e
 		spot.spot_range = 10.2
-		spot.spot_angle = 62.0
+		spot.spot_angle = 66.0
 		spot.spot_attenuation = 1.65
 		spot.light_specular = 1.35
 		spot.light_volumetric_fog_energy = 1.10 if i == 2 else 0.72
-		if louver_gobo != null:
-			spot.light_projector = louver_gobo
 		spot.shadow_enabled = cast_shad
 		if cast_shad:
 			spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 			spot.shadow_bias = 0.05
 			spot.light_size = 0.22
 			spot.shadow_blur = 1.35
-		spot.distance_fade_enabled = true
-		spot.distance_fade_begin = 30.0
-		spot.distance_fade_length = 8.0
+		spot.distance_fade_enabled = false
 		unit.add_child(spot)
 
 		var bounce: OmniLight3D = OmniLight3D.new()
 		bounce.name = "NorthCorridorFill_%d" % i
 		bounce.position = Vector3(0.0, -0.45, 0.0)
 		bounce.light_color = Color("#eda962")
-		var b_e: float = 1.25 if i == 2 else 1.05
+		var b_e: float = 1.95 if i == 2 else 1.70
 		bounce.light_energy = b_e
-		bounce.omni_range = 5.6
-		bounce.omni_attenuation = 1.75
+		bounce.omni_range = 6.2
+		bounce.omni_attenuation = 1.60
 		bounce.shadow_enabled = false
 		bounce.light_volumetric_fog_energy = 0.0
-		bounce.distance_fade_enabled = true
-		bounce.distance_fade_begin = 28.0
-		bounce.distance_fade_length = 8.0
+		bounce.distance_fade_enabled = false
 		unit.add_child(bounce)
 
 		_facility_lights.append({"light": spot, "base": base_e})
 		_facility_lights.append({"light": bounce, "base": b_e})
+
+	# Warm stairwell portal accent bounce so B1 East signage reads cleanly beneath East cable tray
+	var stair_fill: OmniLight3D = OmniLight3D.new()
+	stair_fill.name = "NorthStairPortalFill"
+	stair_fill.position = Vector3(1.72, 2.55, STAIR_PORTAL_Z_CENTER)
+	stair_fill.light_color = Color("#eda962")
+	stair_fill.light_energy = 1.85
+	stair_fill.omni_range = 3.6
+	stair_fill.omni_attenuation = 1.65
+	stair_fill.shadow_enabled = false
+	stair_fill.light_volumetric_fog_energy = 0.0
+	stair_fill.distance_fade_enabled = false
+	lights_root.add_child(stair_fill)
+	_facility_lights.append({"light": stair_fill, "base": 1.85})
 
 
 func _build_corridor_decals() -> void:
@@ -1772,6 +1831,180 @@ func _build_corridor_decals() -> void:
 		decals_root.add_child(d)
 		_all_decals.append(d)
 		_decal_count += 1
+
+	# Directional floor stencils matching ApproachHallway3D
+	var react_tex: ImageTexture = _make_corridor_stencil_texture("РЕАКТОРНЫЙ ЦЕХ  ^", "#e0b238")
+	var elev_tex: ImageTexture = _make_corridor_stencil_texture("ЛИФТ / ЛЕСТНИЦА  >", "#d8ab32")
+	var mash_tex: ImageTexture = _make_corridor_stencil_texture("МАШЗАЛ  ^", "#cfc4a8")
+	_spawn_decal(decals_root, "FloorStencil_ReactorHall", Vector3(0.0, 0.04, -46.80), Vector3(2.25, 0.20, 0.56), Vector3.ZERO, react_tex, 0.82)
+	_spawn_decal(decals_root, "FloorStencil_LiftStairs", Vector3(0.10, 0.04, -38.40), Vector3(2.30, 0.20, 0.54), Vector3.ZERO, elev_tex, 0.80)
+	_spawn_decal(decals_root, "FloorStencil_TurbineSouth", Vector3(0.0, 0.04, -34.20), Vector3(1.85, 0.20, 0.54), Vector3(0.0, 180.0, 0.0), mash_tex, 0.80)
+
+	# Grounded damp patches near drainage trenches & doorway boot-scuff grime
+	var grime_alb: ImageTexture = _make_blob_decal_texture(Color("#0c0e0c"), 0.54)
+	var damp_alb: ImageTexture = _make_blob_decal_texture(Color("#121819"), 0.46)
+	var rust_alb: ImageTexture = _make_streak_decal_texture(Color("#431d0f"), 0.88)
+
+	var floor_blobs: Array[Array] = [
+		["TrenchDamp_S_W", Vector3(-0.92, 0.02, TRENCH_S_Z + 0.35), Vector3(0.95, 0.14, 1.05), 14.0, true, 0.56],
+		["TrenchDamp_N_E", Vector3(0.88, 0.02, TRENCH_N_Z - 0.30), Vector3(0.95, 0.14, 1.05), -22.0, true, 0.56],
+		["ThresholdGrime_Elev", Vector3(1.55, 0.02, ELEV_PORTAL_Z_CENTER), Vector3(0.76, 0.14, 1.16), -8.0, false, 0.58],
+		["ThresholdGrime_Stair", Vector3(1.55, 0.02, STAIR_PORTAL_Z_CENTER), Vector3(0.76, 0.14, 1.24), 6.0, false, 0.58],
+		["ThresholdGrime_SouthBlast", Vector3(0.0, 0.02, -30.95), Vector3(1.48, 0.14, 0.78), 0.0, false, 0.56],
+		["ThresholdGrime_NorthBlast", Vector3(0.0, 0.02, -53.05), Vector3(1.48, 0.14, 0.78), 180.0, false, 0.56],
+		["ThresholdGrime_Panel04kV", Vector3(-1.65, 0.02, -36.00), Vector3(0.72, 0.14, 1.08), 11.0, false, 0.54],
+		["ThresholdGrime_Vent4", Vector3(1.65, 0.02, -45.00), Vector3(0.72, 0.14, 1.08), -15.0, false, 0.54],
+		["ThresholdDamp_Decon", Vector3(-1.65, 0.02, -48.00), Vector3(0.82, 0.14, 1.12), 8.0, true, 0.58],
+	]
+	for fb: Array in floor_blobs:
+		var use_tex: ImageTexture = damp_alb if bool(fb[4]) else grime_alb
+		_spawn_decal(decals_root, str(fb[0]), fb[1] as Vector3, fb[2] as Vector3, Vector3(0.0, float(fb[3]), 0.0), use_tex, float(fb[5]))
+
+	# Wall condensation & rust runoff streaks strictly in clear bays (avoiding East Elevator/Stair/Vent openings!)
+	for wz_w: float in [-32.80, -34.60, -38.50, -42.50, -46.50, -50.50]:
+		_spawn_decal(decals_root, "NorthWestWallStreak_%d" % int(-wz_w * 10.0), Vector3(-CORR_HALF_W + 0.025, 2.22, wz_w), Vector3(0.52, 0.28, 1.56), Vector3(90.0, 90.0, 0.0), rust_alb, 0.86)
+	for wz_e: float in [-31.80, -34.60, -38.50, -42.50, -46.50, -50.50]:
+		_spawn_decal(decals_root, "NorthEastWallStreak_%d" % int(-wz_e * 10.0), Vector3(CORR_HALF_W - 0.025, 2.22, wz_e), Vector3(0.52, 0.28, 1.56), Vector3(90.0, -90.0, 0.0), rust_alb, 0.86)
+
+	_spawn_decal(decals_root, "NorthDP6Streak_W", Vector3(-CORR_HALF_W + 0.025, 0.88, -43.10), Vector3(0.46, 0.26, 1.06), Vector3(90.0, 90.0, 0.0), rust_alb, 0.80)
+	_spawn_decal(decals_root, "NorthFirstAidStreak_W", Vector3(-CORR_HALF_W + 0.025, 0.82, -45.45), Vector3(0.44, 0.26, 1.02), Vector3(90.0, 90.0, 0.0), rust_alb, 0.78)
+	_spawn_decal(decals_root, "NorthBreakerStreak_E", Vector3(CORR_HALF_W - 0.025, 0.96, -47.40), Vector3(0.46, 0.26, 1.08), Vector3(90.0, -90.0, 0.0), rust_alb, 0.82)
+
+
+func _spawn_decal(
+	parent: Node3D,
+	d_name: String,
+	pos: Vector3,
+	sz: Vector3,
+	rot_deg: Vector3,
+	tex: Texture2D,
+	mix_val: float
+) -> void:
+	var d: Decal = Decal.new()
+	d.name = d_name
+	d.position = pos
+	d.size = sz
+	d.rotation_degrees = rot_deg
+	d.texture_albedo = tex
+	d.albedo_mix = mix_val
+	d.normal_fade = 0.45
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 26.0
+	d.distance_fade_length = 8.0
+	parent.add_child(d)
+	_all_decals.append(d)
+	_decal_count += 1
+
+
+func _make_blob_decal_texture(tint: Color, max_alpha: float) -> ImageTexture:
+	var sz: int = 256
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y: int in range(sz):
+		var dy: float = (float(y) / float(sz - 1)) * 2.0 - 1.0
+		for x: int in range(sz):
+			var dx: float = (float(x) / float(sz - 1)) * 2.0 - 1.0
+			var r: float = sqrt(dx * dx + dy * dy)
+			var ang: float = atan2(dy, dx)
+			var lobe: float = 0.5 + 0.5 * sin(ang * 3.0 + 1.2) * cos(ang * 5.0 - 0.7)
+			var fine: float = 0.5 + 0.5 * sin(dx * 17.0 + sin(dy * 13.0) * 1.8)
+			var grit: float = 0.5 + 0.5 * sin(dx * 47.0 - dy * 39.0 + sin(dx * 23.0 + dy * 31.0) * 2.4)
+			var spatter: float = fposmod(sin(float(x) * 12.9898 + float(y) * 78.233) * 43758.5453, 1.0)
+			var base_mask: float = 1.0 - smoothstep(0.20, 0.90, r - (lobe * 0.16 + fine * 0.08 + grit * 0.07))
+			var edge_speck: float = smoothstep(0.55, 0.95, spatter) * (1.0 - smoothstep(0.45, 0.98, r)) * 0.42
+			var organic: float = clampf(base_mask * (0.64 + 0.36 * grit) + edge_speck, 0.0, 1.0)
+			var a: float = clampf(organic * max_alpha, 0.0, max_alpha)
+			img.set_pixel(x, y, Color(tint.r, tint.g, tint.b, a))
+	img.generate_mipmaps()
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_procedural_textures.append(tex)
+	return tex
+
+
+func _make_streak_decal_texture(tint: Color, max_alpha: float) -> ImageTexture:
+	var w: int = 192
+	var h: int = 384
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y: int in range(h):
+		var vy: float = float(y) / float(h - 1)
+		for x: int in range(w):
+			var ux: float = float(x) / float(w - 1)
+			var cx: float = absf(ux - 0.5) * 2.0
+			var riv: float = 0.5 + 0.5 * sin(ux * 18.0 + sin(vy * 7.0) * 1.6)
+			var fine: float = 0.5 + 0.5 * sin(ux * 41.0 - vy * 11.0)
+			var hmask: float = 1.0 - smoothstep(0.20 * (1.0 - vy * 0.58), 0.70 * (1.0 - vy * 0.40), cx)
+			var vmask: float = smoothstep(0.0, 0.10, vy) * (1.0 - smoothstep(0.35, 0.98, vy))
+			var a: float = clampf(hmask * vmask * (0.58 + 0.28 * riv + 0.14 * fine) * max_alpha, 0.0, max_alpha)
+			img.set_pixel(x, y, Color(tint.r, tint.g, tint.b, a))
+	img.generate_mipmaps()
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_procedural_textures.append(tex)
+	return tex
+
+
+func _make_corridor_stencil_texture(text: String, hex_col: String) -> ImageTexture:
+	var glyph_map: Dictionary = {
+		"М": ["##   ##", "### ###", "# # # #", "#  #  #", "#     #", "#     #", "#     #"],
+		"А": ["  ###  ", " #   # ", "#     #", "#######", "#     #", "#     #", "#     #"],
+		"Ш": ["#  #  #", "#  #  #", "#  #  #", "#  #  #", "#  #  #", "#  #  #", "#######"],
+		"З": [" ##### ", "#     #", "      #", "  #### ", "      #", "#     #", " ##### "],
+		"Л": ["   ####", "  #   #", "  #   #", " #    #", " #    #", "#     #", "#     #"],
+		"О": [" ##### ", "#     #", "#     #", "#     #", "#     #", "#     #", " ##### "],
+		"Т": ["#######", "   #   ", "   #   ", "   #   ", "   #   ", "   #   ", "   #   "],
+		"С": [" ##### ", "#     #", "#      ", "#      ", "#      ", "#     #", " ##### "],
+		"Н": ["#     #", "#     #", "#     #", "#######", "#     #", "#     #", "#     #"],
+		"П": ["#######", "#     #", "#     #", "#     #", "#     #", "#     #", "#     #"],
+		"Р": ["###### ", "#     #", "#     #", "###### ", "#      ", "#      ", "#      "],
+		"К": ["#    ##", "#   #  ", "#  #   ", "###    ", "#  #   ", "#   #  ", "#    ##"],
+		"И": ["#     #", "#    ##", "#   # #", "#  #  #", "# #   #", "##    #", "#     #"],
+		"Е": ["#######", "#      ", "#      ", "#####  ", "#      ", "#      ", "#######"],
+		"Ы": ["#     #", "#     #", "####  #", "#   # #", "#   # #", "####  #", "      #"],
+		"Й": [" # ### ", "#    ##", "#   # #", "#  #  #", "# #   #", "##    #", "#     #"],
+		"Ц": ["#     #", "#     #", "#     #", "#     #", "#     #", "#######", "      #"],
+		"Х": ["#     #", " #   # ", "  # #  ", "   #   ", "  # #  ", " #   # ", "#     #"],
+		"Ф": ["   #   ", " ##### ", "#  #  #", "#  #  #", " ##### ", "   #   ", "   #   "],
+		"/": ["      #", "     # ", "    #  ", "   #   ", "  #    ", " #     ", "#      "],
+		">": [" #     ", "  #    ", "   #   ", "#######", "   #   ", "  #    ", " #     "],
+		"^": ["   #   ", "  ###  ", " ## ## ", "## # ##", "   #   ", "   #   ", "   #   "],
+	}
+	var scale_px: int = 6
+	var cw: int = 7 * scale_px
+	var ch: int = 7 * scale_px
+	var gap: int = 10
+	var pad: int = 24
+	var img_w: int = pad * 2 + maxi(text.length(), 1) * (cw + gap)
+	var img_h: int = pad * 2 + ch + 18
+	var img: Image = Image.create(img_w, img_h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var pc: Color = Color(hex_col)
+
+	for bx: int in range(pad, img_w - pad):
+		for by_off: int in [8, 9, 10, img_h - 11, img_h - 10, img_h - 9]:
+			var chip_b: float = fposmod(sin(float(bx) * 0.73 + float(by_off) * 1.91) * 7312.4, 1.0)
+			if chip_b > 0.22:
+				img.set_pixel(bx, by_off, Color(pc.r, pc.g, pc.b, 0.68))
+
+	for ci: int in range(text.length()):
+		var letter: String = text.substr(ci, 1)
+		if not glyph_map.has(letter):
+			continue
+		var rows: Array = glyph_map[letter] as Array
+		var ox: int = pad + ci * (cw + gap)
+		for ry: int in range(rows.size()):
+			var rstr: String = str(rows[ry])
+			for rx: int in range(rstr.length()):
+				if rstr.substr(rx, 1) != "#":
+					continue
+				for sy: int in range(scale_px):
+					for sx: int in range(scale_px):
+						var px: int = ox + rx * scale_px + sx
+						var py: int = pad + 8 + ry * scale_px + sy
+						var chip: float = fposmod(sin(float(px) * 1.37 + float(py) * 2.11) * 9123.1, 1.0)
+						if chip > 0.16:
+							img.set_pixel(px, py, Color(pc.r, pc.g, pc.b, 0.80))
+	img.generate_mipmaps()
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_procedural_textures.append(tex)
+	return tex
 
 
 func _flush_batched_hex_bolts() -> void:
@@ -1865,7 +2098,9 @@ func _process(delta: float) -> void:
 		return
 	var playback_ok: bool = TurbineHallAudioRig3D.is_audio_playback_supported()
 	var smooth_step: float = clampf(delta * 12.0, 0.0, 1.0)
-	for entry: Dictionary in _airlock_doors:
+	for d_i: int in range(_airlock_doors.size()):
+		var entry: Dictionary = _airlock_doors[d_i]
+		_update_airlock_auto_close(d_i, delta)
 		var pivot: Node3D = entry.get("pivot") as Node3D
 		var hp: AudioStreamPlayer3D = entry.get("hinge_player") as AudioStreamPlayer3D
 		if not is_instance_valid(pivot):
@@ -1966,6 +2201,7 @@ func _end_door_drag() -> void:
 	if frac < 0.18 and not _is_player_blocking_door_close(idx):
 		frac = 0.0
 		entry["open_frac"] = 0.0
+		entry["auto_armed"] = false
 		var deg: float = 0.0
 		var pivot: Node3D = entry.get("pivot") as Node3D
 		var pivot_r: Node3D = entry.get("pivot_r") as Node3D
@@ -1989,6 +2225,7 @@ func _end_door_drag() -> void:
 			wtw_r.tween_property(wheel_r, "rotation_degrees:z", 0.0, 0.22)
 			entry["wheel_tween_r"] = wtw_r
 	else:
+		_arm_airlock_auto_close(idx)
 		_play_door_variant(idx, _door_stop_streams, -5.5, 0.96)
 
 
@@ -2001,53 +2238,151 @@ func _toggle_door(idx: int) -> void:
 	if idx < 0 or idx >= _airlock_doors.size():
 		return
 	var entry: Dictionary = _airlock_doors[idx]
-	_kill_door_tweens(entry)
 	var cur_frac: float = float(entry.get("open_frac", 0.0))
-	var opening: bool = cur_frac < 0.50
+	var opening: bool = cur_frac < 0.50 or bool(entry.get("auto_closing", false))
 	if not opening and _is_player_blocking_door_close(idx):
 		_play_door_variant(idx, _door_blocked_streams, -1.5, 0.95)
 		return
-	var target_frac: float = (80.0 / AIRLOCK_DOOR_MAX_DEG) if opening else 0.0
+	if opening:
+		_open_blast_door_heavy(idx)
+	else:
+		_close_blast_door_heavy(idx, false)
+
+
+func _open_blast_door_heavy(idx: int) -> void:
+	if idx < 0 or idx >= _airlock_doors.size():
+		return
+	var entry: Dictionary = _airlock_doors[idx]
+	_kill_door_tweens(entry)
+	var target_frac: float = 80.0 / AIRLOCK_DOOR_MAX_DEG
 	var target_deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, target_frac)
 	entry["open_frac"] = target_frac
+	entry["drag_hiss_armed"] = false
+	_arm_airlock_auto_close(idx)
 
-	if opening:
-		_play_door_variant(idx, _door_wheel_streams, -2.5, 1.0)
-		var stw_open: Tween = create_tween()
-		stw_open.tween_interval(0.14)
-		stw_open.tween_callback(_play_door_variant.bind(idx, _door_bolt_streams, -2.0, 1.02))
-		stw_open.tween_interval(0.08)
-		stw_open.tween_callback(_play_door_variant.bind(idx, _door_seal_streams, -3.0, 1.0))
-		entry["sfx_tween"] = stw_open
+	_play_door_variant(idx, _door_wheel_streams, -2.5, 1.0)
+	var stw_open: Tween = create_tween()
+	stw_open.tween_interval(0.14)
+	stw_open.tween_callback(_play_door_variant.bind(idx, _door_bolt_streams, -2.0, 1.02))
+	stw_open.tween_interval(0.08)
+	stw_open.tween_callback(_play_door_variant.bind(idx, _door_seal_streams, -3.0, 1.0))
+	entry["sfx_tween"] = stw_open
 
 	var pivot: Node3D = entry.get("pivot") as Node3D
 	var pivot_r: Node3D = entry.get("pivot_r") as Node3D
 	var wheel: Node3D = entry.get("wheel") as Node3D
 	var wheel_r: Node3D = entry.get("wheel_r") as Node3D
 	if pivot != null:
-		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(pivot, "rotation_degrees:y", target_deg, 1.05)
-		if opening:
-			tw.tween_callback(_play_door_variant.bind(idx, _door_stop_streams, -3.0, 0.96))
-		else:
-			tw.tween_callback(_on_door_close_finish.bind(idx))
+		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(pivot, "rotation_degrees:y", target_deg, 0.85)
+		tw.tween_callback(_play_door_variant.bind(idx, _door_stop_streams, -3.0, 0.96))
 		entry["tween"] = tw
 	if pivot_r != null:
-		var tw_r: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tw_r.tween_property(pivot_r, "rotation_degrees:y", -target_deg, 1.05)
+		var tw_r: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_r.tween_property(pivot_r, "rotation_degrees:y", -target_deg, 0.85)
 		entry["tween_r"] = tw_r
 	if wheel != null:
 		var wtw: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if not opening:
-			wtw.tween_interval(0.65)
-		wtw.tween_property(wheel, "rotation_degrees:z", target_frac * 180.0, 0.42)
+		wtw.tween_property(wheel, "rotation_degrees:z", target_frac * 180.0, 0.36)
 		entry["wheel_tween"] = wtw
 	if wheel_r != null:
 		var wtw_r: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if not opening:
-			wtw_r.tween_interval(0.65)
-		wtw_r.tween_property(wheel_r, "rotation_degrees:z", -target_frac * 180.0, 0.42)
+		wtw_r.tween_property(wheel_r, "rotation_degrees:z", -target_frac * 180.0, 0.36)
 		entry["wheel_tween_r"] = wtw_r
+
+
+func _arm_airlock_auto_close(idx: int) -> void:
+	if idx < 0 or idx >= _airlock_doors.size():
+		return
+	var entry: Dictionary = _airlock_doors[idx]
+	var door_z: float = float(entry.get("door_z", -30.40))
+	var op: CharacterBody3D = get_parent().get_node_or_null("OperatorPlayer") as CharacterBody3D if get_parent() != null else null
+	entry["entry_side"] = (1 if op.global_position.z >= door_z else -1) if op != null else 1
+	entry["passed_through"] = false
+	entry["auto_timer"] = 0.0
+	entry["auto_armed"] = true
+	entry["auto_closing"] = false
+
+
+func _close_blast_door_heavy(idx: int, is_auto: bool) -> void:
+	if idx < 0 or idx >= _airlock_doors.size():
+		return
+	var entry: Dictionary = _airlock_doors[idx]
+	_kill_door_tweens(entry)
+	entry["open_frac"] = 0.0
+	entry["auto_armed"] = false
+	entry["passed_through"] = false
+	entry["auto_timer"] = 0.0
+	entry["auto_closing"] = is_auto
+
+	_play_door_variant(idx, _door_seal_streams, -3.0, 0.94)
+	var pivot: Node3D = entry.get("pivot") as Node3D
+	var pivot_r: Node3D = entry.get("pivot_r") as Node3D
+	var wheel: Node3D = entry.get("wheel") as Node3D
+	var wheel_r: Node3D = entry.get("wheel_r") as Node3D
+	if pivot != null:
+		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.tween_property(pivot, "rotation_degrees:y", 0.0, 0.95)
+		tw.tween_callback(_on_door_close_finish.bind(idx))
+		entry["tween"] = tw
+	if pivot_r != null:
+		var tw_r: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw_r.tween_property(pivot_r, "rotation_degrees:y", 0.0, 0.95)
+		entry["tween_r"] = tw_r
+	if wheel != null:
+		var wtw: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		wtw.tween_interval(0.72)
+		wtw.tween_property(wheel, "rotation_degrees:z", 0.0, 0.36)
+		entry["wheel_tween"] = wtw
+	if wheel_r != null:
+		var wtw_r: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		wtw_r.tween_interval(0.72)
+		wtw_r.tween_property(wheel_r, "rotation_degrees:z", 0.0, 0.36)
+		entry["wheel_tween_r"] = wtw_r
+
+
+func _update_airlock_auto_close(idx: int, delta: float) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _dragging_door_idx == idx:
+		return
+	if idx < 0 or idx >= _airlock_doors.size():
+		return
+	var entry: Dictionary = _airlock_doors[idx]
+	var op: CharacterBody3D = get_parent().get_node_or_null("OperatorPlayer") as CharacterBody3D if get_parent() != null else null
+	if op == null:
+		return
+	var pivot: Node3D = entry.get("pivot") as Node3D
+	if not is_instance_valid(pivot):
+		return
+	if bool(entry.get("auto_closing", false)):
+		if _is_player_blocking_door_close(idx) and absf(pivot.rotation_degrees.y) > 12.0:
+			_play_door_variant(idx, _door_blocked_streams, -1.5, 0.95)
+			_open_blast_door_heavy(idx)
+		return
+	if not bool(entry.get("auto_armed", false)):
+		return
+	if get_airlock_door_open_frac(idx) <= 0.15:
+		if float(entry.get("open_frac", 0.0)) <= 0.15:
+			entry["auto_armed"] = false
+		return
+
+	var door_z: float = float(entry.get("door_z", -30.40))
+	var cur_side: int = 1 if op.global_position.z >= door_z else -1
+	var dist_z: float = absf(op.global_position.z - door_z)
+	if cur_side != int(entry.get("entry_side", 1)) and dist_z >= 0.45:
+		entry["passed_through"] = true
+	var passed: bool = bool(entry.get("passed_through", false))
+	if passed and dist_z >= 2.20 and not _is_player_blocking_door_close(idx):
+		var t_acc: float = float(entry.get("auto_timer", 0.0)) + delta
+		entry["auto_timer"] = t_acc
+		if t_acc >= 0.45:
+			_close_blast_door_heavy(idx, true)
+	elif (not passed) and dist_z >= 5.50 and not _is_player_blocking_door_close(idx):
+		var t_away: float = float(entry.get("auto_timer", 0.0)) + delta
+		entry["auto_timer"] = t_away
+		if t_away >= 1.00:
+			_close_blast_door_heavy(idx, true)
+	else:
+		entry["auto_timer"] = 0.0
 
 
 func _on_door_close_finish(idx: int) -> void:
@@ -2055,6 +2390,9 @@ func _on_door_close_finish(idx: int) -> void:
 	if idx < 0 or idx >= _airlock_doors.size():
 		return
 	var entry: Dictionary = _airlock_doors[idx]
+	entry["auto_closing"] = false
+	entry["open_frac"] = 0.0
+	entry["drag_hiss_armed"] = true
 	var stw: Tween = entry.get("sfx_tween") as Tween
 	if stw != null and stw.is_valid():
 		stw.kill()

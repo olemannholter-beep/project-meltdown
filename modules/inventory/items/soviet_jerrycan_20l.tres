@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="InventoryItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/inventory/inventory_item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "soviet_jerrycan_20l"
+display_name = "20L AI-76 Petrol Jerrycan"
+cyrillic_tag = "КАНИСТРА 20Л"
+description = "Heavy stamped steel 20-liter Soviet fuel canister for the VAZ-2106 Zhiguli. Fits in hands or Lada trunk."
+category = 3
+carry_class = 1
+max_stack_size = 1
+mass_kg = 14.5
+is_fragile = false
+break_impact_speed_mps = 14.0
+break_into_item_id = ""
+world_glb_path = "res://assets/models/inventory/item_soviet_jerrycan_20l.glb"
+world_scale = Vector3(1, 1, 1)
+viewmodel_pos = Vector3(0.22, -0.29, -0.56)
+viewmodel_rot_deg = Vector3(8, -32, 6)
+viewmodel_scale = Vector3(0.76, 0.76, 0.76)
+satchel_scale = Vector3(0.24, 0.24, 0.24)
+proxy_shape = 0
+proxy_size = Vector3(0.18, 0.44, 0.34)
+impact_sound_group = &"heavy_can"
+material_variant = &""
+fallback_color = Color(0.54, 0.13, 0.10, 1)

@@ -298,7 +298,7 @@ func set_arc_showcase_mode(enabled: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or not is_visible_in_tree():
 		return
 
 	_elapsed += delta

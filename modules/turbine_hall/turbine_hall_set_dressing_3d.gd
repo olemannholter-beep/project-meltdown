@@ -589,9 +589,7 @@ func _build_north_safety_banner_and_lamps() -> void:
 		spot.spot_attenuation = 1.25
 		spot.light_volumetric_fog_energy = 1.0
 		spot.light_specular = 0.55
-		spot.distance_fade_enabled = true
-		spot.distance_fade_begin = 42.0
-		spot.distance_fade_length = 10.0
+		spot.distance_fade_enabled = false
 		spot.look_at_from_position(Vector3(lx, 8.52, -29.02), Vector3(lx, SIGN_Y, SIGN_FRONT_Z), Vector3.UP)
 		lamp_root.add_child(spot)
 

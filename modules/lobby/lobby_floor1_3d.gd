@@ -36,6 +36,14 @@ const HALL_HEIGHT: float = 4.10
 const PATH_SEC_BOOTH_GLB: String = "res://assets/models/lobby/lobby_security_booth.glb"
 const PATH_TURNSTILE_GLB: String = "res://assets/models/lobby/lobby_soviet_turnstile.glb"
 const PATH_MAIN_PORTAL_GLB: String = "res://assets/models/lobby/lobby_main_entrance_portal.glb"
+const PATH_MAIN_FRAME_GLB: String = "res://assets/models/lobby/lobby_main_entrance_frame.glb"
+const PATH_MAIN_LEAF_GLB: String = "res://assets/models/lobby/lobby_main_entrance_door_leaf.glb"
+const WEST_DOOR_MAX_DEG: float = 94.0
+const WEST_DOOR_DEFAULT_DEG: float = 90.0
+const WEST_DOOR_DRAG_PIXELS: float = 200.0
+const WEST_DOOR_INTERACT_RANGE_M: float = 4.2
+const PATH_DOOR_UNLATCH_SFX: String = "res://assets/audio/doors/blast_bolt_unlatch_v01.wav"
+const PATH_DOOR_SLAM_SFX: String = "res://assets/audio/doors/blast_door_slam_v01.wav"
 const PATH_BENCH_SET_GLB: String = "res://assets/models/lobby/lobby_waiting_bench_set.glb"
 const PATH_HONOR_BOARD_GLB: String = "res://assets/models/lobby/lobby_honor_board_display.glb"
 const PATH_CHANDELIER_GLB: String = "res://assets/models/lobby/lobby_soviet_chandelier.glb"
@@ -135,6 +143,17 @@ var _proxy_count: int = 0
 var _static_body: StaticBody3D
 var _crt_refresh_acc: float = 0.0
 var _anim_time: float = 0.0
+var _west_door_north_pivot: Node3D = null
+var _west_door_south_pivot: Node3D = null
+var _west_door_north_collider: StaticBody3D = null
+var _west_door_south_collider: StaticBody3D = null
+var _west_door_open_frac: float = 0.0
+var _west_door_tween: Tween = null
+var _west_door_dragging: bool = false
+var _west_door_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
+var _west_door_sfx_player: AudioStreamPlayer3D = null
+var _west_door_unlatch_sfx: AudioStream = null
+var _west_door_slam_sfx: AudioStream = null
 
 
 func _ready() -> void:
@@ -176,6 +195,20 @@ func _exit_tree() -> void:
 	_flicker_light = null
 	_facility_lights.clear()
 	_owned_materials.clear()
+	if _west_door_tween != null and _west_door_tween.is_valid():
+		_west_door_tween.kill()
+	_west_door_tween = null
+	_west_door_dragging = false
+	if is_instance_valid(_west_door_sfx_player):
+		_west_door_sfx_player.stop()
+		_west_door_sfx_player.stream = null
+	_west_door_sfx_player = null
+	_west_door_unlatch_sfx = null
+	_west_door_slam_sfx = null
+	_west_door_north_pivot = null
+	_west_door_south_pivot = null
+	_west_door_north_collider = null
+	_west_door_south_collider = null
 
 
 func _process(delta: float) -> void:
@@ -249,6 +282,18 @@ func _rebuild_lobby() -> void:
 	_facility_lights.clear()
 	_audio_players.clear()
 	_proxy_count = 0
+	if _west_door_tween != null and _west_door_tween.is_valid():
+		_west_door_tween.kill()
+	_west_door_tween = null
+	_west_door_dragging = false
+	_west_door_open_frac = 0.0
+	_west_door_north_pivot = null
+	_west_door_south_pivot = null
+	_west_door_north_collider = null
+	_west_door_south_collider = null
+	_west_door_sfx_player = null
+	if not is_in_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES):
+		add_to_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES)
 
 	_init_materials()
 
@@ -482,7 +527,7 @@ func _build_shell_and_vestibule() -> void:
 	_add_box(arch, "VestCeiling", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz), _mat_ceiling)
 	_add_box_proxy("VestCeilProxy", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz))
 
-	for side_z: Array in [["N", VEST_Z_MIN, 1.0], ["S", VEST_Z_MAX, -1.0]]:
+	for side_z: Array in [["N", VEST_Z_MIN, 1.0]]:
 		var tag: String = str(side_z[0])
 		var pz: float = float(side_z[1])
 		var ins: float = float(side_z[2])
@@ -491,7 +536,27 @@ func _build_shell_and_vestibule() -> void:
 		_add_box(arch, "VestWalnut_%s" % tag, Vector3(v_wx - 0.06, 1.45, 0.03), Vector3(v_cx, FLOOR_Y + 0.726, pz + ins * 0.015), _mat_walnut)
 		_add_box(arch, "VestBrassRail_%s" % tag, Vector3(v_wx - 0.06, 0.055, 0.042), Vector3(v_cx, FLOOR_Y + 1.47, pz + ins * 0.020), _mat_brass)
 
-	for es: Array in [["N", VEST_Z_MIN, PORTAL_Z_MIN], ["S", PORTAL_Z_MAX, VEST_Z_MAX]]:
+	# Vestibule South wall split cleanly for Stairwell Alcove doorway (X = 0.54..1.86, Y = FLOOR_Y..FLOOR_Y + 2.38)
+	var sd_x0: float = 0.54
+	var sd_x1: float = 1.86
+	for sw_seg: Array in [["W", VEST_X_MIN - 0.04, sd_x0], ["E", sd_x1, VEST_X_MAX + 0.04]]:
+		var stag: String = str(sw_seg[0])
+		var sx0: float = float(sw_seg[1])
+		var sx1: float = float(sw_seg[2])
+		var sw_len: float = sx1 - sx0
+		var sw_cx: float = (sx0 + sx1) * 0.5
+		_add_box(arch, "VestWall_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09), _mat_plaster)
+		_add_box_proxy("VestWallProxy_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09))
+		if sw_len > 0.20:
+			var t_len: float = sw_len - 0.06
+			var t_cx: float = sw_cx + (0.015 if stag == "W" else -0.015)
+			_add_box(arch, "VestWalnut_S_%s" % stag, Vector3(t_len, 1.45, 0.03), Vector3(t_cx, FLOOR_Y + 0.726, VEST_Z_MAX - 0.015), _mat_walnut)
+			_add_box(arch, "VestBrassRail_S_%s" % stag, Vector3(t_len, 0.055, 0.042), Vector3(t_cx, FLOOR_Y + 1.47, VEST_Z_MAX - 0.020), _mat_brass)
+	var s_lintel_h: float = VEST_HEIGHT - PORTAL_HEIGHT
+	_add_box(arch, "VestWall_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09), _mat_plaster)
+	_add_box_proxy("VestWallProxy_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09))
+
+	for es: Array in [["N", VEST_Z_MIN, PORTAL_Z_MIN - 0.07], ["S", PORTAL_Z_MAX + 0.07, VEST_Z_MAX]]:
 		var etag: String = str(es[0])
 		var ez0: float = float(es[1])
 		var ez1: float = float(es[2])
@@ -499,18 +564,22 @@ func _build_shell_and_vestibule() -> void:
 		var ecz: float = (ez0 + ez1) * 0.5
 		_add_box(arch, "VestEast_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz), _mat_plaster)
 		_add_box_proxy("VestEastProxy_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz))
-		_add_box(arch, "VestEastWalnut_%s" % etag, Vector3(0.03, 1.45, elen - 0.04), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.726, ecz), _mat_walnut)
-		_add_box(arch, "VestEastBrass_%s" % etag, Vector3(0.042, 0.055, elen - 0.04), Vector3(VEST_X_MAX - 0.020, FLOOR_Y + 1.47, ecz), _mat_brass)
+		var tz0: float = VEST_Z_MIN + 0.02 if etag == "N" else PORTAL_Z_MAX + 0.15
+		var tz1: float = PORTAL_Z_MIN - 0.15 if etag == "N" else VEST_Z_MAX - 0.02
+		var tlen: float = tz1 - tz0
+		var tcz: float = (tz0 + tz1) * 0.5
+		_add_box(arch, "VestEastWalnut_%s" % etag, Vector3(0.03, 1.45, tlen), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.726, tcz), _mat_walnut)
+		_add_box(arch, "VestEastBrass_%s" % etag, Vector3(0.042, 0.055, tlen), Vector3(VEST_X_MAX - 0.020, FLOOR_Y + 1.47, tcz), _mat_brass)
 
-	var lintel_h: float = VEST_HEIGHT - PORTAL_HEIGHT
-	_add_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_plaster)
-	_add_box_proxy("VestEastLintelProxy", Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER))
+	var lintel_h: float = VEST_HEIGHT - (PORTAL_HEIGHT + 0.07)
+	_add_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_plaster)
+	_add_box_proxy("VestEastLintelProxy", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER))
 
 	# Vestibule props & MINATOM Directory cleanly mounted along North/South walls (outside Z=-41.2..-38.8!)
 	_add_plaque(arch, "VestDirectoryPlaque", Vector3(0.30, FLOOR_Y + 1.88, VEST_Z_MIN + 0.04), Vector3.ZERO, 1.65, 0.52, "MINATOM-84 DIRECTORY", "B1 REACTOR (100% FINE)  |  F1 LOBBY  |  F2 BShU-4  |  F3 K.O.M.R.A.D.-84 (OBEY)", Color("#ffb000"), true, false)
 	_spawn_shared_prop(arch, "VestTashPhone", PATH_TASH_PHONE_GLB, Vector3(1.55, FLOOR_Y + 1.52, VEST_Z_MIN + 0.03), Vector3.ZERO)
-	_spawn_shared_prop(arch, "VestAptechka", PATH_APTECHKA_GLB, Vector3(0.50, FLOOR_Y + 1.52, VEST_Z_MAX - 0.03), Vector3(0.0, 180.0, 0.0))
-	_spawn_shared_prop(arch, "VestClock", PATH_CLOCK_GLB, Vector3(1.55, FLOOR_Y + 2.35, VEST_Z_MAX - 0.03), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(arch, "VestAptechka", PATH_APTECHKA_GLB, Vector3(-1.25, FLOOR_Y + 1.52, VEST_Z_MAX - 0.03), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(arch, "VestClock", PATH_CLOCK_GLB, Vector3(0.05, FLOOR_Y + 2.35, VEST_Z_MAX - 0.03), Vector3(0.0, 180.0, 0.0))
 
 	var chand_scene: PackedScene = load(PATH_CHANDELIER_GLB) as PackedScene
 	if chand_scene != null:
@@ -577,11 +646,34 @@ func _build_shell_and_vestibule() -> void:
 		var rz: float = HALL_Z_MIN + 1.36 + float(rz_i) * 2.72
 		_add_box(arch, "LobbyCeilBeamZ_%d" % rz_i, Vector3(h_wx, 0.20, 0.24), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT - 0.10, rz), _mat_rib)
 
-	# Perimeter walls w/ walnut dado + brass rail + cream plaster
-	_add_box(arch, "LobbyWallWest", Vector3(0.28, HALL_HEIGHT, h_wz + 0.32), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz), _mat_plaster)
-	_add_box_proxy("LobbyWestProxy", Vector3(0.28, HALL_HEIGHT, h_wz + 0.32), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz))
-	_add_box(arch, "LobbyWalnutWest", Vector3(0.03, 1.45, h_wz - 0.08), Vector3(HALL_X_MIN + 0.015, FLOOR_Y + 0.726, h_cz), _mat_walnut)
-	_add_box(arch, "LobbyBrassWest", Vector3(0.042, 0.055, h_wz - 0.08), Vector3(HALL_X_MIN + 0.020, FLOOR_Y + 1.47, h_cz), _mat_brass)
+	# Perimeter walls w/ walnut dado + brass rail + cream plaster (West wall cut open at Z = -41.18..-38.82, Y = 5.00..7.48)
+	var w_open_z0: float = -41.18
+	var w_open_z1: float = -38.82
+	var w_open_h: float = 2.48
+	for ws_seg: Array in [["N", HALL_Z_MIN - 0.16, w_open_z0], ["S", w_open_z1, HALL_Z_MAX + 0.16]]:
+		var wtag: String = str(ws_seg[0])
+		var wz0: float = float(ws_seg[1])
+		var wz1: float = float(ws_seg[2])
+		var wlen: float = wz1 - wz0
+		var wcz: float = (wz0 + wz1) * 0.5
+		_add_box(arch, "LobbyWallWest_%s" % wtag, Vector3(0.28, HALL_HEIGHT, wlen), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, wcz), _mat_plaster)
+		_add_box_proxy("LobbyWestProxy_%s" % wtag, Vector3(0.28, HALL_HEIGHT, wlen), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, wcz))
+	for wd_seg: Array in [["N", HALL_Z_MIN + 0.04, w_open_z0 - 0.04], ["S", w_open_z1 + 0.04, HALL_Z_MAX - 0.04]]:
+		var dtag: String = str(wd_seg[0])
+		var dz0: float = float(wd_seg[1])
+		var dz1: float = float(wd_seg[2])
+		var dlen: float = dz1 - dz0
+		var dcz: float = (dz0 + dz1) * 0.5
+		_add_box(arch, "LobbyWalnutWest_%s" % dtag, Vector3(0.03, 1.45, dlen), Vector3(HALL_X_MIN + 0.015, FLOOR_Y + 0.726, dcz), _mat_walnut)
+		_add_box(arch, "LobbyBrassWest_%s" % dtag, Vector3(0.042, 0.055, dlen), Vector3(HALL_X_MIN + 0.020, FLOOR_Y + 1.47, dcz), _mat_brass)
+	var w_lintel_h: float = HALL_HEIGHT - w_open_h
+	_add_box(arch, "LobbyWallWest_Lintel", Vector3(0.28, w_lintel_h, w_open_z1 - w_open_z0), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + w_open_h + w_lintel_h * 0.5, PORTAL_Z_CENTER), _mat_plaster)
+	_add_box_proxy("LobbyWestProxy_Lintel", Vector3(0.28, w_lintel_h, w_open_z1 - w_open_z0), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + w_open_h + w_lintel_h * 0.5, PORTAL_Z_CENTER))
+	# Deep travertine/cast-iron reveal lining through the West exterior wall thickness (X = -15.42..-14.68)
+	_add_box(arch, "LobbyWestReveal_N", Vector3(0.76, w_open_h, 0.08), Vector3(-15.04, FLOOR_Y + w_open_h * 0.5, w_open_z0 + 0.04), _mat_terrazzo)
+	_add_box(arch, "LobbyWestReveal_S", Vector3(0.76, w_open_h, 0.08), Vector3(-15.04, FLOOR_Y + w_open_h * 0.5, w_open_z1 - 0.04), _mat_terrazzo)
+	_add_box(arch, "LobbyWestReveal_Top", Vector3(0.76, 0.08, w_open_z1 - w_open_z0), Vector3(-15.04, FLOOR_Y + w_open_h - 0.04, PORTAL_Z_CENTER), _mat_terrazzo)
+	_add_box(arch, "LobbyWestReveal_Sill", Vector3(0.92, 0.06, 2.52), Vector3(-14.98, FLOOR_Y - 0.02, PORTAL_Z_CENTER), _mat_cast_iron)
 
 	for nz: Array in [["North", HALL_Z_MIN, 1.0], ["South", HALL_Z_MAX, -1.0]]:
 		var ntag: String = str(nz[0])
@@ -698,16 +790,77 @@ func _build_west_portal_and_lounge() -> void:
 	add_child(decor)
 	var slots: Dictionary = _build_slot_map()
 
-	# 1. Monumental West Main Entrance Double Doors & Frosted Glass-Block Grid (-14.52, FLOOR_Y, -40.00, facing +X)
-	var portal_scene: PackedScene = load(PATH_MAIN_PORTAL_GLB) as PackedScene
+	# 1. Monumental West Main Entrance Open Frame + Outward-Swinging Double Doors (-14.52, FLOOR_Y, -40.00)
+	var frame_path: String = PATH_MAIN_FRAME_GLB if ResourceLoader.exists(PATH_MAIN_FRAME_GLB) else PATH_MAIN_PORTAL_GLB
+	var portal_scene: PackedScene = load(frame_path) as PackedScene
 	if portal_scene != null:
 		var pinst: Node3D = portal_scene.instantiate() as Node3D
-		pinst.name = "WestMainEntrancePortal"
+		pinst.name = "WestMainEntranceFrame"
 		pinst.position = Vector3(-14.52, FLOOR_Y, PORTAL_Z_CENTER)
 		pinst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 		decor.add_child(pinst)
 		_apply_cad_material_slots(pinst, slots)
-		_add_box_proxy("MainEntranceProxy", Vector3(0.60, 3.70, 4.64), Vector3(-14.52, FLOOR_Y + 1.85, PORTAL_Z_CENTER))
+		_disable_shadow_on_slot(pinst, "glass")
+	_add_box_proxy("MainEntrancePierNProxy", Vector3(0.60, 3.70, 1.20), Vector3(-14.52, FLOOR_Y + 1.85, -41.73))
+	_add_box_proxy("MainEntrancePierSProxy", Vector3(0.60, 3.70, 1.20), Vector3(-14.52, FLOOR_Y + 1.85, -38.27))
+	_add_box_proxy("MainEntranceTransomProxy", Vector3(0.60, 1.32, 2.36), Vector3(-14.52, FLOOR_Y + 2.38 + 0.66, PORTAL_Z_CENTER))
+
+	var leaf_scene: PackedScene = load(PATH_MAIN_LEAF_GLB) as PackedScene if ResourceLoader.exists(PATH_MAIN_LEAF_GLB) else null
+	_west_door_north_pivot = Node3D.new()
+	_west_door_north_pivot.name = "WestDoorNorthPivot"
+	_west_door_north_pivot.position = Vector3(-14.70, FLOOR_Y, -41.11)
+	decor.add_child(_west_door_north_pivot)
+
+	_west_door_south_pivot = Node3D.new()
+	_west_door_south_pivot.name = "WestDoorSouthPivot"
+	_west_door_south_pivot.position = Vector3(-14.70, FLOOR_Y, -38.89)
+	decor.add_child(_west_door_south_pivot)
+
+	for pair: Array in [
+		[_west_door_north_pivot, "North", true],
+		[_west_door_south_pivot, "South", false],
+	]:
+		var piv: Node3D = pair[0] as Node3D
+		var ptag: String = str(pair[1])
+		var is_north: bool = bool(pair[2])
+		if leaf_scene != null:
+			var linst: Node3D = leaf_scene.instantiate() as Node3D
+			linst.name = "WestDoorLeaf_%s" % ptag
+			piv.add_child(linst)
+			_apply_cad_material_slots(linst, slots)
+			_disable_shadow_on_slot(linst, "glass")
+		var dbody: StaticBody3D = StaticBody3D.new()
+		dbody.name = "WestDoorLeafBody_%s" % ptag
+		dbody.collision_layer = (1 << 0) | (1 << 1)
+		dbody.collision_mask = 0
+		var dcs: CollisionShape3D = CollisionShape3D.new()
+		dcs.name = "WestDoorLeafShape_%s" % ptag
+		var dbs: BoxShape3D = BoxShape3D.new()
+		dbs.size = Vector3(1.08, 2.34, 0.12)
+		dcs.shape = dbs
+		dcs.position = Vector3(0.54, 1.17, 0.0)
+		dbody.add_child(dcs)
+		piv.add_child(dbody)
+		_proxy_count += 1
+		if is_north:
+			_west_door_north_collider = dbody
+		else:
+			_west_door_south_collider = dbody
+	_apply_west_door_rotation()
+	_setup_west_door_audio(decor)
+	_add_plaque(
+		decor,
+		"WestPortalExteriorPlaque",
+		Vector3(-15.54, FLOOR_Y + 3.05, PORTAL_Z_CENTER),
+		Vector3(0.0, -90.0, 0.0),
+		2.20,
+		0.30,
+		"SECTOR 84  •  MAIN LOBBY",
+		"ВЕСТИБЮЛЬ  •  ПРОПУСКНОЙ ПУНКТ",
+		Color("#ffb000"),
+		true,
+		false
+	)
 
 	_add_plaque(
 		decor,
@@ -954,9 +1107,7 @@ func _build_lighting_and_probe() -> void:
 	hero_spot.spot_attenuation = 1.35
 	hero_spot.light_volumetric_fog_energy = 0.85
 	hero_spot.shadow_enabled = true
-	hero_spot.distance_fade_enabled = true
-	hero_spot.distance_fade_begin = 38.0
-	hero_spot.distance_fade_length = 8.0
+	hero_spot.distance_fade_enabled = false
 	lroot.add_child(hero_spot)
 	_facility_lights.append({"light": hero_spot, "base": 26.0})
 
@@ -1181,7 +1332,7 @@ func _build_atmosphere_decals() -> void:
 		{"name": "BasePatina_EN", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.13, -44.20), "sz": Vector3(5.0, 0.26, 0.26), "rot": Vector3(90.0, -90.0, 0.0)},
 		{"name": "BasePatina_ES", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.13, -35.80), "sz": Vector3(5.0, 0.26, 0.26), "rot": Vector3(90.0, -90.0, 0.0)},
 		{"name": "BasePatina_VestN", "pos": Vector3(0.30, FLOOR_Y + 0.13, VEST_Z_MIN + 0.02), "sz": Vector3(3.6, 0.26, 0.26), "rot": Vector3(90.0, 0.0, 0.0)},
-		{"name": "BasePatina_VestS", "pos": Vector3(0.30, FLOOR_Y + 0.13, VEST_Z_MAX - 0.02), "sz": Vector3(3.6, 0.26, 0.26), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "BasePatina_VestS", "pos": Vector3(-0.52, FLOOR_Y + 0.13, VEST_Z_MAX - 0.02), "sz": Vector3(2.0, 0.26, 0.26), "rot": Vector3(90.0, 180.0, 0.0)},
 	]
 	for wt: Dictionary in wall_tides:
 		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, patina_tex, 0.50)
@@ -1454,6 +1605,219 @@ func _get_cyr_font() -> SystemFont:
 		_cyr_font = SystemFont.new()
 		_cyr_font.font_names = PackedStringArray(["Consolas", "Courier New", "Liberation Mono", "DejaVu Sans Mono"])
 	return _cyr_font
+
+
+func get_west_door_open_frac() -> float:
+	return _west_door_open_frac
+
+
+func set_west_doors_open_immediate(frac: float) -> void:
+	if _west_door_tween != null and _west_door_tween.is_valid():
+		_west_door_tween.kill()
+	_west_door_tween = null
+	_west_door_dragging = false
+	_west_door_open_frac = clampf(frac, 0.0, 1.0)
+	_apply_west_door_rotation()
+
+
+func is_dragging() -> bool:
+	return _west_door_dragging
+
+
+func cancel_drag() -> void:
+	if _west_door_dragging:
+		_end_west_door_drag()
+
+
+func _apply_west_door_rotation() -> void:
+	var open_deg: float = lerpf(0.0, WEST_DOOR_MAX_DEG, _west_door_open_frac)
+	if is_instance_valid(_west_door_north_pivot):
+		_west_door_north_pivot.rotation_degrees.y = -90.0 - open_deg
+	if is_instance_valid(_west_door_south_pivot):
+		_west_door_south_pivot.rotation_degrees.y = 90.0 + open_deg
+
+
+func _setup_west_door_audio(parent: Node3D) -> void:
+	if Engine.is_editor_hint():
+		return
+	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
+		return
+	if ResourceLoader.exists(PATH_DOOR_UNLATCH_SFX):
+		_west_door_unlatch_sfx = load(PATH_DOOR_UNLATCH_SFX) as AudioStream
+	if ResourceLoader.exists(PATH_DOOR_SLAM_SFX):
+		_west_door_slam_sfx = load(PATH_DOOR_SLAM_SFX) as AudioStream
+	_west_door_sfx_player = AudioStreamPlayer3D.new()
+	_west_door_sfx_player.name = "WestDoorSFXPlayer"
+	_west_door_sfx_player.position = Vector3(-14.70, FLOOR_Y + 1.25, PORTAL_Z_CENTER)
+	_west_door_sfx_player.max_distance = 18.0
+	_west_door_sfx_player.volume_db = -3.0
+	_west_door_sfx_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	parent.add_child(_west_door_sfx_player)
+
+
+func _play_west_door_sfx(stream: AudioStream, vol_db: float = -3.0, pitch: float = 1.0) -> void:
+	if Engine.is_editor_hint() or stream == null or not is_instance_valid(_west_door_sfx_player):
+		return
+	if not TurbineHallAudioRig3D.is_audio_playback_supported():
+		return
+	_west_door_sfx_player.stream = stream
+	_west_door_sfx_player.volume_db = vol_db
+	_west_door_sfx_player.pitch_scale = pitch
+	_west_door_sfx_player.play()
+
+
+func _find_operator_player() -> CharacterBody3D:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	var root: Node = tree.current_scene
+	if root == null:
+		return null
+	return root.get_node_or_null("OperatorPlayer") as CharacterBody3D
+
+
+func _is_west_door_target(obj: Object) -> bool:
+	if obj == null:
+		return false
+	return obj == _west_door_north_collider or obj == _west_door_south_collider
+
+
+func _is_player_blocking_west_doors() -> bool:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null:
+		return false
+	var p: Vector3 = op.global_position
+	return p.y >= FLOOR_Y - 0.5 and p.y <= FLOOR_Y + 2.8 and absf(p.x - (-14.70)) <= 0.65 and absf(p.z - PORTAL_Z_CENTER) <= 1.25
+
+
+func toggle_west_doors() -> void:
+	if not is_instance_valid(_west_door_north_pivot) or not is_instance_valid(_west_door_south_pivot):
+		return
+	if _west_door_tween != null and _west_door_tween.is_valid():
+		_west_door_tween.kill()
+	_west_door_dragging = false
+	var opening: bool = _west_door_open_frac < 0.35
+	if not opening and _is_player_blocking_west_doors():
+		return
+	var target_frac: float = (WEST_DOOR_DEFAULT_DEG / WEST_DOOR_MAX_DEG) if opening else 0.0
+	_west_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN)
+	_west_door_tween.tween_method(_set_west_door_frac_tween, _west_door_open_frac, target_frac, 0.72)
+	if opening:
+		_play_west_door_sfx(_west_door_unlatch_sfx, -2.5, 1.08)
+	else:
+		_west_door_tween.tween_callback(_play_west_door_sfx.bind(_west_door_slam_sfx, -4.0, 1.15))
+
+
+func _set_west_door_frac_tween(frac: float) -> void:
+	_west_door_open_frac = clampf(frac, 0.0, 1.0)
+	_apply_west_door_rotation()
+
+
+func _raycast_west_door(screen_pos: Vector2, max_dist: float) -> Object:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return null
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null:
+		return null
+	var world: World3D = get_world_3d()
+	if world == null:
+		return null
+	var ray_from: Vector3 = cam.project_ray_origin(screen_pos)
+	var ray_to: Vector3 = ray_from + cam.project_ray_normal(screen_pos) * max_dist
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	var op: CharacterBody3D = _find_operator_player()
+	if op != null:
+		query.exclude = [op.get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return null
+	return hit.get("collider")
+
+
+func _compute_west_door_screen_dir() -> Vector2:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return Vector2(-1.0, 0.0)
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null:
+		return Vector2(-1.0, 0.0)
+	var open_world_dir: Vector3 = Vector3(-1.0, 0.0, 0.0)
+	var cam_right: Vector3 = cam.global_transform.basis.x
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z
+	var dir2d: Vector2 = Vector2(open_world_dir.dot(cam_right), -open_world_dir.dot(cam_fwd))
+	if dir2d.length_squared() < 0.0001:
+		return Vector2(-1.0, 0.0)
+	return dir2d.normalized()
+
+
+func _begin_west_door_drag() -> void:
+	if _west_door_tween != null and _west_door_tween.is_valid():
+		_west_door_tween.kill()
+	_west_door_dragging = true
+	_west_door_drag_screen_dir = _compute_west_door_screen_dir()
+	_play_west_door_sfx(_west_door_unlatch_sfx, -4.5, 1.10)
+
+
+func _update_west_door_drag(relative: Vector2) -> void:
+	var live_dir: Vector2 = _compute_west_door_screen_dir()
+	_west_door_drag_screen_dir = _west_door_drag_screen_dir.lerp(live_dir, 0.25).normalized()
+	var delta_frac: float = relative.dot(_west_door_drag_screen_dir) / WEST_DOOR_DRAG_PIXELS
+	var min_frac: float = 0.55 if (_is_player_blocking_west_doors() and _west_door_open_frac >= 0.52) else 0.0
+	_west_door_open_frac = clampf(_west_door_open_frac + delta_frac, min_frac, 1.0)
+	_apply_west_door_rotation()
+
+
+func _end_west_door_drag() -> void:
+	_west_door_dragging = false
+	var target_frac: float = _west_door_open_frac
+	if _west_door_open_frac < 0.16:
+		target_frac = 0.0
+	elif _west_door_open_frac > 0.88:
+		target_frac = WEST_DOOR_DEFAULT_DEG / WEST_DOOR_MAX_DEG
+	_west_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_west_door_tween.tween_method(_set_west_door_frac_tween, _west_door_open_frac, target_frac, 0.26)
+	if target_frac <= 0.01:
+		_west_door_tween.tween_callback(_play_west_door_sfx.bind(_west_door_slam_sfx, -4.5, 1.15))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode:
+		return
+	if not is_instance_valid(_west_door_north_collider):
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+
+	if event.is_action_pressed("interact"):
+		var ray_pos: Vector2 = vp.get_visible_rect().size * 0.5
+		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
+			ray_pos = vp.get_mouse_position()
+		if _is_west_door_target(_raycast_west_door(ray_pos, WEST_DOOR_INTERACT_RANGE_M)):
+			toggle_west_doors()
+			vp.set_input_as_handled()
+			return
+
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var screen_pos: Vector2 = mb.position
+				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+					screen_pos = vp.get_visible_rect().size * 0.5
+				if _is_west_door_target(_raycast_west_door(screen_pos, WEST_DOOR_INTERACT_RANGE_M)):
+					_begin_west_door_drag()
+					vp.set_input_as_handled()
+					return
+			elif _west_door_dragging:
+				_end_west_door_drag()
+				vp.set_input_as_handled()
+				return
+	elif event is InputEventMouseMotion and _west_door_dragging:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_update_west_door_drag(mm.relative)
+		vp.set_input_as_handled()
 
 
 class _LobbyDisplayDrawer extends Control:

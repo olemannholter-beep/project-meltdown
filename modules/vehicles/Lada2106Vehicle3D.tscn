@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/vehicles/lada_2106_vehicle_3d.gd" id="1_lada"]
+
+[node name="Lada2106Vehicle3D" type="RigidBody3D"]
+script = ExtResource("1_lada")

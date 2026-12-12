@@ -141,6 +141,8 @@ var _is_crouching: bool = false
 var _fly_mode: bool = false
 var _zooming: bool = false
 var _flashlight_on: bool = false
+var _flashlight_allowed: bool = true
+var _satchel_open: bool = false
 
 var _pitch_rad: float = 0.0
 var _bob_phase: float = 0.0
@@ -159,6 +161,8 @@ var _current_eye_height: float = STAND_EYE_HEIGHT
 var _current_capsule_height: float = STAND_CAPSULE_HEIGHT
 var _current_roll_rad: float = 0.0
 var _current_fov: float = BASE_FOV
+var _in_vehicle: bool = false
+var _audio_listener: AudioListener3D = null
 var _pointer_layer: CanvasLayer = null
 var _pointer_overlay: _InteractionPointerOverlay = null
 var _pointer_alpha: float = 0.0
@@ -198,14 +202,14 @@ func _ready() -> void:
 	_camera.attributes = _camera_attributes
 	_head_pivot.add_child(_camera)
 
-	var listener: AudioListener3D = AudioListener3D.new()
-	listener.name = "OperatorAudioListener"
-	listener.current = true
-	_camera.add_child(listener)
+	_audio_listener = AudioListener3D.new()
+	_audio_listener.name = "OperatorAudioListener"
+	_audio_listener.current = true
+	_camera.add_child(_audio_listener)
 
 	_flashlight_pivot = Node3D.new()
 	_flashlight_pivot.name = "FlashlightPivot"
-	_flashlight_pivot.position = Vector3(0.16, -0.14, -0.10)
+	_flashlight_pivot.position = Vector3(0.22, -0.18, -0.54)
 	_head_pivot.add_child(_flashlight_pivot)
 
 	_flashlight = SpotLight3D.new()
@@ -274,6 +278,7 @@ func _exit_tree() -> void:
 	_qa_pointer_preview = false
 	_flashlight = null
 	_flashlight_pivot = null
+	_audio_listener = null
 	_camera = null
 	_head_pivot = null
 	_collider = null
@@ -383,6 +388,40 @@ func is_controls_enabled() -> bool:
 	return _controls_enabled
 
 
+func is_in_vehicle() -> bool:
+	return _in_vehicle
+
+
+func set_vehicle_mode(seated: bool) -> void:
+	_in_vehicle = seated
+	if seated:
+		_controls_enabled = false
+		_rmb_looking = false
+		_set_zooming(false)
+		_cancel_all_3d_drags()
+		visible = false
+		velocity = Vector3.ZERO
+		collision_layer = 0
+		collision_mask = 0
+		if _flashlight_on:
+			_flashlight_on = false
+			if _flashlight != null:
+				_flashlight.visible = false
+		if is_instance_valid(_pointer_layer):
+			_pointer_layer.visible = false
+	else:
+		visible = true
+		collision_layer = 1
+		collision_mask = 1
+		_controls_enabled = true
+		if _camera != null:
+			_camera.current = true
+		if _audio_listener != null:
+			_audio_listener.current = true
+		if not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
 func qa_set_pointer_preview(enabled: bool, alpha: float = 1.0, focused: bool = true) -> void:
 	_qa_pointer_preview = enabled
 	if enabled:
@@ -418,9 +457,53 @@ func orient_toward(world_target: Vector3) -> void:
 
 
 func toggle_flashlight() -> void:
+	if not _flashlight_allowed:
+		_flashlight_on = false
+		if _flashlight != null:
+			_flashlight.visible = false
+		return
 	_flashlight_on = not _flashlight_on
 	if _flashlight != null:
 		_flashlight.visible = _flashlight_on
+
+
+func set_flashlight_allowed(allowed: bool) -> void:
+	_flashlight_allowed = allowed
+	if not _flashlight_allowed and _flashlight_on:
+		_flashlight_on = false
+		if _flashlight != null:
+			_flashlight.visible = false
+
+
+func set_satchel_open_mode(open_on: bool) -> void:
+	_satchel_open = open_on
+	_rmb_looking = false
+	_set_zooming(false)
+	_cancel_all_3d_drags()
+	if _satchel_open:
+		_controls_enabled = false
+		velocity = Vector3.ZERO
+		if _camera_attributes != null and not _qa_dof_preview_active:
+			_camera_attributes.dof_blur_far_enabled = true
+			_camera_attributes.dof_blur_far_distance = 0.85
+			_camera_attributes.dof_blur_far_transition = 0.85
+			_camera_attributes.dof_blur_amount = 0.075
+		if not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		if is_instance_valid(_pointer_layer):
+			_pointer_layer.visible = false
+	else:
+		if _camera_attributes != null and not _qa_dof_preview_active and not _zooming:
+			_camera_attributes.dof_blur_far_enabled = false
+			_camera_attributes.dof_blur_amount = 0.0
+		if not _in_vehicle:
+			_controls_enabled = true
+			if not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func is_satchel_open() -> bool:
+	return _satchel_open
 
 
 func set_fly_mode(enabled: bool) -> void:
@@ -516,7 +599,7 @@ func _raycast_hits_3d_interactable(screen_pos: Vector2) -> bool:
 		return false
 	var ray_from: Vector3 = _camera.project_ray_origin(screen_pos)
 	var ray_to: Vector3 = ray_from + _camera.project_ray_normal(screen_pos) * 6.5
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1) | (1 << 5))
 	query.exclude = [get_rid()]
 	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
@@ -524,7 +607,7 @@ func _raycast_hits_3d_interactable(screen_pos: Vector2) -> bool:
 	var collider_obj: CollisionObject3D = hit.get("collider") as CollisionObject3D
 	if collider_obj == null:
 		return false
-	return (collider_obj.collision_layer & (1 << 1)) != 0
+	return (collider_obj.collision_layer & ((1 << 1) | (1 << 5))) != 0
 
 
 func _has_standing_headroom() -> bool:
@@ -540,7 +623,7 @@ func _has_standing_headroom() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if not _controls_enabled or GameState.qa_smoke_mode:
+	if _in_vehicle or not _controls_enabled or GameState.qa_smoke_mode:
 		return
 	# Sync mouse/drag state immediately on ESC (toggle_mouse) before GameState consumes the event!
 	if event.is_action_pressed("toggle_mouse"):
@@ -550,7 +633,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _controls_enabled or GameState.qa_smoke_mode:
+	if _in_vehicle or not _controls_enabled or GameState.qa_smoke_mode:
 		return
 
 	if event is InputEventKey:
@@ -586,18 +669,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				KEY_R:
 					reset_to_doorway()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_1:
-					_warp_to_bookmark(BOOKMARK_HALLWAY_POS, BOOKMARK_HALLWAY_LOOK)
-					get_viewport().set_input_as_handled()
-					return
-				KEY_2:
-					_warp_to_bookmark(BOOKMARK_TURBINE_POS, BOOKMARK_TURBINE_LOOK)
-					get_viewport().set_input_as_handled()
-					return
-				KEY_3:
-					_warp_to_bookmark(BOOKMARK_REACTOR_POS, BOOKMARK_REACTOR_LOOK)
 					get_viewport().set_input_as_handled()
 					return
 
@@ -647,7 +718,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _controls_enabled or GameState.qa_smoke_mode:
+	if _in_vehicle or not _controls_enabled or GameState.qa_smoke_mode:
 		return
 
 	var move_vec: Vector2 = Vector2.ZERO
@@ -1042,7 +1113,7 @@ func _raycast_hits_layer2_at(screen_pos: Vector2, max_dist: float) -> bool:
 		return false
 	var ray_from: Vector3 = _camera.project_ray_origin(screen_pos)
 	var ray_to: Vector3 = ray_from + _camera.project_ray_normal(screen_pos) * max_dist
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1) | (1 << 5))
 	query.exclude = [get_rid()]
 	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
@@ -1050,7 +1121,7 @@ func _raycast_hits_layer2_at(screen_pos: Vector2, max_dist: float) -> bool:
 	var collider_obj: CollisionObject3D = hit.get("collider") as CollisionObject3D
 	if collider_obj == null:
 		return false
-	return (collider_obj.collision_layer & (1 << 1)) != 0
+	return (collider_obj.collision_layer & ((1 << 1) | (1 << 5))) != 0
 
 
 class _InteractionPointerOverlay extends Control:

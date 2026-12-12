@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="InventoryItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/inventory/inventory_item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pk6_fuse_intact"
+display_name = "PK-6 6kV Porcelain Fuse"
+cyrillic_tag = "ПК-6 • 6 кВ"
+description = "Standard high-voltage ceramic sand-filled fuse cartridge for PTN/TGSN/RZM bays. Fragile if hurled."
+category = 0
+carry_class = 0
+max_stack_size = 2
+mass_kg = 1.15
+is_fragile = true
+break_impact_speed_mps = 5.8
+break_into_item_id = "pk6_fuse_blown"
+world_glb_path = "res://assets/models/shared/soviet_pk6_fuse_standard.glb"
+world_scale = Vector3(1, 1, 1)
+viewmodel_pos = Vector3(0.24, -0.22, -0.50)
+viewmodel_rot_deg = Vector3(16, -20, 12)
+viewmodel_scale = Vector3(0.86, 0.86, 0.86)
+satchel_scale = Vector3(0.22, 0.22, 0.22)
+proxy_shape = 1
+proxy_size = Vector3(0.06, 0.32, 0.06)
+impact_sound_group = &"porcelain"
+material_variant = &""
+fallback_color = Color(0.929412, 0.913725, 0.870588, 1)

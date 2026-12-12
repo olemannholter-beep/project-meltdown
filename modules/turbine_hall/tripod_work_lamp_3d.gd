@@ -215,10 +215,7 @@ func _build_tripod_and_lamp() -> void:
 	spot.shadow_enabled = true
 	spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 	spot.shadow_bias = 0.04
-	spot.distance_fade_enabled = true
-	spot.distance_fade_begin = 42.0
-	spot.distance_fade_length = 10.0
-	spot.distance_fade_shadow = 34.0
+	spot.distance_fade_enabled = false
 	add_child(spot)
 	_spot_light = spot
 

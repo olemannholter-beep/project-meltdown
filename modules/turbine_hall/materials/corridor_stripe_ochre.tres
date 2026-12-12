@@ -1,9 +1,9 @@
 [gd_resource type="ShaderMaterial" load_steps=5 format=3]
 
 [ext_resource type="Shader" path="res://modules/turbine_hall/shaders/corridor_painted_concrete.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_diff_2k.png" id="2_albedo_tex"]
-[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_nor_gl_2k.png" id="3_normal_tex"]
-[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_arm_2k.png" id="4_arm_tex"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/peeling_painted_wall/peeling_painted_wall_diff_2k.png" id="2_albedo_tex"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/peeling_painted_wall/peeling_painted_wall_nor_gl_2k.png" id="3_normal_tex"]
+[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/peeling_painted_wall/peeling_painted_wall_arm_2k.png" id="4_arm_tex"]
 
 [resource]
 render_priority = 0
@@ -11,17 +11,18 @@ shader = ExtResource("1_shader")
 shader_parameter/albedo_tex = ExtResource("2_albedo_tex")
 shader_parameter/normal_tex = ExtResource("3_normal_tex")
 shader_parameter/arm_tex = ExtResource("4_arm_tex")
-shader_parameter/paint_color = Color(0.38, 0.285, 0.105, 1)
-shader_parameter/under_plaster_color = Color(0.185, 0.192, 0.186, 1)
+shader_parameter/paint_color = Color(0.465, 0.348, 0.128, 1)
+shader_parameter/under_plaster_color = Color(0.315, 0.322, 0.306, 1)
 shader_parameter/grime_color = Color(0.052, 0.054, 0.050, 1)
 shader_parameter/chevron_dark_color = Color(0.048, 0.050, 0.050, 1)
-shader_parameter/uv_scale = 1.05
-shader_parameter/normal_strength = 1.30
-shader_parameter/base_roughness = 0.48
-shader_parameter/peel_amount = 0.66
+shader_parameter/uv_scale = 0.78
+shader_parameter/normal_strength = 1.35
+shader_parameter/base_roughness = 0.46
+shader_parameter/peel_amount = 0.54
 shader_parameter/scuff_strength = 0.72
 shader_parameter/damp_height = 0.28
-shader_parameter/damp_strength = 0.40
-shader_parameter/streak_strength = 0.42
+shader_parameter/damp_strength = 0.35
+shader_parameter/streak_strength = 0.38
 shader_parameter/chevron_strength = 0.0
 shader_parameter/chevron_freq = 4.6
+shader_parameter/tex_peel_blend = 0.45

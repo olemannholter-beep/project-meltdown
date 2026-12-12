@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="InventoryItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modules/inventory/inventory_item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pk6_k500_blown"
+display_name = "PK-6-K500 Fuse (Blown)"
+cyrillic_tag = "К500 • БРАК"
+description = "Scorched heavy turbogenerator cartridge. Must be scrapped or dropped down the disposal chute."
+category = 0
+carry_class = 1
+max_stack_size = 1
+mass_kg = 8.2
+is_fragile = false
+break_impact_speed_mps = 5.8
+break_into_item_id = ""
+world_glb_path = "res://assets/models/shared/soviet_pk6_fuse_k500.glb"
+world_scale = Vector3(1, 1, 1)
+viewmodel_pos = Vector3(0.20, -0.25, -0.54)
+viewmodel_rot_deg = Vector3(14, -22, 10)
+viewmodel_scale = Vector3(0.84, 0.84, 0.84)
+satchel_scale = Vector3(0.22, 0.22, 0.22)
+proxy_shape = 1
+proxy_size = Vector3(0.11, 0.44, 0.11)
+impact_sound_group = &"porcelain"
+material_variant = &"blown"
+fallback_color = Color(0.11, 0.1, 0.09, 1)

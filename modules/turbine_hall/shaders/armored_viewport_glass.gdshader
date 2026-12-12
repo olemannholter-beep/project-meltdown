@@ -55,21 +55,23 @@ void fragment() {
 	float wy = 1.0 - smoothstep(wire_thickness, wire_thickness + fw.y * 1.35, grid_d.y);
 	float wire_mask = max(wx, wy);
 
-	// Subtle glass grime streaks + radial dust rim (never opaque!)
+	// Subtle glass wipe & dust streaks + thick leaded perimeter vignette (0 texture taps)
 	float streak = vnoise(vec2(pane_p.x * 14.0, pane_p.y * 4.5)) * 0.6 + vnoise(pane_p * 26.0) * 0.4;
+	float wipe = sin((pane_p.x + pane_p.y) * 28.0 + streak * 2.4) * 0.5 + 0.5;
 	float grime = smoothstep(0.46, 0.86, streak) * grime_strength;
 
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fres = pow(1.0 - ndotv, 3.0);
+	float fres = pow(1.0 - ndotv, 2.8);
 
-	vec3 col = mix(glass_deep_color.rgb, glass_rim_tint.rgb, fres * 0.72);
-	col = mix(col, grime_color.rgb, grime * 0.48);
-	col = mix(col, wire_color.rgb, wire_mask * 0.92);
+	vec3 steel_wire_col = mix(wire_color.rgb, vec3(0.14, 0.16, 0.17), fres * 0.65);
+	vec3 col = mix(glass_deep_color.rgb, glass_rim_tint.rgb, clamp(fres * 0.82 + wipe * 0.08, 0.0, 1.0));
+	col = mix(col, grime_color.rgb, grime * 0.46);
+	col = mix(col, steel_wire_col, wire_mask * 0.94);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(base_roughness, 0.34, grime * 0.65) + wire_mask * 0.38, 0.06, 0.65);
-	METALLIC = mix(0.14, 0.62, wire_mask);
-	SPECULAR = mix(0.86, 0.45, grime * 0.55 + wire_mask * 0.45);
-	// Very subtle interior leaded-glass depth sheen (strictly dark & moody, NEVER a bright glowing disc!)
-	EMISSION = glass_rim_tint.rgb * depth_glow * (1.0 - wire_mask * 0.90) * (1.0 - grime * 0.65) * (0.45 + 0.55 * ndotv);
+	ROUGHNESS = clamp(mix(base_roughness, 0.30, grime * 0.65 + wipe * 0.15) + wire_mask * 0.34, 0.06, 0.65);
+	METALLIC = mix(0.16, 0.72, wire_mask);
+	SPECULAR = mix(0.88, 0.52, grime * 0.50 + wire_mask * 0.35);
+	// Subtle interior leaded-glass depth sheen so portholes never crush to a flat #000000 hole
+	EMISSION = glass_rim_tint.rgb * depth_glow * (1.0 - wire_mask * 0.88) * (1.0 - grime * 0.55) * (0.45 + 0.55 * fres);
 }

@@ -504,6 +504,10 @@ func get_loaded_upper_floor() -> int:
 	return _loaded_floor_idx
 
 
+func get_loaded_upper_floor_node() -> Node3D:
+	return _loaded_floor_node
+
+
 func get_target_floor() -> int:
 	return _target_floor
 
@@ -1231,7 +1235,7 @@ func _build_landings_and_test_rooms() -> void:
 		ind_root.position = Vector3(2.12, fy + 2.57, PORTAL_Z_CENTER)
 		ind_root.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 		landing.add_child(ind_root)
-		_add_mesh_box(ind_root, "IndWindow", Vector3(0.46, 0.12, 0.012), Vector3(0.0, 0.0, 0.024), _mat_plaque)
+		_add_mesh_box(ind_root, "IndWindow", Vector3(0.46, 0.12, 0.006), Vector3(0.0, 0.0, 0.032), _mat_plaque)
 
 		var floor_lbl: Label3D = Label3D.new()
 		floor_lbl.name = "LandingFloorCode"
@@ -1243,14 +1247,14 @@ func _build_landings_and_test_rooms() -> void:
 		floor_lbl.outline_size = 3
 		floor_lbl.outline_modulate = Color("#051008")
 		floor_lbl.shaded = false
-		floor_lbl.position = Vector3(0.0, 0.0, 0.034)
+		floor_lbl.position = Vector3(0.0, 0.0, 0.039)
 		ind_root.add_child(floor_lbl)
 		_landing_floor_labels.append(floor_lbl)
 
 		var up_mat: StandardMaterial3D = _make_jewel_mat(Color("#1f2822"), 0.05)
 		var dn_mat: StandardMaterial3D = _make_jewel_mat(Color("#1f2822"), 0.05)
-		_add_mesh_box(ind_root, "ArrowUpLamp", Vector3(0.045, 0.045, 0.016), Vector3(-0.16, 0.0, 0.030), up_mat, Vector3(0.0, 0.0, 45.0))
-		_add_mesh_box(ind_root, "ArrowDownLamp", Vector3(0.045, 0.045, 0.016), Vector3(0.16, 0.0, 0.030), dn_mat, Vector3(0.0, 0.0, 45.0))
+		_add_mesh_box(ind_root, "ArrowUpLamp", Vector3(0.045, 0.045, 0.008), Vector3(-0.16, 0.0, 0.036), up_mat, Vector3(0.0, 0.0, 45.0))
+		_add_mesh_box(ind_root, "ArrowDownLamp", Vector3(0.045, 0.045, 0.008), Vector3(0.16, 0.0, 0.036), dn_mat, Vector3(0.0, 0.0, 45.0))
 		_landing_up_mats.append(up_mat)
 		_landing_down_mats.append(dn_mat)
 
@@ -1271,18 +1275,18 @@ func _build_landings_and_test_rooms() -> void:
 		call_root.position = Vector3(2.14, fy + 1.24, PORTAL_Z_MAX + 0.07)
 		call_root.rotation_degrees = Vector3(0.0, -90.0, 0.0)
 		landing.add_child(call_root)
-		_add_plaque(call_root, "CallSign", Vector3(0.0, 0.078, 0.055), Vector3.ZERO, 0.088, 0.040, "CALL", str(fdef["code"]), Color("#ffb000"), false, false)
+		_add_plaque(call_root, "CallSign", Vector3(0.0, 0.078, 0.058), Vector3.ZERO, 0.088, 0.040, "CALL", str(fdef["code"]), Color("#ffb000"), false, false)
 		_create_tactile_button(
 			call_root,
 			"call_%d" % fi,
-			Vector3(0.0, -0.025, 0.060),
+			Vector3(0.0, -0.025, 0.063),
 			Vector3(0.068, 0.068, 0.024),
 			Color("#23332b"),
 			Color("#33ff66"),
 			"CALL",
 			Color("#e6dec3"),
 			18,
-			Vector3(0.0, -0.088, 0.060)
+			Vector3(0.0, -0.088, 0.063)
 		)
 
 		# Upper floors (F1 Lobby, F2 Control Room A, F3 Server Room) stream on demand via ensure_floor_loaded()!
@@ -1321,10 +1325,10 @@ func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:
 	_add_mesh_box(room, "RoomDadoSouth", Vector3(r_w_x - 0.08, 1.80, 0.03), Vector3(r_cx, fy + 0.902, ROOM_Z_MAX - 0.015), _mat_dado_green)
 	_add_mesh_box(room, "RoomStripeSouth", Vector3(r_w_x - 0.08, 0.09, 0.034), Vector3(r_cx, fy + 1.855, ROOM_Z_MAX - 0.017), _mat_stripe_ochre)
 
-	# East wall (X = 2.20..2.64 -> strictly 0.44m, leaving 2cm clearance to Shaft West Wall!)
+	# East wall (X = 2.20..2.64 -> strictly 0.44m, recessed ±0.07 behind CAD ThroatJambs/Header!)
 	var east_segs: Array[Array] = [
-		["S", PORTAL_Z_MAX, ROOM_Z_MAX],
-		["N", ROOM_Z_MIN, PORTAL_Z_MIN],
+		["S", PORTAL_Z_MAX + 0.07, ROOM_Z_MAX],
+		["N", ROOM_Z_MIN, PORTAL_Z_MIN - 0.07],
 	]
 	for es: Array in east_segs:
 		var etag: String = str(es[0])
@@ -1334,12 +1338,16 @@ func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:
 		var ecz: float = (ez0 + ez1) * 0.5
 		_add_mesh_box(room, "RoomWallEast_%s" % etag, Vector3(0.44, ROOM_HEIGHT, elen), Vector3(ROOM_X_MAX + 0.22, fy + ROOM_HEIGHT * 0.5, ecz), _mat_wall_concrete)
 		_add_static_box_proxy("RoomEastProxy_%d_%s" % [floor_idx, etag], Vector3(0.44, ROOM_HEIGHT, elen), Vector3(ROOM_X_MAX + 0.22, fy + ROOM_HEIGHT * 0.5, ecz))
-		_add_mesh_box(room, "RoomDadoEast_%s" % etag, Vector3(0.03, 1.80, elen - 0.04), Vector3(ROOM_X_MAX - 0.015, fy + 0.902, ecz), _mat_dado_green)
-		_add_mesh_box(room, "RoomStripeEast_%s" % etag, Vector3(0.034, 0.09, elen - 0.04), Vector3(ROOM_X_MAX - 0.017, fy + 1.855, ecz), _mat_stripe_ochre)
+		var tz0: float = PORTAL_Z_MAX + 0.15 if etag == "S" else ROOM_Z_MIN + 0.02
+		var tz1: float = ROOM_Z_MAX - 0.02 if etag == "S" else PORTAL_Z_MIN - 0.15
+		var tlen: float = tz1 - tz0
+		var tcz: float = (tz0 + tz1) * 0.5
+		_add_mesh_box(room, "RoomDadoEast_%s" % etag, Vector3(0.03, 1.80, tlen), Vector3(ROOM_X_MAX - 0.015, fy + 0.902, tcz), _mat_dado_green)
+		_add_mesh_box(room, "RoomStripeEast_%s" % etag, Vector3(0.034, 0.09, tlen), Vector3(ROOM_X_MAX - 0.017, fy + 1.855, tcz), _mat_stripe_ochre)
 
-	var lintel_h: float = ROOM_HEIGHT - PORTAL_HEIGHT
-	_add_mesh_box(room, "RoomWallEast_Lintel", Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(ROOM_X_MAX + 0.22, fy + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall_concrete)
-	_add_static_box_proxy("RoomEastLintelProxy_%d" % floor_idx, Vector3(0.44, lintel_h, PORTAL_WIDTH), Vector3(ROOM_X_MAX + 0.22, fy + PORTAL_HEIGHT + lintel_h * 0.5, PORTAL_Z_CENTER))
+	var lintel_h: float = ROOM_HEIGHT - (PORTAL_HEIGHT + 0.07)
+	_add_mesh_box(room, "RoomWallEast_Lintel", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(ROOM_X_MAX + 0.22, fy + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall_concrete)
+	_add_static_box_proxy("RoomEastLintelProxy_%d" % floor_idx, Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(ROOM_X_MAX + 0.22, fy + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER))
 
 	# Single flush riveted floor-ID plaque on the West wall facing the elevator exit
 	_add_plaque(
@@ -1368,9 +1376,7 @@ func _build_simple_test_room(floor_idx: int, fdef: Dictionary) -> void:
 	rlight.omni_attenuation = 1.15
 	rlight.light_volumetric_fog_energy = 0.0
 	rlight.shadow_enabled = false
-	rlight.distance_fade_enabled = true
-	rlight.distance_fade_begin = 60.0
-	rlight.distance_fade_length = 10.0
+	rlight.distance_fade_enabled = false
 	room.add_child(rlight)
 	_facility_lights.append({"light": rlight, "base": 8.5})
 

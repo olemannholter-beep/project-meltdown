@@ -1341,12 +1341,8 @@ func _add_box_occluder(parent: Node3D, occ_name: String, box_size: Vector3, pos:
 	return occ
 
 
-func _apply_light_distance_fade(light: Light3D, begin_m: float, length_m: float, shadow_m: float = -1.0) -> void:
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = begin_m
-	light.distance_fade_length = length_m
-	if shadow_m > 0.0:
-		light.distance_fade_shadow = shadow_m
+func _apply_light_distance_fade(light: Light3D, _begin_m: float, _length_m: float, _shadow_m: float = -1.0) -> void:
+	light.distance_fade_enabled = false
 
 
 func _st_add_oriented_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ref_n: Vector3) -> void:
@@ -4140,15 +4136,12 @@ func _build_reactor_hall_lighting_rig() -> void:
 	elena_hero_spot.position = Vector3(2.20, 15.80, -52.50)
 	elena_hero_spot.look_at_from_position(elena_hero_spot.position, Vector3(0.40, 0.0, -53.80), Vector3.UP)
 	elena_hero_spot.light_color = Color("#ff9836")
-	elena_hero_spot.light_energy = 200.0
+	elena_hero_spot.light_energy = 164.0
 	elena_hero_spot.spot_range = 27.0
 	elena_hero_spot.spot_angle = 48.0
 	elena_hero_spot.spot_attenuation = 1.35
 	elena_hero_spot.light_specular = 1.55
 	elena_hero_spot.light_volumetric_fog_energy = 2.4
-	var highbay_gobo: Texture2D = Sector84Volumetrics.load_highbay_cage_gobo()
-	if highbay_gobo != null:
-		elena_hero_spot.light_projector = highbay_gobo
 	elena_hero_spot.shadow_enabled = true
 	elena_hero_spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 	elena_hero_spot.shadow_bias = 0.05
@@ -4156,7 +4149,7 @@ func _build_reactor_hall_lighting_rig() -> void:
 	elena_hero_spot.shadow_blur = 1.45
 	_apply_light_distance_fade(elena_hero_spot, 48.0, 12.0, 44.0)
 	lr.add_child(elena_hero_spot)
-	_facility_lights.append({"light": elena_hero_spot, "base": 200.0})
+	_facility_lights.append({"light": elena_hero_spot, "base": 164.0})
 
 	# 3. Secondary High-Bay Sodium, Dim Warm Airlock Chiaroscuro & Non-Shadow Architectural Fills (60 FPS native 4K)
 	var fill_specs: Array[Array] = [

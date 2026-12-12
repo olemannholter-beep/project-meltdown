@@ -466,12 +466,8 @@ func _add_box_occluder(parent: Node3D, occ_name: String, box_size: Vector3, pos:
 	parent.add_child(occ)
 
 
-func _apply_light_distance_fade(light: Light3D, begin_m: float, length_m: float, shadow_m: float = -1.0) -> void:
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = begin_m
-	light.distance_fade_length = length_m
-	if shadow_m > 0.0:
-		light.distance_fade_shadow = shadow_m
+func _apply_light_distance_fade(light: Light3D, _begin_m: float, _length_m: float, _shadow_m: float = -1.0) -> void:
+	light.distance_fade_enabled = false
 
 
 func _add_mesh_box(
@@ -1285,7 +1281,6 @@ func _spawn_lsp_fixture(parent: Node3D, node_name: String, pos: Vector3, yaw_deg
 		_disable_shadows_recursive(lsp_inst)
 
 	var comp_energy: float = spot_energy * 1.15
-	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
 	var spot: SpotLight3D = SpotLight3D.new()
 	spot.name = "CeilingSpot"
 	spot.position = Vector3(0.0, -0.10, 0.0)
@@ -1297,8 +1292,6 @@ func _spawn_lsp_fixture(parent: Node3D, node_name: String, pos: Vector3, yaw_deg
 	spot.spot_attenuation = 1.45
 	spot.light_specular = 1.10
 	spot.light_volumetric_fog_energy = 0.70
-	if louver_gobo != null:
-		spot.light_projector = louver_gobo
 	spot.shadow_enabled = false
 	_apply_light_distance_fade(spot, 28.0, 8.0)
 	unit.add_child(spot)
@@ -1325,7 +1318,6 @@ func _build_lighting_fixtures() -> void:
 	add_child(lights_root)
 
 	# 1. Warm Tungsten Workbench SpotLight3D (aimed cleanly down from lampshade onto benchtop & vise!)
-	var desk_ies_gobo: Texture2D = Sector84Volumetrics.load_desk_lamp_ies_gobo()
 	var wb_spot: SpotLight3D = SpotLight3D.new()
 	wb_spot.name = "WorkbenchTungstenSpot"
 	wb_spot.look_at_from_position(Vector3(-0.87, 1.41, 56.83), Vector3(0.05, 0.88, 56.66), Vector3.UP)
@@ -1336,8 +1328,6 @@ func _build_lighting_fixtures() -> void:
 	wb_spot.spot_attenuation = 1.55
 	wb_spot.light_specular = 1.25
 	wb_spot.light_volumetric_fog_energy = 0.85
-	if desk_ies_gobo != null:
-		wb_spot.light_projector = desk_ies_gobo
 	wb_spot.shadow_enabled = true
 	wb_spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 	wb_spot.shadow_bias = 0.04
@@ -1372,8 +1362,6 @@ func _build_lighting_fixtures() -> void:
 	rack_spot.spot_attenuation = 1.45
 	rack_spot.light_specular = 1.15
 	rack_spot.light_volumetric_fog_energy = 0.75
-	if desk_ies_gobo != null:
-		rack_spot.light_projector = desk_ies_gobo
 	rack_spot.shadow_enabled = true
 	rack_spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
 	rack_spot.shadow_bias = 0.03

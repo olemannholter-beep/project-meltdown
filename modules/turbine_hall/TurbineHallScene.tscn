@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://modules/turbine_hall/turbine_hall_scene.gd" id="1_scene"]
 [ext_resource type="PackedScene" path="res://modules/turbine_hall/TurbineHallShell.tscn" id="2_shell"]
@@ -18,6 +18,8 @@
 [ext_resource type="PackedScene" path="res://modules/reactor_hall/ReactorHall3D.tscn" id="15_reactor"]
 [ext_resource type="PackedScene" path="res://modules/reactor_hall/NorthConnectingHallway3D.tscn" id="21_nhall"]
 [ext_resource type="PackedScene" path="res://modules/reactor_hall/Sector84Elevator3D.tscn" id="20_elevator"]
+[ext_resource type="PackedScene" path="res://modules/reactor_hall/Sector84Stairwell3D.tscn" id="23_stairwell"]
+[ext_resource type="PackedScene" path="res://modules/exterior/ExteriorCompound3D.tscn" id="24_exterior"]
 [ext_resource type="Texture3D" path="res://shared/post_processing/sovcolor_84_lut.png" id="16_lut"]
 [ext_resource type="Texture2D" path="res://shared/post_processing/visor_lens_dirt_glow_map.png" id="17_glow_map"]
 [ext_resource type="Compositor" path="res://shared/post_processing/soviet_film_compositor.tres" id="18_compositor"]
@@ -107,6 +109,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -18)
 use_external_north_hallway = true
 
 [node name="Sector84Elevator3D" parent="." instance=ExtResource("20_elevator")]
+
+[node name="Sector84Stairwell3D" parent="." instance=ExtResource("23_stairwell")]
+
+[node name="ExteriorCompound3D" parent="." instance=ExtResource("24_exterior")]
+visible = false
 
 [node name="K500MainTurbine3D" parent="." instance=ExtResource("3_k500")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
@@ -250,6 +257,16 @@ light_specular = 0.75
 shadow_enabled = false
 directional_shadow_mode = 0
 directional_shadow_max_distance = 58.0
+
+[node name="ExteriorMoonlightSun" type="DirectionalLight3D" parent="."]
+visible = false
+light_color = Color(0.46, 0.64, 0.88, 1)
+light_energy = 0.0
+light_volumetric_fog_energy = 0.45
+light_specular = 0.45
+shadow_enabled = false
+directional_shadow_mode = 1
+directional_shadow_max_distance = 180.0
 
 [node name="DynamicLights" type="Node3D" parent="."]
 

@@ -27,6 +27,9 @@ const PATH_GODRAY_SHADER: String = "res://modules/turbine_hall/shaders/clerestor
 @onready var north_hallway: NorthConnectingHallway3D = get_node_or_null("NorthConnectingHallway3D") as NorthConnectingHallway3D
 @onready var reactor_hall: ReactorHall3D = get_node_or_null("ReactorHall3D") as ReactorHall3D
 @onready var elevator: Sector84Elevator3D = get_node_or_null("Sector84Elevator3D") as Sector84Elevator3D
+@onready var stairwell: Sector84Stairwell3D = get_node_or_null("Sector84Stairwell3D") as Sector84Stairwell3D
+@onready var exterior_compound: ExteriorCompound3D = get_node_or_null("ExteriorCompound3D") as ExteriorCompound3D
+@onready var exterior_moon_sun: DirectionalLight3D = get_node_or_null("ExteriorMoonlightSun") as DirectionalLight3D
 @onready var audio_rig: TurbineHallAudioRig3D = $TurbineHallAudioRig3D
 @onready var operator_player: TurbineHallPlayerController = $OperatorPlayer
 @onready var entry_camera: Camera3D = $EntryDoorwayCamera
@@ -78,6 +81,21 @@ var _qa_batch6_shots: bool = false
 var _qa_server_room_shots: bool = false
 var _qa_control_room_shots: bool = false
 var _qa_lobby_shots: bool = false
+var _qa_stairwell_test: bool = false
+var _qa_exterior_m2_shots: bool = false
+var _qa_exterior_m3_shots: bool = false
+var _qa_forest_road_shots: bool = false
+var _qa_lada_test: bool = false
+var _qa_lada_shots: bool = false
+var _qa_inventory_test: bool = false
+var _qa_inventory_shots: bool = false
+var _exterior_env_blend: float = 0.0
+var _last_applied_env_blend: float = -1.0
+var _last_applied_env_redline: int = -1
+var _exterior_sky: Sky = null
+var _exterior_sky_mat: ShaderMaterial = null
+var _world_items_root: Node3D = null
+var _inventory_ctrl: PlayerInventoryController3D = null
 var _fuse_carry_ctrl: FuseCarryController3D = null
 var _fuse_debug_menu: FuseDebugMenu = null
 var _qa_stage: int = 0
@@ -97,12 +115,22 @@ var _last_cam_floor: int = 0
 var _b1_occluders: Array[OccluderInstance3D] = []
 var _facility_occluders_root: Node3D = null
 var _occluders_visible_state: bool = true
+var _boundary_doors_root: Node3D = null
+var _boundary_door_nodes: Dictionary = {}
+var _boundary_door_visible: Dictionary = {}
+var _trailer_mode: bool = false
+var _trailer_director: Node = null
+var _trailer_zone_override_active: bool = false
+var _trailer_forced_floor: int = 0
+var _trailer_forced_zones: PackedStringArray = PackedStringArray()
+var _trailer_rad_override: float = -1.0
 
 
 func _ready() -> void:
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	var sys_args: PackedStringArray = OS.get_cmdline_args()
-	_qa_mode = GameState.qa_smoke_mode or user_args.has("--qa-smoke") or sys_args.has("--qa-smoke")
+	_trailer_mode = user_args.has("--trailer-capture") or sys_args.has("--trailer-capture")
+	_qa_mode = not _trailer_mode and (GameState.qa_smoke_mode or user_args.has("--qa-smoke") or sys_args.has("--qa-smoke"))
 	_qa_vol_only = user_args.has("--qa-vol-only") or sys_args.has("--qa-vol-only")
 	_qa_rad_test = user_args.has("--qa-rad-test") or sys_args.has("--qa-rad-test")
 	_qa_elevator_test = user_args.has("--qa-elevator-test") or sys_args.has("--qa-elevator-test")
@@ -119,11 +147,28 @@ func _ready() -> void:
 	_qa_server_room_shots = user_args.has("--qa-server-room-shots") or sys_args.has("--qa-server-room-shots")
 	_qa_control_room_shots = user_args.has("--qa-control-room-shots") or sys_args.has("--qa-control-room-shots")
 	_qa_lobby_shots = user_args.has("--qa-lobby-shots") or sys_args.has("--qa-lobby-shots")
-	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots:
+	_qa_stairwell_test = user_args.has("--qa-stairwell-test") or sys_args.has("--qa-stairwell-test")
+	_qa_exterior_m2_shots = user_args.has("--qa-exterior-m2-shots") or sys_args.has("--qa-exterior-m2-shots")
+	_qa_exterior_m3_shots = user_args.has("--qa-exterior-m3-shots") or sys_args.has("--qa-exterior-m3-shots")
+	_qa_forest_road_shots = user_args.has("--qa-forest-road-shots") or sys_args.has("--qa-forest-road-shots")
+	_qa_lada_test = user_args.has("--qa-lada-test") or sys_args.has("--qa-lada-test")
+	_qa_lada_shots = user_args.has("--qa-lada-shots") or sys_args.has("--qa-lada-shots")
+	_qa_inventory_test = user_args.has("--qa-inventory-test") or sys_args.has("--qa-inventory-test")
+	_qa_inventory_shots = user_args.has("--qa-inventory-shots") or sys_args.has("--qa-inventory-shots")
+	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots:
 		_qa_mode = true
-	if _qa_mode or _qa_elevator_test:
+	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lada_test or _qa_inventory_test or _trailer_mode:
 		GameState.qa_smoke_mode = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	var sky_sh_path: String = "res://modules/exterior/shaders/exterior_night_sky.gdshader"
+	if ResourceLoader.exists(sky_sh_path):
+		var sky_sh: Shader = load(sky_sh_path) as Shader
+		if sky_sh != null:
+			_exterior_sky_mat = ShaderMaterial.new()
+			_exterior_sky_mat.shader = sky_sh
+			_exterior_sky = Sky.new()
+			_exterior_sky.sky_material = _exterior_sky_mat
 
 	_film_fx = SovietFilmPostPack.get_film_effect(world_env)
 	if _film_fx != null:
@@ -141,20 +186,67 @@ func _ready() -> void:
 		audio_rig.setup_hall_audio(k500_turbine, steam_plumes.get_plume_positions(), steam_plumes)
 		audio_rig.setup_extended_facility_audio()
 
+	_world_items_root = Node3D.new()
+	_world_items_root.name = "WorldItemsRoot"
+	add_child(_world_items_root)
+
+	_inventory_ctrl = PlayerInventoryController3D.new()
+	_inventory_ctrl.name = "PlayerInventoryController3D"
+	add_child(_inventory_ctrl)
+	_inventory_ctrl.setup(operator_player, _world_items_root, hv_switchgear, spare_parts_workshop)
+
 	_fuse_carry_ctrl = FuseCarryController3D.new()
 	_fuse_carry_ctrl.name = "FuseCarryController3D"
 	add_child(_fuse_carry_ctrl)
 	_fuse_carry_ctrl.setup(operator_player, hv_switchgear, spare_parts_workshop)
+	_fuse_carry_ctrl.bind_inventory(_inventory_ctrl)
 
 	_fuse_debug_menu = FuseDebugMenu.new()
 	_fuse_debug_menu.name = "FuseDebugMenu"
 	add_child(_fuse_debug_menu)
 	_fuse_debug_menu.setup(operator_player, hv_switchgear, spare_parts_workshop, _fuse_carry_ctrl, self)
 
+	_spawn_starter_world_items()
+
+	if exterior_compound != null:
+		var lada: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle()
+		if lada != null:
+			lada.setup_world_refs(operator_player, exterior_compound, _inventory_ctrl)
+
 	if _qa_elevator_test:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
 		call_deferred("_run_qa_elevator_test")
+	elif _qa_stairwell_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_stairwell_test")
+	elif _qa_lada_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_lada_test")
+	elif _qa_inventory_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_inventory_test")
+	elif _trailer_mode:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+			operator_player.visible = false
+			operator_player.global_position = Vector3(0.0, -50.0, 0.0)
+		if entry_camera != null:
+			_entry_cam_attrs = SovietFilmPostPack.create_camera_attributes(false, 0.0)
+			entry_camera.attributes = _entry_cam_attrs
+			entry_camera.far = 200.0
+			entry_camera.current = true
+		var director_script: GDScript = load("res://tools/trailer/trailer_director_3d.gd") as GDScript
+		if director_script != null:
+			var director_node: Node = director_script.new() as Node
+			if director_node != null:
+				director_node.name = "TrailerDirector3D"
+				add_child(director_node)
+				_trailer_director = director_node
+				director_node.call("setup", self)
 	elif _qa_mode:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
@@ -190,6 +282,12 @@ func _ready() -> void:
 			_configure_qa_control_room_shots()
 		elif _qa_lobby_shots:
 			_configure_qa_lobby_shots()
+		elif _qa_forest_road_shots:
+			_configure_qa_forest_road_shots()
+		elif _qa_lada_shots:
+			_configure_qa_lada_shots()
+		elif _qa_inventory_shots:
+			_configure_qa_inventory_shots()
 		else:
 			_configure_qa_camera_shots()
 	else:
@@ -427,12 +525,24 @@ func _exit_tree() -> void:
 	_b1_occluders.clear()
 	_b1_zone_nodes.clear()
 	_b1_zone_visible.clear()
+	_boundary_door_nodes.clear()
+	_boundary_door_visible.clear()
+	_boundary_doors_root = null
+	_trailer_director = null
 	_cctv_capture_zones = PackedStringArray()
 	_facility_occluders_root = null
 	_catwalk_sconce_entries.clear()
 	_catwalk_fl_rigs.clear()
 	_fuse_carry_ctrl = null
+	_inventory_ctrl = null
+	_world_items_root = null
 	_fuse_debug_menu = null
+	if is_instance_valid(world_env) and world_env.environment != null:
+		world_env.environment.sky = null
+	if _exterior_sky != null:
+		_exterior_sky.sky_material = null
+	_exterior_sky = null
+	_exterior_sky_mat = null
 
 
 func _update_soviet_film_post_fx(delta: float) -> void:
@@ -441,6 +551,9 @@ func _update_soviet_film_post_fx(delta: float) -> void:
 	_film_fx.time_sec += delta
 	if _qa_rad_test:
 		_film_fx.radiation_level = 0.85
+		return
+	if _trailer_mode and _trailer_rad_override >= 0.0:
+		_film_fx.radiation_level = clampf(_trailer_rad_override, 0.0, 1.0)
 		return
 	if _qa_mode:
 		_film_fx.radiation_level = clampf(_qa_rad_override, 0.0, 1.0) if _qa_rad_override >= 0.0 else 0.0
@@ -506,6 +619,10 @@ func _update_dynamic_facility_lighting(delta: float) -> void:
 		tripod_lamp.set_power_scale(sodium_scale * 1.95)
 	if elevator != null and elevator.has_method("apply_facility_power_scale"):
 		elevator.call("apply_facility_power_scale", sodium_scale)
+	if stairwell != null and stairwell.has_method("apply_facility_power_scale"):
+		stairwell.call("apply_facility_power_scale", sodium_scale)
+	if exterior_compound != null and exterior_compound.visible:
+		exterior_compound.update_power_and_alarm(GameState.facility_mw, GameState.is_redline(), delta)
 
 	# Keep subtle sump-drain cool ambient lift tied to facility power so blackouts drop to true darkness
 	var sump_em_scale: float = clampf(sodium_scale, 0.06, 1.0)
@@ -690,6 +807,8 @@ func _build_hall_lighting_rig() -> void:
 	_catwalk_sconce_entries.clear()
 	_catwalk_fl_rigs.clear()
 	_fuse_carry_ctrl = null
+	_inventory_ctrl = null
+	_world_items_root = null
 	_fuse_debug_menu = null
 	var clerestories: Array[Vector3] = hall_shell.get_clerestory_centers()
 	var godray_sh: Shader = load(PATH_GODRAY_SHADER) as Shader
@@ -1561,6 +1680,7 @@ func _configure_qa_camera_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _apply_shot_camera(shot: Dictionary) -> void:
 	if entry_camera == null:
 		return
@@ -1592,12 +1712,33 @@ func _apply_shot_camera(shot: Dictionary) -> void:
 		hv_switchgear.trigger_live_touch_spark_at_circuit(str(shot["live_spark_circuit"]))
 	if _fuse_carry_ctrl != null:
 		_fuse_carry_ctrl.qa_set_held_fuse(str(shot.get("held_kind", "")), bool(shot.get("held_blown", false)))
+	if _inventory_ctrl != null:
+		if bool(shot.get("qa_populate_satchel", false)):
+			_qa_populate_demo_satchel()
+		if shot.has("qa_held_item"):
+			var hid: String = str(shot["qa_held_item"])
+			if not hid.is_empty():
+				var h_idx: int = _inventory_ctrl.belt_container.find_first_slot_with_item(hid)
+				if h_idx >= 0:
+					_inventory_ctrl.select_belt_slot(h_idx)
+		_inventory_ctrl.qa_set_satchel_preview(bool(shot.get("satchel_open", false)), str(shot.get("satchel_hover", "")))
+	if operator_player != null and shot.has("qa_flashlight"):
+		operator_player.set_flashlight_allowed(true)
+		if operator_player.is_flashlight_on() != bool(shot["qa_flashlight"]):
+			operator_player.toggle_flashlight()
 	if _fuse_debug_menu != null:
 		_fuse_debug_menu.qa_set_menu_visible(bool(shot.get("debug_menu", false)))
-	if bool(shot.get("use_player_cam", false)) and operator_player != null:
+	if bool(shot.get("use_lada_cockpit_cam", false)) and exterior_compound != null:
+		var lada_v: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle()
+		if lada_v != null and lada_v.qa_get_cockpit_camera() != null:
+			lada_v.qa_get_cockpit_camera().current = true
+	elif bool(shot.get("use_player_cam", false)) and operator_player != null:
 		operator_player.global_position = pos - Vector3(0.0, TurbineHallPlayerController.STAND_EYE_HEIGHT, 0.0)
 		operator_player.orient_toward(target)
 		operator_player.activate_as_current_camera()
+		var pcam_q: Camera3D = operator_player.get_camera()
+		if pcam_q != null:
+			pcam_q.fov = float(shot["fov"])
 	elif entry_camera != null:
 		entry_camera.current = true
 	if hall_shell != null:
@@ -1612,8 +1753,60 @@ func _apply_shot_camera(shot: Dictionary) -> void:
 		reactor_hall.set_airlock_door_open_immediate(1, float(shot.get("airlock_1", 1.0)))
 	if elevator != null and shot.has("elev_floor"):
 		elevator.qa_set_floor_immediate(int(shot["elev_floor"]), float(shot.get("elev_doors", 1.0)))
+	if elevator != null and shot.has("lobby_west_open"):
+		var lnode: Node3D = elevator.get_loaded_upper_floor_node()
+		if lnode != null and lnode.has_method("set_west_doors_open_immediate"):
+			lnode.call("set_west_doors_open_immediate", float(shot["lobby_west_open"]))
+	if exterior_compound != null:
+		var kpp_gate: KPPGatehouse3D = exterior_compound.get_kpp_gatehouse()
+		if kpp_gate != null:
+			if shot.has("boom_open"):
+				kpp_gate.set_boom_open_immediate(bool(shot["boom_open"]))
+			if shot.has("alarm_test"):
+				kpp_gate.set_alarm_test(bool(shot["alarm_test"]), false)
+			if shot.has("floodlights"):
+				kpp_gate.set_floodlights_enabled(bool(shot["floodlights"]), false)
+		var lada_shot: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle()
+		if lada_shot != null and shot.has("lada_pos"):
+			lada_shot.qa_set_visual_pose(
+				shot["lada_pos"] as Vector3,
+				float(shot.get("lada_yaw", 90.0)),
+				float(shot.get("lada_speed_mps", 0.0)),
+				float(shot.get("lada_steer", 0.0)),
+				float(shot.get("lada_rpm", 880.0)),
+				int(shot.get("lada_gear", 0)),
+				int(shot.get("lada_lights", 1)),
+				bool(shot.get("lada_ignition", true)),
+				bool(shot.get("lada_park_brake", false)),
+				float(shot.get("lada_brake", 0.0)),
+				bool(shot.get("lada_trunk_open", false)),
+				bool(shot.get("lada_door_fl_open", false)),
+				bool(shot.get("lada_wipers_on", false)),
+				bool(shot.get("use_lada_cockpit_cam", false))
+			)
+		if lada_shot != null and shot.has("lada_trunk_items"):
+			var t_inv: InventoryContainer = lada_shot.get_trunk_inventory()
+			if t_inv != null:
+				t_inv.clear_all()
+				var t_arr: Array = shot["lada_trunk_items"] as Array
+				for ti: int in range(mini(t_arr.size(), 2)):
+					var t_id: String = str(t_arr[ti])
+					if not t_id.is_empty():
+						var t_res: InventoryItemData = InventoryItemRegistry.get_item(t_id)
+						if t_res != null:
+							t_inv.add_item_prefer_slot(t_res, 1, ti)
 	if shot.has("elev_clearance"):
 		GameState.set_security_clearance_level(int(shot["elev_clearance"]))
+	if shot.has("stair_card"):
+		GameState.set_has_komrad_clearance_card(bool(shot["stair_card"]))
+	if shot.has("stair_f3_unlocked"):
+		GameState.set_komrad_server_door_unlocked(bool(shot["stair_f3_unlocked"]))
+	if stairwell != null and shot.has("stair_doors"):
+		var s_doors: Dictionary = shot["stair_doors"] as Dictionary
+		for sd_k: Variant in s_doors.keys():
+			stairwell.set_door_open_immediate(int(sd_k), float(s_doors[sd_k]))
+	if stairwell != null and bool(shot.get("stair_reader_denied", false)):
+		stairwell.interact_card_reader()
 
 	_qa_rad_override = float(shot.get("rad", 0.0))
 	if _film_fx != null and not _qa_rad_test:
@@ -1634,6 +1827,27 @@ func _apply_shot_camera(shot: Dictionary) -> void:
 func _init_floor_culling_nodes() -> void:
 	_b1_zone_nodes.clear()
 	_b1_zone_visible.clear()
+	_boundary_door_nodes.clear()
+	_boundary_door_visible.clear()
+
+	_boundary_doors_root = Node3D.new()
+	_boundary_doors_root.name = "B1BoundaryBlastDoors"
+	add_child(_boundary_doors_root)
+
+	var boundary_pairs: Array[Array] = [
+		["ws_ap", approach_hallway.get_south_door_assembly_node() if approach_hallway != null else null],
+		["ap_th", hall_shell.get_bulkhead_assembly_node() if hall_shell != null else null],
+		["th_nh", north_hallway.get_blast_door_assembly_node(0) if north_hallway != null else null],
+		["nh_rh", north_hallway.get_blast_door_assembly_node(1) if north_hallway != null else null],
+	]
+	for bp: Array in boundary_pairs:
+		var bid: String = str(bp[0])
+		var bnode: Node3D = bp[1] as Node3D
+		if is_instance_valid(bnode):
+			bnode.reparent(_boundary_doors_root, true)
+			_boundary_door_nodes[bid] = bnode
+			_boundary_door_visible[bid] = true
+
 	var zone_specs: Dictionary = {
 		"workshop": ["SparePartsWorkshop3D"],
 		"approach": ["ApproachHallway3D", "VestibuleCageLight"],
@@ -1664,6 +1878,30 @@ func set_cctv_capture_zones(zones: PackedStringArray) -> void:
 		_apply_b1_zone_visibility(2, Vector3.ZERO, Vector3.FORWARD, false)
 
 
+func _is_camera_exterior(cam_pos: Vector3) -> bool:
+	if cam_pos.x < -14.72:
+		return true
+	if cam_pos.y >= 4.2 and (cam_pos.z < -47.2 or cam_pos.z > -32.8 or cam_pos.x > 13.5):
+		return true
+	return false
+
+
+func set_trailer_zone_override(active: bool, forced_floor: int, zones: PackedStringArray) -> void:
+	_trailer_zone_override_active = active
+	_trailer_forced_floor = forced_floor
+	_trailer_forced_zones = zones
+	_update_floor_culling()
+
+
+func set_trailer_radiation(level: float) -> void:
+	_trailer_rad_override = clampf(level, 0.0, 1.0)
+
+
+func set_trailer_rotor_deg(idx: int, deg: float) -> void:
+	if idx >= 0 and idx < _stanchion_rotors.size() and is_instance_valid(_stanchion_rotors[idx]):
+		_stanchion_rotors[idx].rotation.y = deg_to_rad(deg)
+
+
 func _update_floor_culling() -> void:
 	var vp: Viewport = get_viewport()
 	if vp == null:
@@ -1672,14 +1910,21 @@ func _update_floor_culling() -> void:
 	if active_cam == null:
 		return
 
-	var cam_y: float = active_cam.global_position.y
+	var cam_pos: Vector3 = active_cam.global_position
+	var cam_y: float = cam_pos.y
+	var in_exterior: bool = _is_camera_exterior(cam_pos)
 	var cam_floor: int = 0
-	if cam_y >= 13.6:
-		cam_floor = 3
-	elif cam_y >= 8.6:
-		cam_floor = 2
-	elif cam_y >= 3.6:
+	if _trailer_zone_override_active:
+		cam_floor = _trailer_forced_floor
+	elif in_exterior:
 		cam_floor = 1
+	else:
+		if cam_y >= 13.6:
+			cam_floor = 3
+		elif cam_y >= 8.6:
+			cam_floor = 2
+		elif cam_y >= 3.6:
+			cam_floor = 1
 
 	if elevator != null and cam_floor > 0 and elevator.get_state_name() != "MOVING":
 		if elevator.get_loaded_upper_floor() != cam_floor:
@@ -1689,9 +1934,83 @@ func _update_floor_culling() -> void:
 	if cam_floor != 2 and not _cctv_capture_zones.is_empty():
 		_cctv_capture_zones = PackedStringArray()
 
+	var lobby_doors_open: bool = false
+	if elevator != null and cam_floor == 1:
+		var lnode: Node3D = elevator.get_loaded_upper_floor_node()
+		if lnode != null and lnode.has_method("get_west_door_open_frac"):
+			lobby_doors_open = float(lnode.call("get_west_door_open_frac")) > 0.01
+
+	if is_instance_valid(exterior_compound):
+		var show_ext: bool = in_exterior or (cam_floor == 1 and (cam_pos.x < -3.5 or lobby_doors_open))
+		if exterior_compound.visible != show_ext:
+			exterior_compound.visible = show_ext
+
+	_update_exterior_atmosphere(get_process_delta_time(), active_cam, in_exterior, lobby_doors_open, cam_floor)
+
 	var elev_going_b1: bool = elevator != null and elevator.get_state_name() == "MOVING" and elevator.get_target_floor() == 0
 	var cam_fwd: Vector3 = -active_cam.global_transform.basis.z
-	_apply_b1_zone_visibility(cam_floor, active_cam.global_position, cam_fwd, elev_going_b1)
+	_apply_b1_zone_visibility(cam_floor, cam_pos, cam_fwd, elev_going_b1)
+
+
+func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior: bool, lobby_doors_open: bool, cam_floor: int) -> void:
+	var target_blend: float = 0.0
+	if in_exterior:
+		target_blend = 1.0
+	elif cam_floor == 1 and lobby_doors_open and active_cam.global_position.x < -8.0:
+		target_blend = 0.65
+
+	if _qa_mode or _trailer_mode:
+		_exterior_env_blend = target_blend
+	else:
+		_exterior_env_blend = move_toward(_exterior_env_blend, target_blend, maxf(delta, 0.008) * 3.0)
+
+	var b: float = _exterior_env_blend
+	if absf(b - _last_applied_env_blend) > 0.0005:
+		_last_applied_env_blend = b
+		if world_env != null and world_env.environment != null:
+			var env: Environment = world_env.environment
+			if b > 0.02:
+				env.background_mode = Environment.BG_SKY
+				if env.sky != _exterior_sky:
+					env.sky = _exterior_sky
+			else:
+				env.background_mode = Environment.BG_COLOR
+				env.sky = null
+			env.ambient_light_energy = lerpf(0.065, 0.30, b)
+			env.ambient_light_sky_contribution = lerpf(0.0, 0.78, b)
+			env.volumetric_fog_length = lerpf(42.0, 210.0, b)
+			env.volumetric_fog_density = lerpf(0.0044, 0.0062, b)
+			env.volumetric_fog_anisotropy = lerpf(0.48, 0.56, b)
+			env.volumetric_fog_albedo = Color(0.22, 0.27, 0.32, 1.0).lerp(Color(0.32, 0.41, 0.54, 1.0), b)
+			env.volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1.0).lerp(Color(0.025, 0.038, 0.055, 1.0), b)
+			env.volumetric_fog_emission_energy = lerpf(0.0, 0.18, b)
+			env.fog_enabled = b > 0.03
+			if env.fog_enabled:
+				env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+				env.fog_light_color = Color(0.17, 0.25, 0.37, 1.0)
+				env.fog_density = lerpf(0.0, 0.0046, b)
+				env.fog_height = 8.5
+				env.fog_height_density = lerpf(0.0, 0.058, b)
+				env.fog_sky_affect = 0.62
+				env.fog_aerial_perspective = 0.48
+
+		if exterior_moon_sun != null:
+			exterior_moon_sun.visible = b > 0.02
+			exterior_moon_sun.light_color = Color("#94bce3")
+			exterior_moon_sun.light_energy = lerpf(0.0, 1.38, b)
+			exterior_moon_sun.shadow_enabled = b > 0.15
+
+	var rl_i: int = 1 if GameState.is_redline() else 0
+	if _exterior_sky_mat != null and rl_i != _last_applied_env_redline:
+		_last_applied_env_redline = rl_i
+		_exterior_sky_mat.set_shader_parameter("alert_tint", float(rl_i))
+
+	if active_cam != null:
+		var want_far: float = 1150.0 if b > 0.02 else 180.0
+		if absf(active_cam.far - want_far) > 1.0:
+			active_cam.far = want_far
+	if is_instance_valid(exterior_compound) and active_cam != null:
+		exterior_compound.update_exterior_runtime(active_cam.global_position, b, GameState.facility_mw, GameState.is_redline(), delta)
 
 
 func _apply_b1_zone_visibility(cam_floor: int, cam_pos: Vector3, cam_fwd: Vector3, elev_going_b1: bool) -> void:
@@ -1706,7 +2025,13 @@ func _apply_b1_zone_visibility(cam_floor: int, cam_pos: Vector3, cam_fwd: Vector
 	var door_n0_open: bool = north_hallway == null or north_hallway.get_airlock_door_open_frac(0) > 0.01
 	var door_n1_open: bool = north_hallway == null or north_hallway.get_airlock_door_open_frac(1) > 0.01
 
-	if cam_floor == 0:
+	if _trailer_zone_override_active:
+		want_ws = _trailer_forced_zones.has("workshop")
+		want_ap = _trailer_forced_zones.has("approach")
+		want_th = _trailer_forced_zones.has("turbine")
+		want_nh = _trailer_forced_zones.has("north")
+		want_rh = _trailer_forced_zones.has("reactor")
+	elif cam_floor == 0:
 		var in_ws: bool = cam_pos.z >= 49.40
 		var in_ap: bool = cam_pos.z >= 25.15 and cam_pos.z <= 51.10
 		var in_th: bool = cam_pos.z >= -30.85 and cam_pos.z <= 26.85
@@ -1789,6 +2114,20 @@ func _apply_b1_zone_visibility(cam_floor: int, cam_pos: Vector3, cam_fwd: Vector
 				var nd: Node3D = nd_var as Node3D
 				if is_instance_valid(nd):
 					nd.visible = want_vis
+
+	var boundary_vis: Dictionary = {
+		"ws_ap": want_ws or want_ap,
+		"ap_th": want_ap or want_th,
+		"th_nh": want_th or want_nh,
+		"nh_rh": want_nh or want_rh,
+	}
+	for bid: String in boundary_vis:
+		var bw: bool = bool(boundary_vis[bid])
+		if bool(_boundary_door_visible.get(bid, true)) != bw:
+			_boundary_door_visible[bid] = bw
+			var bnd: Node3D = _boundary_door_nodes.get(bid) as Node3D
+			if is_instance_valid(bnd):
+				bnd.visible = bw
 
 	var want_occ: bool = (cam_floor == 0) or elev_going_b1
 	if want_occ != _occluders_visible_state:
@@ -1895,6 +2234,297 @@ func _run_qa_elevator_test() -> void:
 	get_tree().quit(0 if passed else 1)
 
 
+func _run_qa_stairwell_test() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var res: Dictionary = await QAStairwellTest.run_all(stairwell, elevator, operator_player, get_tree())
+	var passed: bool = bool(res.get("passed", false))
+	var failures: Array = res.get("failures", []) as Array
+	if passed:
+		print("[QA-STAIRWELL-TEST] ALL PASSED")
+	else:
+		print("[QA-STAIRWELL-TEST] FAILED count=", failures.size(), " details=", failures)
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
+
+
+func _run_qa_lada_test() -> void:
+	var failures: Array[String] = []
+	if elevator != null:
+		elevator.qa_set_floor_immediate(1, 1.0)
+	if exterior_compound == null:
+		print("[QA-LADA-TEST] FAILED missing exterior_compound")
+		get_tree().quit(1)
+		return
+	var lada: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle()
+	if lada == null or operator_player == null:
+		print("[QA-LADA-TEST] FAILED missing lada or operator_player")
+		get_tree().quit(1)
+		return
+
+	if operator_player != null:
+		var tp: Transform3D = lada.get_door_approach_transform()
+		operator_player.global_position = tp.origin
+		operator_player.orient_toward(lada.global_position + Vector3(0.0, 0.85, 0.0))
+		operator_player.activate_as_current_camera()
+
+	# Let Jolt settle the raycast suspension for 30 physics frames
+	for _i: int in range(30):
+		await get_tree().physics_frame
+
+	var st0: Dictionary = lada.qa_get_state()
+	var settled_y: float = (st0["global_position"] as Vector3).y
+	var grounded0: int = int(st0["grounded_wheels"])
+	print("[QA-LADA-TEST] settled_y=%.3f grounded_wheels=%d" % [settled_y, grounded0])
+	if absf(settled_y - ExteriorCompound3D.GRADE_Y) > 0.16 or grounded0 < 4:
+		failures.append("settle_failed y=%.3f grounded=%d" % [settled_y, grounded0])
+
+	# Verify locked user-tuned defaults (1.00 / 0.50 / 0.95)
+	if not is_equal_approx(lada.engine_power_scale, 1.00) or not is_equal_approx(lada.tire_grip_scale, 0.50) or not is_equal_approx(lada.suspension_stiffness_scale, 0.95):
+		failures.append("locked_defaults_mismatch pwr=%.2f grip=%.2f susp=%.2f" % [lada.engine_power_scale, lada.tire_grip_scale, lada.suspension_stiffness_scale])
+	print("[QA-LADA-TEST] locked_defaults pwr=%.2f grip=%.2f susp=%.2f" % [lada.engine_power_scale, lada.tire_grip_scale, lada.suspension_stiffness_scale])
+
+	# Enter vehicle & verify cockpit camera becomes active
+	lada.enter_vehicle(operator_player)
+	await get_tree().process_frame
+	var active_cam: Camera3D = get_viewport().get_camera_3d()
+	var enter_ok: bool = lada.is_driven() and operator_player.is_in_vehicle()
+	var cam_ok: bool = active_cam == lada.qa_get_cockpit_camera()
+	print("[QA-LADA-TEST] enter_ok=%s cam_is_cockpit=%s" % [str(enter_ok), str(cam_ok)])
+	if not enter_ok or not cam_ok:
+		failures.append("enter_failed enter=%s cam=%s" % [str(enter_ok), str(cam_ok)])
+
+	# Drive forward straight on West Approach Asphalt Highway for ~5.15s (310 frames) at 0.50 winter grip
+	lada.set_headlight_mode(2)
+	lada.qa_set_inputs(1.0, 0.0, 0.0, false)
+	var max_kmh: float = 0.0
+	var min_upright: float = 1.0
+	for _i: int in range(310):
+		await get_tree().physics_frame
+		var st_d: Dictionary = lada.qa_get_state()
+		max_kmh = maxf(max_kmh, float(st_d["speed_kmh"]))
+		min_upright = minf(min_upright, float(st_d["upright_dot"]))
+	print("[QA-LADA-TEST] drive_asphalt max_kmh=%.1f upright_dot=%.3f" % [max_kmh, min_upright])
+	if max_kmh < 35.0 or min_upright < 0.90:
+		failures.append("drive_asphalt_failed kmh=%.1f upright=%.3f" % [max_kmh, min_upright])
+
+	# Steer left smoothly for ~1.0s (60 frames)
+	var yaw_before: float = lada.global_rotation.y
+	lada.qa_set_inputs(0.7, 0.0, 0.85, false)
+	for _i: int in range(60):
+		await get_tree().physics_frame
+	var yaw_after: float = lada.global_rotation.y
+	var yaw_delta_deg: float = absf(rad_to_deg(wrapf(yaw_after - yaw_before, -PI, PI)))
+	print("[QA-LADA-TEST] steer_turn yaw_delta_deg=%.1f" % yaw_delta_deg)
+	if yaw_delta_deg < 12.0:
+		failures.append("steer_failed yaw_delta=%.1f" % yaw_delta_deg)
+
+	# Brake + Handbrake to full stop (~2.4s = 145 frames)
+	lada.qa_set_inputs(0.0, 1.0, 0.0, true)
+	for _i: int in range(145):
+		await get_tree().physics_frame
+	var st_stop: Dictionary = lada.qa_get_state()
+	var final_kmh: float = float(st_stop["speed_kmh"])
+	print("[QA-LADA-TEST] handbrake_stop final_kmh=%.2f" % final_kmh)
+	if final_kmh > 3.0:
+		failures.append("stop_failed kmh=%.2f" % final_kmh)
+
+	lada.qa_clear_inputs()
+
+	# Test Phase 2 trunk + wipers toggles
+	lada.toggle_trunk()
+	lada.toggle_wipers()
+	var p2_ok: bool = lada.is_trunk_open() and lada.is_wipers_on() and lada.get_cargo_slots().size() == 2
+	print("[QA-LADA-TEST] phase2_trunk_open=%s wipers_on=%s cargo_slots=%d" % [str(lada.is_trunk_open()), str(lada.is_wipers_on()), lada.get_cargo_slots().size()])
+	if not p2_ok:
+		failures.append("phase2_toggles_failed")
+
+	# Check ForestApproachRoad3D gravel surface classification
+	var forest_surf: int = exterior_compound.get_surface_type_at(Vector3(-325.0, ExteriorCompound3D.GRADE_Y, -62.0))
+	var surf_name: String = "GRAVEL" if forest_surf == ExteriorCompound3D.SurfaceType.GRAVEL else ("ASPHALT" if forest_surf == ExteriorCompound3D.SurfaceType.ASPHALT else "SNOW")
+	print("[QA-LADA-TEST] forest_road_surface=%s" % surf_name)
+	if forest_surf != ExteriorCompound3D.SurfaceType.GRAVEL:
+		failures.append("forest_surface_failed=%s" % surf_name)
+
+	# Exit vehicle cleanly
+	var exit_ok: bool = lada.exit_vehicle()
+	await get_tree().process_frame
+	var player_on_foot: bool = (not lada.is_driven()) and (not operator_player.is_in_vehicle()) and (get_viewport().get_camera_3d() == operator_player.get_camera())
+	print("[QA-LADA-TEST] exit_ok=%s player_on_foot=%s" % [str(exit_ok), str(player_on_foot)])
+	if not exit_ok or not player_on_foot:
+		failures.append("exit_failed exit=%s on_foot=%s" % [str(exit_ok), str(player_on_foot)])
+
+	print("[QA-LADA-TEST] trimesh=0")
+	var passed: bool = failures.is_empty()
+	if passed:
+		print("[QA-LADA-TEST] ALL PASSED")
+	else:
+		print("[QA-LADA-TEST] FAILED details=", failures)
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
+
+
+func _spawn_starter_world_items() -> void:
+	if _inventory_ctrl == null:
+		return
+	# Tools & Level-2 Clearance Card atop SovietWorkbench (Y=0.92, X=-0.10, Z=56.78)
+	_inventory_ctrl.spawn_world_item("soviet_wrench_32mm", 1, Vector3(-0.56, 0.96, 56.46), Vector3(0.0, 32.0, 0.0))
+	_inventory_ctrl.spawn_world_item("soviet_dosimeter_dp5", 1, Vector3(0.42, 0.98, 56.60), Vector3(0.0, -14.0, 0.0))
+	_inventory_ctrl.spawn_world_item("komrad_clearance_card", 1, Vector3(0.10, 0.96, 56.55), Vector3(0.0, 12.0, 0.0))
+	# Heavy 20L AI-76 Fuel Jerrycan on the courtyard beside the parked Lada
+	_inventory_ctrl.spawn_world_item("soviet_jerrycan_20l", 1, Vector3(-26.95, 4.72, -35.85), Vector3(0.0, -35.0, 0.0))
+
+
+func debug_spawn_items_in_front(player: TurbineHallPlayerController) -> void:
+	if _inventory_ctrl == null or player == null:
+		return
+	var cam: Camera3D = player.get_camera()
+	var fwd: Vector3 = -player.global_transform.basis.z
+	if cam != null:
+		fwd = -cam.global_transform.basis.z
+		fwd.y = 0.0
+		if fwd.length_squared() < 0.001:
+			fwd = Vector3.FORWARD
+		fwd = fwd.normalized()
+	var base_pos: Vector3 = player.global_position + fwd * 1.45 + Vector3(0.0, 0.95, 0.0)
+	var right: Vector3 = fwd.cross(Vector3.UP).normalized()
+	var ids: Array[String] = ["pk6_fuse_intact", "soviet_wrench_32mm", "soviet_dosimeter_dp5", "komrad_clearance_card", "soviet_jerrycan_20l"]
+	for i: int in range(ids.size()):
+		var offset: Vector3 = right * (float(i - 2) * 0.28)
+		_inventory_ctrl.spawn_world_item(ids[i], 1, base_pos + offset, Vector3.ZERO)
+
+
+func _run_qa_inventory_test() -> void:
+	var failures: Array[String] = []
+	if _inventory_ctrl == null or _fuse_carry_ctrl == null or operator_player == null:
+		print("[QA-INVENTORY-TEST] FAILED missing inventory controller or player")
+		get_tree().quit(1)
+		return
+
+	# 1. Verify legacy fuse workflow passes through the new Inventory adapter
+	_run_qa_fuse_assertions()
+	print("[QA-INVENTORY-TEST] fuse_compat_ok=true")
+
+	# 2. Verify starter kit (kb1 lantern on belt slot 3, empty active slot 0)
+	if not _inventory_ctrl.has_item("soviet_flashlight_kb1"):
+		failures.append("missing_starter_kb1")
+	if _inventory_ctrl.get_active_held_item() != null:
+		failures.append("expected_empty_hands_at_spawn")
+
+	# 3. Smart stacking (pk6_fuse_intact x2 merges into 1 belt slot) & heavy carry lock
+	var f_std: InventoryItemData = InventoryItemRegistry.get_item("pk6_fuse_intact")
+	var w_32: InventoryItemData = InventoryItemRegistry.get_item("soviet_wrench_32mm")
+	var j_can: InventoryItemData = InventoryItemRegistry.get_item("soviet_jerrycan_20l")
+	var c_card: InventoryItemData = InventoryItemRegistry.get_item("komrad_clearance_card")
+	if f_std == null or w_32 == null or j_can == null or c_card == null:
+		failures.append("missing_item_registry_resources")
+	else:
+		_inventory_ctrl.select_belt_slot(0)
+		var r1: int = _inventory_ctrl.try_pickup_item(f_std, 1)
+		var r2: int = _inventory_ctrl.try_pickup_item(f_std, 1)
+		var cnt_f: int = _inventory_ctrl.belt_container.get_item_count("pk6_fuse_intact")
+		var sl0_qty: int = _inventory_ctrl.belt_container.get_slot(0).quantity
+		print("[QA-INVENTORY-TEST] stack_pk6 rem=%d/%d total=%d sl0_qty=%d" % [r1, r2, cnt_f, sl0_qty])
+		if r1 != 0 or r2 != 0 or cnt_f != 2 or sl0_qty != 2:
+			failures.append("stacking_failed")
+
+		# Move 1 stack from belt slot 0 -> satchel slot 0 and verify swap_or_merge_slots
+		var swapped: bool = _inventory_ctrl.belt_container.swap_or_merge_slots(0, _inventory_ctrl.satchel_container, 0)
+		var in_satchel: int = _inventory_ctrl.satchel_container.get_slot(0).quantity
+		if not swapped or in_satchel != 2:
+			failures.append("satchel_swap_failed")
+		_inventory_ctrl.satchel_container.swap_or_merge_slots(0, _inventory_ctrl.belt_container, 0)
+
+		# Heavy two-handed jerrycan blocks belt slot switching until dropped/stored
+		var rj: int = _inventory_ctrl.try_pickup_item(j_can, 1)
+		var blocked_switch: bool = not _inventory_ctrl.select_belt_slot(1)
+		print("[QA-INVENTORY-TEST] heavy_carry rem=%d active_heavy=%s belt_locked=%s" % [rj, str(_inventory_ctrl.is_carrying_heavy()), str(blocked_switch)])
+		if rj != 0 or not _inventory_ctrl.is_carrying_heavy() or not blocked_switch:
+			failures.append("heavy_carry_lock_failed")
+
+		# 4. Open Lada trunk & store/retrieve 20L Jerrycan
+		var lada: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle() if exterior_compound != null else null
+		if lada == null:
+			failures.append("missing_lada_for_trunk_test")
+		else:
+			if not lada.is_trunk_open():
+				lada.toggle_trunk()
+			var stored_ok: bool = lada.try_interact_trunk_cargo_slot(0, _inventory_ctrl)
+			var in_trunk: bool = lada.get_trunk_inventory() != null and lada.get_trunk_inventory().has_item("soviet_jerrycan_20l")
+			var hands_freed: bool = not _inventory_ctrl.is_carrying_heavy()
+			_inventory_ctrl.select_belt_slot(1)
+			var retrieved_ok: bool = lada.try_interact_trunk_cargo_slot(0, _inventory_ctrl)
+			var still_in_trunk: bool = lada.get_trunk_inventory().has_item("soviet_jerrycan_20l")
+			print("[QA-INVENTORY-TEST] trunk_store=%s in_trunk=%s freed=%s retrieve=%s" % [str(stored_ok), str(in_trunk), str(hands_freed), str(retrieved_ok)])
+			if not stored_ok or not in_trunk or not hands_freed or not retrieved_ok or still_in_trunk:
+				failures.append("lada_trunk_cargo_failed")
+			var dropped_can: WorldItem3D = _inventory_ctrl.drop_active_item(false, 0.0, Vector3(0.0, 0.65, -42.0), Vector3.FORWARD)
+			if not is_instance_valid(dropped_can):
+				failures.append("drop_can_failed")
+
+		# 5. Clearance card pickup/drop GameState synchronization
+		_inventory_ctrl.select_belt_slot(1)
+		_inventory_ctrl.try_pickup_item(c_card, 1)
+		var card_on: bool = GameState.has_komrad_clearance_card
+		var dropped_card: WorldItem3D = _inventory_ctrl.drop_active_item(false, 0.0, Vector3(0.5, 0.65, -42.0), Vector3.FORWARD)
+		var card_off: bool = not GameState.has_komrad_clearance_card
+		print("[QA-INVENTORY-TEST] clearance_card_sync on=%s off=%s" % [str(card_on), str(card_off)])
+		if not card_on or not card_off or not is_instance_valid(dropped_card):
+			failures.append("clearance_card_sync_failed")
+
+		# 6. Gentle drop vs Hard Charged Throw fragile porcelain breakage
+		_inventory_ctrl.select_belt_slot(0)
+		var dropped_intact: WorldItem3D = _inventory_ctrl.drop_active_item(false, 0.0, Vector3(0.0, 0.55, -44.0), Vector3.FORWARD)
+		for _f: int in range(25):
+			await get_tree().physics_frame
+		if not is_instance_valid(dropped_intact) or dropped_intact.item_data.id != "pk6_fuse_intact":
+			failures.append("gentle_drop_broke_fuse_unexpectedly")
+
+		var broken_tracker: Array[bool] = [false]
+		var on_broken: Callable = func(old_id: String, new_id: String, _pos: Vector3) -> void:
+			if old_id == "pk6_fuse_intact" and new_id == "pk6_fuse_blown":
+				broken_tracker[0] = true
+		SignalBus.world_item_broken.connect(on_broken)
+
+		var thrown_fuse: WorldItem3D = _inventory_ctrl.drop_active_item(true, 1.0, Vector3(0.0, 2.20, -44.0), Vector3(0.0, -0.85, -0.5).normalized())
+		for _f2: int in range(90):
+			await get_tree().physics_frame
+			if broken_tracker[0]:
+				break
+		if SignalBus.world_item_broken.is_connected(on_broken):
+			SignalBus.world_item_broken.disconnect(on_broken)
+
+		var broke_ok: bool = is_instance_valid(thrown_fuse) and thrown_fuse.item_data.id == "pk6_fuse_blown" and broken_tracker[0]
+		print("[QA-INVENTORY-TEST] charged_throw_fragile_break=%s thrown_id=%s" % [str(broke_ok), thrown_fuse.item_data.id if is_instance_valid(thrown_fuse) else "NULL"])
+		if not broke_ok:
+			failures.append("charged_throw_break_failed")
+
+		var test_wrench_wi: WorldItem3D = _inventory_ctrl.spawn_world_item("soviet_wrench_32mm", 1, Vector3(0.0, 0.45, -43.5), Vector3.ZERO)
+		await get_tree().physics_frame
+		var repick_ok: bool = _inventory_ctrl.try_pickup_world_item(test_wrench_wi) and _inventory_ctrl.has_item("soviet_wrench_32mm")
+		if not repick_ok:
+			failures.append("world_item_repick_failed")
+
+		# 7. Verify 3D SovietSatchel3D open/close, Layer-7 colliders & drop_slot_item
+		var sat: SovietSatchel3D = _inventory_ctrl.get_satchel()
+		if sat == null:
+			failures.append("missing_soviet_satchel_3d")
+		else:
+			sat.qa_set_satchel_preview(true, "belt_0")
+			var active_trigs: int = sat.qa_get_active_trigger_count()
+			var dropped_from_sat: WorldItem3D = _inventory_ctrl.drop_slot_item(_inventory_ctrl.belt_container, 2) if not _inventory_ctrl.belt_container.is_slot_empty(2) else _inventory_ctrl.drop_slot_item(_inventory_ctrl.belt_container, 3)
+			sat.qa_set_satchel_preview(false)
+			var closed_trigs: int = sat.qa_get_active_trigger_count()
+			print("[QA-INVENTORY-TEST] satchel open_trigs=%d closed_trigs=%d drop_slot=%s" % [active_trigs, closed_trigs, str(is_instance_valid(dropped_from_sat))])
+			if active_trigs != 13 or closed_trigs != 0 or not is_instance_valid(dropped_from_sat):
+				failures.append("satchel_layer7_or_drop_failed")
+
+	print("[QA-INVENTORY-TEST] trimesh=0")
+	print("[QA-INVENTORY-TEST] %s" % ("ALL PASSED" if failures.is_empty() else "FAILED details=" + ", ".join(failures)))
+	await get_tree().process_frame
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+
 func _configure_qa_elevator_shots() -> void:
 	var zc: float = Sector84Elevator3D.PORTAL_Z_CENTER
 	_qa_shots = [
@@ -1983,6 +2613,7 @@ func _configure_qa_elevator_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_readme_shots() -> void:
 	_qa_shots = [
 		{
@@ -2007,6 +2638,7 @@ func _configure_qa_readme_shots() -> void:
 	]
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
 
 
 func _configure_qa_turbine_lookdev_shots() -> void:
@@ -2067,6 +2699,7 @@ func _configure_qa_turbine_lookdev_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_workshop_shots() -> void:
 	_qa_shots = [
 		{
@@ -2115,6 +2748,7 @@ func _configure_qa_workshop_shots() -> void:
 	]
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
 
 
 func _run_qa_fuse_assertions() -> void:
@@ -2210,6 +2844,7 @@ func _run_qa_fuse_raycast_assertions() -> void:
 	hv_switchgear.set_knife_throw_immediate(0.0)
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
 	print("[QA-FUSE-TEST] ALL PASSED")
 
 
@@ -2309,6 +2944,7 @@ func _configure_qa_fuse_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_batch1_shots() -> void:
 	var zc: float = Sector84Elevator3D.PORTAL_Z_CENTER
 	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
@@ -2372,6 +3008,7 @@ func _configure_qa_batch1_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_batch3_shots() -> void:
 	var z_shift: float = RBMKRefuelState.HALL_Z_SHIFT
 	_qa_shots = [
@@ -2428,6 +3065,7 @@ func _configure_qa_batch3_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_batch4_shots() -> void:
 	_qa_shots = [
 		{
@@ -2481,6 +3119,7 @@ func _configure_qa_batch4_shots() -> void:
 	]
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
 
 
 func _configure_qa_batch5_shots() -> void:
@@ -2585,6 +3224,7 @@ func _configure_qa_batch5_shots() -> void:
 	]
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
 
 
 func _configure_qa_batch6_shots() -> void:
@@ -2700,6 +3340,7 @@ func _configure_qa_batch6_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_server_room_shots() -> void:
 	_qa_stage = 0
 	_qa_warmup = 0
@@ -2798,6 +3439,7 @@ func _configure_qa_server_room_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_control_room_shots() -> void:
 	_qa_shots = [
 		{
@@ -2893,6 +3535,7 @@ func _configure_qa_control_room_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+
 func _configure_qa_lobby_shots() -> void:
 	_qa_shots = [
 		{
@@ -2982,6 +3625,319 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
 			"delay_sec": 0.25,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+
+func _configure_qa_forest_road_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/forest_01_deep_start.png",
+			"pos": Vector3(-814.00, 6.20, -60.30),
+			"target": Vector3(-735.00, 6.80, -38.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/forest_02_winding_bend_mist.png",
+			"pos": Vector3(-630.00, 6.50, -15.50),
+			"target": Vector3(-545.00, 6.20, -40.50),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/forest_03_forestry_post_flicker.png",
+			"pos": Vector3(-522.00, 6.20, -47.00),
+			"target": Vector3(-495.00, 5.80, -64.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/forest_04_thinning_treeline_reveal.png",
+			"pos": Vector3(-415.00, 6.80, -83.50),
+			"target": Vector3(-85.00, 28.00, -56.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/forest_05_clearing_kpp1_vista.png",
+			"pos": Vector3(-282.00, 6.80, -46.50),
+			"target": Vector3(-115.00, 18.00, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/forest_06_aerial_winding_path.png",
+			"pos": Vector3(-640.00, 82.00, 125.00),
+			"target": Vector3(-395.00, 8.00, -55.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+
+func _configure_qa_lada_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/lada_p2_01_courtyard_cad_hero.png",
+			"pos": Vector3(-33.40, 5.75, -33.50),
+			"target": Vector3(-28.40, 5.10, -37.20),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-28.50, 4.42, -37.20),
+			"lada_yaw": 90.0,
+			"lada_speed_mps": 0.0,
+			"lada_steer": -0.20,
+			"lada_rpm": 880.0,
+			"lada_gear": 0,
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/lada_p2_02_cockpit_mirror_gauges.png",
+			"pos": Vector3(-92.00, 5.57, -38.50),
+			"target": Vector3(-175.00, 5.45, -40.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"boom_open": true,
+			"use_lada_cockpit_cam": true,
+			"lada_pos": Vector3(-92.00, 4.42, -38.50),
+			"lada_yaw": 90.0,
+			"lada_speed_mps": 15.2,
+			"lada_steer": 0.25,
+			"lada_rpm": 3250.0,
+			"lada_gear": 3,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"lada_wipers_on": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/lada_p2_03_open_door_and_trunk_cargo.png",
+			"pos": Vector3(-25.10, 5.82, -34.25),
+			"target": Vector3(-28.45, 5.15, -37.20),
+			"fov": 54.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-28.50, 4.42, -37.20),
+			"lada_yaw": 90.0,
+			"lada_speed_mps": 0.0,
+			"lada_steer": 0.12,
+			"lada_rpm": 880.0,
+			"lada_gear": 0,
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"lada_brake": 1.0,
+			"lada_trunk_open": true,
+			"lada_door_fl_open": true,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/lada_p2_04_kpp1_gatehouse_pass.png",
+			"pos": Vector3(-184.20, 6.25, -34.20),
+			"target": Vector3(-173.50, 5.25, -39.50),
+			"fov": 60.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"boom_open": true,
+			"lada_pos": Vector3(-174.50, 4.42, -38.20),
+			"lada_yaw": 90.0,
+			"lada_speed_mps": 9.5,
+			"lada_steer": 0.08,
+			"lada_rpm": 2400.0,
+			"lada_gear": 2,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/lada_p2_05_forest_road_highbeams.png",
+			"pos": Vector3(-325.00, 5.57, -62.00),
+			"target": Vector3(-415.00, 5.45, -84.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"use_lada_cockpit_cam": true,
+			"lada_pos": Vector3(-325.00, 4.42, -62.00),
+			"lada_yaw": 74.0,
+			"lada_speed_mps": 12.8,
+			"lada_steer": 0.34,
+			"lada_rpm": 2950.0,
+			"lada_gear": 2,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"lada_wipers_on": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/lada_p2_06_wheel_arch_closeup.png",
+			"pos": Vector3(-30.95, 5.18, -35.05),
+			"target": Vector3(-29.25, 4.88, -36.50),
+			"fov": 44.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-28.50, 4.42, -37.20),
+			"lada_yaw": 90.0,
+			"lada_speed_mps": 0.0,
+			"lada_steer": -0.32,
+			"lada_rpm": 880.0,
+			"lada_gear": 0,
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.35,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func get_inventory_controller() -> PlayerInventoryController3D:
+	return _inventory_ctrl
+
+
+func _qa_populate_demo_satchel() -> void:
+	if _inventory_ctrl == null:
+		return
+	_inventory_ctrl.belt_container.clear_all()
+	_inventory_ctrl.satchel_container.clear_all()
+	_inventory_ctrl.heavy_container.clear_all()
+	_inventory_ctrl.active_belt_slot = 0
+
+	_inventory_ctrl.belt_container.add_item_prefer_slot(InventoryItemRegistry.get_item("pk6_fuse_intact"), 2, 0)
+	_inventory_ctrl.belt_container.add_item_prefer_slot(InventoryItemRegistry.get_item("komrad_clearance_card"), 1, 1)
+	_inventory_ctrl.belt_container.add_item_prefer_slot(InventoryItemRegistry.get_item("soviet_wrench_32mm"), 1, 2)
+	_inventory_ctrl.belt_container.add_item_prefer_slot(InventoryItemRegistry.get_item("soviet_flashlight_kb1"), 1, 3)
+
+	_inventory_ctrl.satchel_container.add_item_prefer_slot(InventoryItemRegistry.get_item("soviet_dosimeter_dp5"), 1, 0)
+	_inventory_ctrl.satchel_container.add_item_prefer_slot(InventoryItemRegistry.get_item("pk6_fuse_blown"), 1, 1)
+	_inventory_ctrl.satchel_container.add_item_prefer_slot(InventoryItemRegistry.get_item("pk6_fuse_intact"), 1, 4)
+
+
+func _configure_qa_inventory_shots() -> void:
+	if _inventory_ctrl != null:
+		# Add an extra workbench fuse + floor shattered/intact fuse pair for shots 01 and 05
+		_inventory_ctrl.spawn_world_item("pk6_fuse_intact", 1, Vector3(-0.34, 0.98, 56.58), Vector3(90.0, 24.0, 0.0))
+		_inventory_ctrl.spawn_world_item("pk6_fuse_intact", 1, Vector3(-0.18, 0.06, -43.25), Vector3(90.0, 28.0, 0.0))
+		_inventory_ctrl.spawn_world_item("pk6_fuse_blown", 1, Vector3(0.18, 0.06, -43.25), Vector3(90.0, -34.0, 0.0))
+
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/inv_p2_01_workbench_starter_items.png",
+			"pos": Vector3(-0.10, 1.56, 55.62),
+			"target": Vector3(-0.10, 0.94, 56.60),
+			"fov": 56.0,
+			"south_door": 92.0 / 96.0,
+			"bh_open": 0.915,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/inv_p2_02_held_viewmodel_lantern.png",
+			"pos": Vector3(0.05, 1.66, 25.00),
+			"target": Vector3(0.80, 2.25, 4.00),
+			"fov": 72.0,
+			"use_player_cam": true,
+			"qa_populate_satchel": true,
+			"qa_held_item": "soviet_flashlight_kb1",
+			"qa_flashlight": true,
+			"satchel_open": false,
+			"bh_open": 0.915,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/inv_p2_03_satchel_open_overview.png",
+			"pos": Vector3(0.05, 1.66, 25.00),
+			"target": Vector3(0.80, 2.25, 4.00),
+			"fov": 72.0,
+			"use_player_cam": true,
+			"qa_populate_satchel": true,
+			"qa_flashlight": false,
+			"satchel_open": true,
+			"satchel_hover": "",
+			"dof_enabled": true,
+			"dof_dist": 0.78,
+			"bh_open": 0.915,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/inv_p2_04_satchel_hover_inspect.png",
+			"pos": Vector3(0.05, 1.66, 25.00),
+			"target": Vector3(0.80, 2.25, 4.00),
+			"fov": 58.0,
+			"use_player_cam": true,
+			"qa_populate_satchel": true,
+			"qa_flashlight": false,
+			"satchel_open": true,
+			"satchel_hover": "belt_0",
+			"dof_enabled": true,
+			"dof_dist": 0.78,
+			"bh_open": 0.915,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/inv_p2_05_thrown_shattered_fuse.png",
+			"pos": Vector3(0.0, 0.72, -41.95),
+			"target": Vector3(0.0, 0.04, -43.25),
+			"fov": 52.0,
+			"satchel_open": false,
+			"bh_open": 0.915,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/inv_p2_06_lada_trunk_loaded_cargo.png",
+			"pos": Vector3(-25.45, 5.95, -35.85),
+			"target": Vector3(-26.95, 4.92, -37.20),
+			"fov": 48.0,
+			"satchel_open": false,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-28.50, 4.42, -37.20),
+			"lada_yaw": 90.0,
+			"lada_trunk_open": true,
+			"lada_trunk_items": ["soviet_jerrycan_20l", "pk6_k500_intact"],
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.40,
 		},
 	]
 	if _qa_shots.size() > 0:

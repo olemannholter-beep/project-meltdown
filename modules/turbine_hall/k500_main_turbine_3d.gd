@@ -148,7 +148,7 @@ func cancel_drag() -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or not is_visible_in_tree():
 		return
 
 	_elapsed_time += delta

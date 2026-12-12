@@ -21,6 +21,9 @@ uniform float top_deck_y : hint_range(0.0, 14.0) = 1.35;
 uniform float streak_strength : hint_range(0.0, 1.0) = 0.88;
 uniform float sill_y : hint_range(0.0, 14.0) = 7.20;
 uniform float ceiling_y : hint_range(4.0, 16.0) = 13.8;
+uniform float luma_reference : hint_range(0.08, 0.60) = 0.44;
+uniform float soot_max_mix : hint_range(0.0, 0.90) = 0.84;
+uniform float tie_hole_strength : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -114,12 +117,28 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 
 	float luma = dot(raw, vec3(0.299, 0.587, 0.114));
-	vec3 neutral = mix(raw, vec3(clamp(luma / 0.44, 0.44, 1.36)), desaturate_amount);
+	vec3 neutral = mix(raw, vec3(clamp(luma / max(luma_reference, 0.08), 0.48, 1.42)), desaturate_amount);
 	vec3 base_col = neutral * concrete_tint.rgb;
 
 	float macro_blotch = grad_noise(dom_p * 0.32 + vec2(3.1, -1.7));
 	base_col *= mix(0.84, 1.10, macro_blotch);
 	base_col *= mix(1.0, 0.68, clamp(spall_patch * 0.26 + form_seam * 0.22, 0.0, 0.52));
+
+	// Optional poured-concrete formwork tie-rod cone pockets (zero extra texture taps)
+	float tie_ao = 0.0;
+	if (tie_hole_strength > 0.001) {
+		float wall_mask = 1.0 - smoothstep(0.25, 0.45, abs(wn.y));
+		float horiz_m = is_x ? v_world_pos.z : v_world_pos.x;
+		vec2 tie_cell = vec2(horiz_m / 1.20, (v_world_pos.y - 1.50) / 1.20);
+		vec2 tie_rel = (fract(tie_cell) - 0.5) * 1.20;
+		float tie_r = length(tie_rel);
+		float tie_cone = (1.0 - smoothstep(0.016, 0.032, tie_r)) * wall_mask * step(1.65, v_world_pos.y);
+		float tie_drip = (1.0 - smoothstep(0.008, 0.022, abs(tie_rel.x)))
+			* smoothstep(-0.30, -0.02, tie_rel.y) * (1.0 - smoothstep(-0.02, 0.01, tie_rel.y))
+			* wall_mask * step(1.65, v_world_pos.y);
+		tie_ao = clamp(tie_cone * 0.62 + tie_drip * 0.26, 0.0, 0.72) * tie_hole_strength;
+		base_col *= (1.0 - tie_ao * 0.58);
+	}
 
 	float grime_top = base_grime_height * mix(0.55, 1.30, macro_blotch);
 	float base_grime = (1.0 - smoothstep(0.0, max(grime_top, 0.05), v_world_pos.y)) * base_grime_strength;
@@ -157,9 +176,9 @@ void fragment() {
 	float runoff_mask = streak_pattern * vert_mask * runoff_zone * streak_strength;
 
 	float oil_total = clamp(max(base_grime, top_oil), 0.0, 1.0);
-	vec3 soot_col = vec3(0.024, 0.025, 0.024);
+	vec3 soot_col = mix(vec3(0.036, 0.038, 0.036), vec3(0.024, 0.025, 0.024), smoothstep(0.45, 0.80, soot_max_mix));
 	vec3 rust_stain_col = vec3(0.185, 0.102, 0.062);
-	vec3 final_albedo = mix(base_col, soot_col, clamp(runoff_mask * 0.72 + upper_soot * streak_strength * 0.34, 0.0, 0.84));
+	vec3 final_albedo = mix(base_col, soot_col, clamp(runoff_mask * 0.72 + upper_soot * streak_strength * 0.34, 0.0, soot_max_mix));
 	final_albedo = mix(final_albedo, rust_stain_col, clamp(plinth_runoff_rust * 0.56, 0.0, 0.60));
 	final_albedo = mix(final_albedo, oil_grime_tint.rgb, oil_total * 0.90);
 
@@ -171,5 +190,5 @@ void fragment() {
 	ROUGHNESS = final_roughness;
 	METALLIC = 0.0;
 	SPECULAR = mix(0.38, 0.62, oil_total);
-	AO = mix(arm.r, arm.r * 0.62, clamp(oil_total * 0.65 + runoff_mask * 0.45, 0.0, 1.0));
+	AO = mix(arm.r, arm.r * 0.62, clamp(oil_total * 0.65 + runoff_mask * 0.45 + tie_ao * 0.50, 0.0, 1.0));
 }

@@ -173,6 +173,7 @@ var _all_decals: Array[Decal] = []
 var _cyrillic_font: SystemFont
 var _kremlin_font: Font
 
+var _south_door_asm_node: Node3D = null
 var _south_door_pivot: Node3D = null
 var _south_door_wheel_pivot: Node3D = null
 var _south_door_collider: AnimatableBody3D = null
@@ -182,6 +183,11 @@ var _south_door_dragging: bool = false
 var _south_door_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
 var _prev_south_door_deg: float = 0.0
 var _drag_seal_hiss_armed: bool = true
+var _south_auto_armed: bool = false
+var _south_entry_side: int = 0
+var _south_passed_through: bool = false
+var _south_auto_timer: float = 0.0
+var _south_auto_closing: bool = false
 var _south_door_tween: Tween = null
 var _south_wheel_tween: Tween = null
 var _door_sfx_player: AudioStreamPlayer3D = null
@@ -220,10 +226,16 @@ func _exit_tree() -> void:
 	_door_slam_streams.clear()
 	_door_stop_streams.clear()
 	_door_blocked_streams.clear()
+	_south_door_asm_node = null
 	_south_door_pivot = null
 	_south_door_wheel_pivot = null
 	_south_door_collider = null
 	_south_wheel_interact_body = null
+	_south_auto_armed = false
+	_south_entry_side = 0
+	_south_passed_through = false
+	_south_auto_timer = 0.0
+	_south_auto_closing = false
 	_mat_clear_wire_glass = null
 	for d: Decal in _all_decals:
 		if is_instance_valid(d):
@@ -264,6 +276,7 @@ func _ready() -> void:
 	_procedural_mats.clear()
 	_owned_fog_mats.clear()
 	_procedural_textures.clear()
+	_south_door_asm_node = null
 	_south_door_pivot = null
 	_south_door_wheel_pivot = null
 	_south_door_collider = null
@@ -272,6 +285,11 @@ func _ready() -> void:
 	_drag_seal_hiss_armed = true
 	_south_door_open_frac = 0.0
 	_prev_south_door_deg = 0.0
+	_south_auto_armed = false
+	_south_entry_side = 0
+	_south_passed_through = false
+	_south_auto_timer = 0.0
+	_south_auto_closing = false
 	_door_rng.randomize()
 
 	if not is_in_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES):
@@ -292,12 +310,21 @@ func _ready() -> void:
 	_flush_batched_hex_bolts()
 
 	var batch_excl: Array[Node] = []
+	var south_asm: Node = get_node_or_null("SouthEntrySecurityDoor")
+	if is_instance_valid(south_asm):
+		batch_excl.append(south_asm)
 	if is_instance_valid(_south_door_pivot):
 		batch_excl.append(_south_door_pivot)
 	if is_instance_valid(_south_door_wheel_pivot):
 		batch_excl.append(_south_door_wheel_pivot)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
 	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
+
+func get_south_door_assembly_node() -> Node3D:
+	if is_instance_valid(_south_door_asm_node):
+		return _south_door_asm_node
+	return get_node_or_null("SouthEntrySecurityDoor") as Node3D
 
 
 func is_dragging() -> bool:
@@ -314,6 +341,8 @@ func is_south_door_open() -> bool:
 
 
 func get_south_door_open_frac() -> float:
+	if is_instance_valid(_south_door_pivot):
+		return clampf(absf(_south_door_pivot.rotation_degrees.y) / SOUTH_DOOR_MAX_DEG, 0.0, 1.0)
 	return _south_door_open_frac
 
 
@@ -323,7 +352,12 @@ func set_south_door_open_immediate(open_frac: float) -> void:
 	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
 		_south_wheel_tween.kill()
 	_south_door_dragging = false
+	_south_auto_armed = false
+	_south_passed_through = false
+	_south_auto_timer = 0.0
+	_south_auto_closing = false
 	_south_door_open_frac = clampf(open_frac, 0.0, 1.0)
+	_drag_seal_hiss_armed = _south_door_open_frac <= 0.02
 	if _south_door_pivot != null:
 		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac)
 		_prev_south_door_deg = _south_door_pivot.rotation_degrees.y
@@ -338,6 +372,7 @@ func _process(delta: float) -> void:
 	var cur_deg: float = _south_door_pivot.rotation_degrees.y
 	var ang_vel: float = absf(cur_deg - _prev_south_door_deg) / delta
 	_prev_south_door_deg = cur_deg
+	_update_south_auto_close(delta)
 	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
 		return
 	if not TurbineHallAudioRig3D.is_audio_playback_supported():
@@ -637,12 +672,8 @@ func _add_box_occluder(parent: Node3D, occ_name: String, box_size: Vector3, pos:
 	return occ
 
 
-func _apply_light_distance_fade(light: Light3D, begin_m: float, length_m: float, shadow_m: float = -1.0) -> void:
-	light.distance_fade_enabled = true
-	light.distance_fade_begin = begin_m
-	light.distance_fade_length = length_m
-	if shadow_m > 0.0:
-		light.distance_fade_shadow = shadow_m
+func _apply_light_distance_fade(light: Light3D, _begin_m: float, _length_m: float, _shadow_m: float = -1.0) -> void:
+	light.distance_fade_enabled = false
 
 
 func _add_mesh_box(
@@ -1268,6 +1299,7 @@ func _build_south_entry_door() -> void:
 	door.name = "SouthEntrySecurityDoor"
 	door.position = Vector3(0.0, 0.0, Z_CORRIDOR_END - 0.02)
 	add_child(door)
+	_south_door_asm_node = door
 
 	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
 
@@ -1491,7 +1523,7 @@ func toggle_south_door() -> void:
 		_south_wheel_tween.kill()
 	_south_door_dragging = false
 
-	var opening: bool = _south_door_open_frac < 0.35
+	var opening: bool = _south_door_open_frac < 0.35 or _south_auto_closing
 	if not opening and _is_player_blocking_south_door_close():
 		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
 		var cur_deg: float = _south_door_pivot.rotation_degrees.y
@@ -1501,31 +1533,111 @@ func toggle_south_door() -> void:
 		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", cur_deg, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		return
 
-	var target_frac: float = (SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG) if opening else 0.0
+	if opening:
+		_open_south_door()
+	else:
+		_start_south_blast_close(false)
+
+
+func _open_south_door() -> void:
+	if _south_door_pivot == null:
+		return
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_auto_closing = false
+	var target_frac: float = SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG
 	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac)
 	_south_door_open_frac = target_frac
+	_arm_south_auto_close()
 
 	_south_door_tween = create_tween()
-	if opening:
-		_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
-		_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
-		if _south_door_wheel_pivot != null:
-			_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_south_door_tween.parallel().tween_interval(0.10)
-			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
-		else:
-			_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
-		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+	_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
+	_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
+	if _south_door_wheel_pivot != null:
+		_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_south_door_tween.parallel().tween_interval(0.10)
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
 	else:
-		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
-		if _south_door_wheel_pivot != null:
-			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
-			_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
-		else:
-			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+		_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
+	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+
+
+func _arm_south_auto_close() -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	_south_entry_side = (1 if op.global_position.z >= Z_CORRIDOR_END else -1) if op != null else -1
+	_south_passed_through = false
+	_south_auto_timer = 0.0
+	_south_auto_armed = true
+	_south_auto_closing = false
+
+
+func _start_south_blast_close(is_auto: bool) -> void:
+	if _south_door_pivot == null:
+		return
+	if _south_door_tween != null and _south_door_tween.is_valid():
+		_south_door_tween.kill()
+	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
+		_south_wheel_tween.kill()
+	_south_door_open_frac = 0.0
+	_south_auto_armed = false
+	_south_passed_through = false
+	_south_auto_timer = 0.0
+	_south_auto_closing = is_auto
+
+	_play_door_sfx_pool(_door_seal_hiss_streams, -3.0, _door_rng.randf_range(0.92, 1.00))
+	_south_door_tween = create_tween()
+	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", 0.0, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_south_door_tween.tween_callback(_on_south_blast_close_finish)
+	if _south_door_wheel_pivot != null:
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
+		_south_door_tween.tween_property(_south_door_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+	else:
+		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+
+
+func _on_south_blast_close_finish() -> void:
+	_south_auto_closing = false
+	_south_door_open_frac = 0.0
+	_drag_seal_hiss_armed = true
+	_play_door_sfx_pool(_door_slam_streams, 0.0, 0.96)
+
+
+func _update_south_auto_close(delta: float) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _south_door_dragging:
+		return
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or _south_door_pivot == null:
+		return
+	if _south_auto_closing:
+		if _is_player_blocking_south_door_close() and absf(_south_door_pivot.rotation_degrees.y) > 12.0:
+			_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
+			_open_south_door()
+		return
+	if not _south_auto_armed:
+		return
+	if get_south_door_open_frac() <= 0.15:
+		if _south_door_open_frac <= 0.15:
+			_south_auto_armed = false
+		return
+
+	var cur_side: int = 1 if op.global_position.z >= Z_CORRIDOR_END else -1
+	var dist_z: float = absf(op.global_position.z - Z_CORRIDOR_END)
+	if cur_side != _south_entry_side and dist_z >= 0.45:
+		_south_passed_through = true
+	if _south_passed_through and dist_z >= 2.20 and not _is_player_blocking_south_door_close():
+		_south_auto_timer += delta
+		if _south_auto_timer >= 0.45:
+			_start_south_blast_close(true)
+	elif (not _south_passed_through) and dist_z >= 5.50 and not _is_player_blocking_south_door_close():
+		_south_auto_timer += delta
+		if _south_auto_timer >= 1.00:
+			_start_south_blast_close(true)
+	else:
+		_south_auto_timer = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1642,10 +1754,13 @@ func _end_south_door_drag() -> void:
 	_south_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.28)
 	if target_frac <= 0.01:
+		_south_auto_armed = false
 		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
 		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
-	elif absf(target_frac - prev_frac) > 0.04:
-		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
+	else:
+		_arm_south_auto_close()
+		if absf(target_frac - prev_frac) > 0.04:
+			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
 	if _south_door_wheel_pivot != null:
 		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
 		_south_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -2747,13 +2862,12 @@ func _build_corridor_lighting_fixtures() -> void:
 	# Note: rotation_degrees.x = -90.0 + pitch_off -> NEGATIVE pitch_off tilts beam SOUTH (+Z), POSITIVE tilts beam NORTH (-Z)!
 	# [z, color_hex, energy, is_shadow_caster, is_flickering, pitch_offset_deg, spot_angle, bounce_e]
 	const WARM_CEILING_HEX: String = "#eda962"
-	var louver_gobo: Texture2D = Sector84Volumetrics.load_louver_fluorescent_gobo()
 	var specs: Array[Array] = [
-		[48.35, WARM_CEILING_HEX, 14.5, false, false, -20.0, 62.0, 0.44],  # Dim warm pool grazing South Security Door in moody shadow
-		[43.40, WARM_CEILING_HEX, 13.5, false, false,   0.0, 62.0, 0.42],  # Moody mid-south dim warm pool
-		[38.60, WARM_CEILING_HEX, 15.0, false, true,    0.0, 62.0, 0.45],  # 50Hz failing-ballast blinking fixture — IDENTICAL dim warm color!
-		[34.60, WARM_CEILING_HEX, 19.0, true,  false, -10.0, 64.0, 0.48],  # HERO shadow-casting dim warm pool framing РЗБ-04
-		[28.40, WARM_CEILING_HEX, 15.5, false, false,  12.0, 64.0, 0.46],  # Moody Vestibule dim warm pool grazing DRUCKSCHOTT-84
+		[48.35, WARM_CEILING_HEX, 19.5, false, false, -20.0, 66.0, 1.45],  # Dim warm pool grazing South Security Door in moody shadow
+		[43.40, WARM_CEILING_HEX, 20.5, false, false,   0.0, 66.0, 1.45],  # Moody mid-south dim warm pool
+		[38.60, WARM_CEILING_HEX, 21.0, false, true,    0.0, 66.0, 1.50],  # 50Hz failing-ballast blinking fixture — IDENTICAL dim warm color!
+		[34.60, WARM_CEILING_HEX, 23.0, true,  false, -10.0, 66.0, 1.60],  # HERO shadow-casting dim warm pool framing РЗБ-04
+		[28.40, WARM_CEILING_HEX, 19.5, false, false,  12.0, 66.0, 1.40],  # Moody Vestibule dim warm pool grazing DRUCKSCHOTT-84
 	]
 
 	var lsp_scene: PackedScene = load(PATH_LSP_LAMP_GLB) as PackedScene
@@ -2807,8 +2921,6 @@ func _build_corridor_lighting_fixtures() -> void:
 		spot.spot_attenuation = 1.68
 		spot.light_specular = 1.35
 		spot.light_volumetric_fog_energy = 1.15 if flickers else (1.35 if cast_shad else 1.05)
-		if louver_gobo != null:
-			spot.light_projector = louver_gobo
 		spot.shadow_enabled = cast_shad
 		if cast_shad:
 			spot.shadow_caster_mask = Sector84Volumetrics.NON_PARTICLE_SHADOW_CASTER_MASK
@@ -2850,8 +2962,8 @@ func _build_corridor_lighting_fixtures() -> void:
 		bounce.position = Vector3(0.0, -0.42, 0.0)
 		bounce.light_color = Color(col_hex)
 		bounce.light_energy = b_eng
-		bounce.omni_range = 5.8
-		bounce.omni_attenuation = 1.75
+		bounce.omni_range = 6.2
+		bounce.omni_attenuation = 1.65
 		bounce.shadow_enabled = false
 		bounce.light_volumetric_fog_energy = 0.0
 		_apply_light_distance_fade(bounce, 26.0, 8.0)
@@ -2923,14 +3035,14 @@ func _build_corridor_lighting_fixtures() -> void:
 	sd_key.name = "SouthDoorHeroFillLight"
 	sd_key.position = Vector3(0.0, 2.38, Z_CORRIDOR_END - 1.15)
 	sd_key.light_color = Color("#eda962")
-	sd_key.light_energy = 0.72
-	sd_key.omni_range = 4.6
-	sd_key.omni_attenuation = 1.70
+	sd_key.light_energy = 1.25
+	sd_key.omni_range = 4.8
+	sd_key.omni_attenuation = 1.65
 	sd_key.shadow_enabled = false
 	sd_key.light_volumetric_fog_energy = 0.0
 	_apply_light_distance_fade(sd_key, 28.0, 8.0)
 	lights_root.add_child(sd_key)
-	_facility_lights.append({"light": sd_key, "base": 0.72})
+	_facility_lights.append({"light": sd_key, "base": 1.25})
 
 
 func _build_corridor_decals() -> void:

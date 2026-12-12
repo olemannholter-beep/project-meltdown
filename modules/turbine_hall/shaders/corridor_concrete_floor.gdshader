@@ -24,6 +24,7 @@ uniform float puddle_roughness : hint_range(0.05, 0.45) = 0.08;
 uniform float capillary_rim_width : hint_range(0.04, 0.30) = 0.14;
 uniform float oil_sheen_strength : hint_range(0.0, 1.0) = 0.12;
 uniform float corridor_half_width : hint_range(1.5, 4.0) = 2.15;
+uniform float luma_reference : hint_range(0.06, 0.50) = 0.127;
 
 varying vec3 v_world_pos;
 
@@ -66,12 +67,12 @@ void fragment() {
 	vec2 slab_off = hash22(slab_id * 1.37 + vec2(4.2, -7.1)) * 0.5 + 0.5;
 	vec2 world_uv = v_world_pos.xz / tile_size_m;
 	vec2 slab_uv = world_uv + slab_off;
-	vec2 detail_uv = v_world_pos.xz / (tile_size_m * 0.42) + slab_off * 0.73;
+	vec2 detail_uv = v_world_pos.xz / (tile_size_m * 0.32) + slab_off * 0.73;
 
 	vec2 ddx_w = dFdx(world_uv);
 	vec2 ddy_w = dFdy(world_uv);
-	vec2 ddx_d = dFdx(v_world_pos.xz / (tile_size_m * 0.42));
-	vec2 ddy_d = dFdy(v_world_pos.xz / (tile_size_m * 0.42));
+	vec2 ddx_d = dFdx(v_world_pos.xz / (tile_size_m * 0.32));
+	vec2 ddy_d = dFdy(v_world_pos.xz / (tile_size_m * 0.32));
 
 	// 4 lean texture taps total using textureGrad() for zero mipmap seam artifacts at slab joints!
 	vec3 raw_col = textureGrad(albedo_tex, slab_uv, ddx_w, ddy_w).rgb;
@@ -79,11 +80,11 @@ void fragment() {
 	vec3 nrm_base = textureGrad(normal_tex, slab_uv, ddx_w, ddy_w).rgb;
 	vec3 nrm_fine = textureGrad(normal_tex, detail_uv, ddx_d, ddy_d).rgb;
 
-	// Normalize painted_concrete around its linear mean (~0.127) so concrete_tint (#232628) defines true dark
-	// oil-worn charcoal-slate PBR albedo while preserving crisp 2K epoxy crack & aggregate contrast!
+	// Normalize concrete diffuse around luma_reference so concrete_tint defines true dark
+	// oil-worn charcoal-slate PBR albedo while preserving crisp 2K crack & aggregate contrast!
 	float raw_luma = dot(raw_col, vec3(0.299, 0.587, 0.114));
 	vec3 muted_col = mix(raw_col, vec3(raw_luma), desaturate_amount);
-	vec3 norm_col = clamp(muted_col / 0.127, vec3(0.40), vec3(1.52));
+	vec3 norm_col = clamp(muted_col / max(luma_reference, 0.06), vec3(0.42), vec3(1.55));
 	vec3 base_albedo = norm_col * concrete_tint.rgb;
 
 	float macro_n = fbm2(v_world_pos.xz * 0.24 + vec2(4.1, -2.3));
@@ -145,9 +146,9 @@ void fragment() {
 	float burnish_n = fbm2(vec2(v_world_pos.x * 2.1, v_world_pos.z * 0.30) + vec2(2.7, -4.3));
 	float burnish_mask = smoothstep(0.34, 0.68, burnish_n) * center_wear * (1.0 - boot_dirt_mask * 0.88) * (1.0 - wall_grime * 0.90) * (1.0 - joint_line * 0.85);
 	float dry_r = clamp(mix(dry_roughness - 0.16, dry_roughness + 0.16, arm.g), 0.46, 0.90);
-	dry_r = mix(dry_r, max(dry_r - 0.08, 0.42), center_wear * (1.0 - boot_dirt_mask) * 0.65);
-	dry_r = mix(dry_r, mix(0.24, 0.36, arm.g), burnish_mask);
-	dry_r = clamp(dry_r + boot_dirt_mask * 0.09, 0.24, 0.94);
+	dry_r = mix(dry_r, max(dry_r - 0.08, 0.46), center_wear * (1.0 - boot_dirt_mask) * 0.65);
+	dry_r = mix(dry_r, mix(0.36, 0.50, arm.g * 0.72 + chip_n * 0.28), burnish_mask);
+	dry_r = clamp(dry_r + boot_dirt_mask * 0.09, 0.34, 0.94);
 	dry_r = mix(dry_r, clamp(dry_r - 0.10, 0.48, 0.84), floor_grime * 0.60);
 	dry_r = mix(dry_r, 0.93, joint_spall * 0.85);
 	dry_r = mix(dry_r, min(dry_r + 0.10, 0.94), wall_grime_var * 0.75);
@@ -159,7 +160,7 @@ void fragment() {
 	vec2 n_f = nrm_fine.xy * 2.0 - 1.0;
 	float nb_z = sqrt(max(1.0 - dot(n_b, n_b), 0.001));
 	vec2 groove_n = joint_nrm_xy * slab_joint_strength * 0.72 * (1.0 - puddle_mask * 0.50);
-	vec3 dry_n_ts = normalize(vec3(n_b * dry_normal_scale + n_f * (0.28 * dry_normal_scale * (1.0 - damp_mask * 0.50)) + groove_n, nb_z));
+	vec3 dry_n_ts = normalize(vec3(n_b * dry_normal_scale + n_f * (0.42 * dry_normal_scale * (1.0 - damp_mask * 0.45)) + groove_n, nb_z));
 	vec3 dry_nrm = dry_n_ts * 0.5 + 0.5;
 	vec3 final_nrm = mix(dry_nrm, vec3(0.5, 0.5, 1.0), puddle_mask * 0.45);
 
@@ -168,6 +169,6 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(1.0, 0.38, puddle_mask * 0.65);
 	ROUGHNESS = clamp(final_rough, 0.06, 0.94);
 	METALLIC = puddle_mask * oil_sheen_strength * 0.10;
-	SPECULAR = mix(mix(0.46, 0.64, burnish_mask), 0.78, max(damp_mask * 0.55, puddle_mask));
+	SPECULAR = mix(mix(0.44, 0.54, burnish_mask), 0.78, max(damp_mask * 0.55, puddle_mask));
 	AO = clamp(mix(arm.r * (1.0 - joint_line * 0.40) * (1.0 - wall_grime * 0.22), arm.r, puddle_mask * 0.30), 0.45, 1.0);
 }

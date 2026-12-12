@@ -124,11 +124,12 @@ var _cyrillic_font: SystemFont
 var _procedural_textures: Array[ImageTexture] = []
 var _owned_proc_mats: Array[StandardMaterial3D] = []
 
+var _bulkhead_asm_node: Node3D = null
 var _bulkhead_door_pivot: Node3D = null
 var _bulkhead_wheel_pivot: Node3D = null
 var _bulkhead_door_collider: AnimatableBody3D = null
 var _bulkhead_wheel_interact_body: StaticBody3D = null
-var _bulkhead_open_frac: float = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
+var _bulkhead_open_frac: float = 0.0
 var _bulkhead_dragging: bool = false
 var _bulkhead_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
 var _bulkhead_door_tween: Tween = null
@@ -144,8 +145,13 @@ var _door_slam_streams: Array[AudioStream] = []
 var _door_stop_streams: Array[AudioStream] = []
 var _door_blocked_streams: Array[AudioStream] = []
 var _door_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _prev_bulkhead_deg: float = BULKHEAD_DOOR_DEFAULT_DEG
-var _drag_seal_hiss_armed: bool = false
+var _prev_bulkhead_deg: float = 0.0
+var _drag_seal_hiss_armed: bool = true
+var _bulkhead_auto_armed: bool = false
+var _bulkhead_entry_side: int = 0
+var _bulkhead_passed_through: bool = false
+var _bulkhead_auto_timer: float = 0.0
+var _bulkhead_auto_closing: bool = false
 
 
 func _exit_tree() -> void:
@@ -171,10 +177,16 @@ func _exit_tree() -> void:
 	_door_slam_streams.clear()
 	_door_stop_streams.clear()
 	_door_blocked_streams.clear()
+	_bulkhead_asm_node = null
 	_bulkhead_door_pivot = null
 	_bulkhead_wheel_pivot = null
 	_bulkhead_door_collider = null
 	_bulkhead_wheel_interact_body = null
+	_bulkhead_auto_armed = false
+	_bulkhead_entry_side = 0
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_closing = false
 	for pm: StandardMaterial3D in _owned_proc_mats:
 		if pm != null:
 			pm.albedo_texture = null
@@ -212,10 +224,16 @@ func _ready() -> void:
 	_clerestory_centers.clear()
 	_highbay_lamp_positions.clear()
 	_flickering_lamp_bulb = null
+	_bulkhead_asm_node = null
 	_bulkhead_door_pivot = null
 	_bulkhead_wheel_pivot = null
 	_bulkhead_door_collider = null
 	_bulkhead_wheel_interact_body = null
+	_bulkhead_auto_armed = false
+	_bulkhead_entry_side = 0
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_closing = false
 	_owned_proc_mats.clear()
 	_procedural_textures.clear()
 	_mat_doorframe_iron = null
@@ -237,9 +255,14 @@ func _ready() -> void:
 	_catwalk_overhead_sconces.clear()
 	Sector84MeshBatcher.cleanup_batches(self)
 	_bulkhead_dragging = false
-	_drag_seal_hiss_armed = false
-	_bulkhead_open_frac = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
-	_prev_bulkhead_deg = BULKHEAD_DOOR_DEFAULT_DEG
+	_drag_seal_hiss_armed = true
+	_bulkhead_open_frac = 0.0
+	_prev_bulkhead_deg = 0.0
+	_bulkhead_auto_armed = false
+	_bulkhead_entry_side = 0
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_closing = false
 	_door_rng.randomize()
 
 	if not is_in_group(HVSwitchgear6kV3D.GROUP_3D_INTERACTABLES):
@@ -261,6 +284,9 @@ func _ready() -> void:
 	_build_catwalk_overhead_sconces()
 
 	var batch_excl: Array[Node] = []
+	var bh_asm: Node = get_node_or_null("HeroPressureBulkhead84")
+	if is_instance_valid(bh_asm):
+		batch_excl.append(bh_asm)
 	if is_instance_valid(_bulkhead_door_pivot):
 		batch_excl.append(_bulkhead_door_pivot)
 	if is_instance_valid(_bulkhead_wheel_pivot):
@@ -272,6 +298,12 @@ func _ready() -> void:
 			batch_excl.append(br)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
 	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+
+
+func get_bulkhead_assembly_node() -> Node3D:
+	if is_instance_valid(_bulkhead_asm_node):
+		return _bulkhead_asm_node
+	return get_node_or_null("HeroPressureBulkhead84") as Node3D
 
 
 func is_dragging() -> bool:
@@ -288,6 +320,8 @@ func is_bulkhead_door_open() -> bool:
 
 
 func get_bulkhead_open_frac() -> float:
+	if is_instance_valid(_bulkhead_door_pivot):
+		return clampf(absf(_bulkhead_door_pivot.rotation_degrees.y) / BULKHEAD_DOOR_MAX_DEG, 0.0, 1.0)
 	return _bulkhead_open_frac
 
 
@@ -297,7 +331,12 @@ func set_bulkhead_door_open_immediate(open_frac: float) -> void:
 	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
 		_bulkhead_wheel_tween.kill()
 	_bulkhead_dragging = false
+	_bulkhead_auto_armed = false
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_closing = false
 	_bulkhead_open_frac = clampf(open_frac, 0.0, 1.0)
+	_drag_seal_hiss_armed = _bulkhead_open_frac <= 0.02
 	if _bulkhead_door_pivot != null:
 		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac)
 		_prev_bulkhead_deg = _bulkhead_door_pivot.rotation_degrees.y
@@ -312,6 +351,7 @@ func _process(delta: float) -> void:
 	var cur_deg: float = _bulkhead_door_pivot.rotation_degrees.y
 	var ang_vel: float = absf(cur_deg - _prev_bulkhead_deg) / delta
 	_prev_bulkhead_deg = cur_deg
+	_update_bulkhead_auto_close(delta)
 	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
 		return
 	if not TurbineHallAudioRig3D.is_audio_playback_supported():
@@ -364,7 +404,7 @@ func toggle_bulkhead_door() -> void:
 		_bulkhead_wheel_tween.kill()
 	_bulkhead_dragging = false
 
-	var opening: bool = _bulkhead_open_frac < 0.35
+	var opening: bool = _bulkhead_open_frac < 0.35 or _bulkhead_auto_closing
 	if not opening and _is_player_blocking_bulkhead_close():
 		# Operator is standing inside the doorway threshold — shudder leaf gently & play blocked thud instead of crushing!
 		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
@@ -375,31 +415,111 @@ func toggle_bulkhead_door() -> void:
 		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", cur_deg, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		return
 
-	var target_frac: float = (BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG) if opening else 0.0
+	if opening:
+		_open_bulkhead_door()
+	else:
+		_start_bulkhead_blast_close(false)
+
+
+func _open_bulkhead_door() -> void:
+	if _bulkhead_door_pivot == null:
+		return
+	if _bulkhead_door_tween != null and _bulkhead_door_tween.is_valid():
+		_bulkhead_door_tween.kill()
+	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
+		_bulkhead_wheel_tween.kill()
+	_bulkhead_auto_closing = false
+	var target_frac: float = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
 	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac)
 	_bulkhead_open_frac = target_frac
+	_arm_bulkhead_auto_close()
 
 	_bulkhead_door_tween = create_tween()
-	if opening:
-		_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
-		_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
-		if _bulkhead_wheel_pivot != null:
-			_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_bulkhead_door_tween.parallel().tween_interval(0.10)
-			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
-		else:
-			_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
-		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+	_play_door_sfx_pool(_door_wheel_streams, -2.0, _door_rng.randf_range(0.96, 1.04))
+	_play_door_sfx_pool(_door_unlatch_streams, -1.5, _door_rng.randf_range(0.95, 1.05))
+	if _bulkhead_wheel_pivot != null:
+		_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 210.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_bulkhead_door_tween.parallel().tween_interval(0.10)
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_seal_hiss_streams, -4.0, 1.0))
 	else:
-		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
-		if _bulkhead_wheel_pivot != null:
-			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
-			_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
-		else:
-			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+		_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
+	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+
+
+func _arm_bulkhead_auto_close() -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	_bulkhead_entry_side = (1 if op.global_position.z >= HALL_Z_SOUTH else -1) if op != null else 1
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_armed = true
+	_bulkhead_auto_closing = false
+
+
+func _start_bulkhead_blast_close(is_auto: bool) -> void:
+	if _bulkhead_door_pivot == null:
+		return
+	if _bulkhead_door_tween != null and _bulkhead_door_tween.is_valid():
+		_bulkhead_door_tween.kill()
+	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
+		_bulkhead_wheel_tween.kill()
+	_bulkhead_open_frac = 0.0
+	_bulkhead_auto_armed = false
+	_bulkhead_passed_through = false
+	_bulkhead_auto_timer = 0.0
+	_bulkhead_auto_closing = is_auto
+
+	_play_door_sfx_pool(_door_seal_hiss_streams, -3.0, _door_rng.randf_range(0.92, 1.00))
+	_bulkhead_door_tween = create_tween()
+	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", 0.0, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_bulkhead_door_tween.tween_callback(_on_bulkhead_blast_close_finish)
+	if _bulkhead_wheel_pivot != null:
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_wheel_streams, -2.0, 0.92))
+		_bulkhead_door_tween.tween_property(_bulkhead_wheel_pivot, "rotation_degrees:z", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+	else:
+		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -1.5, 0.90))
+
+
+func _on_bulkhead_blast_close_finish() -> void:
+	_bulkhead_auto_closing = false
+	_bulkhead_open_frac = 0.0
+	_drag_seal_hiss_armed = true
+	_play_door_sfx_pool(_door_slam_streams, 0.0, 0.96)
+
+
+func _update_bulkhead_auto_close(delta: float) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _bulkhead_dragging:
+		return
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or _bulkhead_door_pivot == null:
+		return
+	if _bulkhead_auto_closing:
+		if _is_player_blocking_bulkhead_close() and absf(_bulkhead_door_pivot.rotation_degrees.y) > 12.0:
+			_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
+			_open_bulkhead_door()
+		return
+	if not _bulkhead_auto_armed:
+		return
+	if get_bulkhead_open_frac() <= 0.15:
+		if _bulkhead_open_frac <= 0.15:
+			_bulkhead_auto_armed = false
+		return
+
+	var cur_side: int = 1 if op.global_position.z >= HALL_Z_SOUTH else -1
+	var dist_z: float = absf(op.global_position.z - HALL_Z_SOUTH)
+	if cur_side != _bulkhead_entry_side and dist_z >= 0.45:
+		_bulkhead_passed_through = true
+	if _bulkhead_passed_through and dist_z >= 2.20 and not _is_player_blocking_bulkhead_close():
+		_bulkhead_auto_timer += delta
+		if _bulkhead_auto_timer >= 0.45:
+			_start_bulkhead_blast_close(true)
+	elif (not _bulkhead_passed_through) and dist_z >= 5.50 and not _is_player_blocking_bulkhead_close():
+		_bulkhead_auto_timer += delta
+		if _bulkhead_auto_timer >= 1.00:
+			_start_bulkhead_blast_close(true)
+	else:
+		_bulkhead_auto_timer = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -518,10 +638,13 @@ func _end_bulkhead_door_drag() -> void:
 	_bulkhead_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.28)
 	if target_frac <= 0.01:
+		_bulkhead_auto_armed = false
 		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
 		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
-	elif absf(target_frac - prev_frac) > 0.04:
-		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
+	else:
+		_arm_bulkhead_auto_close()
+		if absf(target_frac - prev_frac) > 0.04:
+			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
 	if _bulkhead_wheel_pivot != null:
 		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
 		_bulkhead_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -1759,6 +1882,7 @@ func _instance_hero_bulkhead_and_rivets() -> void:
 	bh_root.name = "HeroPressureBulkhead84"
 	bh_root.position = Vector3(0.0, 0.0, HALL_Z_SOUTH)
 	add_child(bh_root)
+	_bulkhead_asm_node = bh_root
 
 	var packed: PackedScene = load(PATH_BULKHEAD_GLB) as PackedScene
 	if packed != null:
@@ -1804,7 +1928,7 @@ func _instance_hero_bulkhead_and_rivets() -> void:
 				_bulkhead_wheel_interact_body.add_child(wheel_cs)
 				_proxy_count += 1
 
-			set_bulkhead_door_open_immediate(BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG)
+			set_bulkhead_door_open_immediate(0.0)
 		else:
 			push_warning("[TurbineHallShell] BlastDoor_HingePivot not found in %s" % PATH_BULKHEAD_GLB)
 	else:
@@ -2037,9 +2161,7 @@ func _build_bulkhead_surround_hardware(bh_root: Node3D) -> void:
 	bh_rim.spot_attenuation = 1.45
 	bh_rim.shadow_enabled = false
 	bh_rim.light_volumetric_fog_energy = 0.0
-	bh_rim.distance_fade_enabled = true
-	bh_rim.distance_fade_begin = 36.0
-	bh_rim.distance_fade_length = 10.0
+	bh_rim.distance_fade_enabled = false
 	sur.add_child(bh_rim)
 
 	_spawn_multimesh_cyls(sur, "DruckschottAnchorBoltsMM", 0.018, 0.024, anchor_bolts, _mat_doorframe_iron, 6, false)

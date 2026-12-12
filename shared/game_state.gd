@@ -13,6 +13,8 @@ var directives_processed: int = 0
 var cia_sabotage_slips: int = 0
 var az5_active: bool = false
 var security_clearance_level: int = 1
+var has_komrad_clearance_card: bool = false
+var komrad_server_door_unlocked: bool = false
 var hv_main_breaker_isolated: bool = false
 var fuse_states: Dictionary = {
 	"ptn1": Sector84Types.FuseState.INTACT,
@@ -247,6 +249,17 @@ func is_big_fuse_circuit(circuit_id: String) -> bool:
 func reset_all_fuses() -> void:
 	for cid: String in Sector84Types.FUSE_CIRCUITS:
 		set_fuse_state(cid, Sector84Types.FuseState.INTACT)
+
+
+func set_has_komrad_clearance_card(has_card: bool) -> void:
+	has_komrad_clearance_card = has_card
+
+
+func set_komrad_server_door_unlocked(unlocked: bool) -> void:
+	if komrad_server_door_unlocked == unlocked:
+		return
+	komrad_server_door_unlocked = unlocked
+	SignalBus.komrad_server_door_lock_changed.emit(komrad_server_door_unlocked)
 
 
 func _emit_power_state() -> void:

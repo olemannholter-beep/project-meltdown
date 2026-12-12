@@ -25,6 +25,7 @@ uniform float damp_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float streak_strength : hint_range(0.0, 1.0) = 0.45;
 uniform float chevron_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float chevron_freq : hint_range(1.0, 16.0) = 4.8;
+uniform float tex_peel_blend : hint_range(0.0, 1.0) = 0.0;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -116,6 +117,10 @@ void fragment() {
 	}
 
 	vec3 raw = mix(raw_base, raw_fine, 0.36);
+	if (tex_peel_blend > 0.001) {
+		float bay_hash = grad_noise(vec2(floor((dom_p.x + 2.0) * 0.25) * 3.17, floor((dom_p.y + 1.0) * 0.50) * 2.31));
+		raw = mix(raw_base, raw_fine, clamp(0.28 + bay_hash * 0.36, 0.20, 0.65));
+	}
 	vec3 raw_p = sqrt(max(raw, vec3(0.0)));
 	vec3 fine_p = sqrt(max(raw_fine, vec3(0.0)));
 	float luma_p = dot(raw_p, vec3(0.299, 0.587, 0.114));
@@ -168,7 +173,15 @@ void fragment() {
 	float peel_bias = mix(-0.18, 0.14, peel_amount);
 	float peel_signal = jag_n * 0.58 + fine_chip_n * 0.16 + anchor_wear * 0.42 + (1.0 - arm.r) * 0.18 + peel_bias;
 	float peel_active = step(0.01, peel_amount);
-	float chip_mask = smoothstep(0.490, 0.510, peel_signal) * peel_active;
+	float tex_cracks = 0.0;
+	float tex_plaster = 0.0;
+	if (tex_peel_blend > 0.001) {
+		tex_cracks = clamp((1.0 - smoothstep(0.28, 0.47, luma_p)) * 0.85 + (1.0 - arm.r) * 0.55, 0.0, 1.0) * tex_peel_blend;
+		float macro_gate = smoothstep(0.54, 0.74, jag_n);
+		tex_plaster = (1.0 - smoothstep(0.032, 0.110, raw_p.r - raw_p.g)) * tex_peel_blend * clamp(anchor_wear * 1.15 + macro_gate * 0.50, 0.0, 1.0);
+		peel_signal += tex_plaster * 0.28;
+	}
+	float chip_mask = clamp(max(smoothstep(0.490, 0.510, peel_signal), tex_plaster), 0.0, 1.0) * peel_active;
 	// Razor-thin lifted paint-edge undercut shadow right outside the flake boundary
 	float paint_lip_shadow = smoothstep(0.462, 0.490, peel_signal) * (1.0 - chip_mask) * peel_active;
 	// Subtle inner recessed plaster edge shadow right inside the chipped hole
@@ -187,14 +200,15 @@ void fragment() {
 	float paint_grain = clamp(luma_p / 0.56, 0.82, 1.14) * mix(0.95, 1.05, roller_n);
 	vec3 intact_col = surface_paint * paint_grain;
 	intact_col *= mix(1.0, 0.54, paint_lip_shadow * 0.90);
-	float intact_rough = clamp(base_roughness + (arm.g - 0.50) * 0.16 + (1.0 - roller_n) * 0.05, 0.34, 0.62);
+	intact_col *= mix(1.0, 0.60, tex_cracks * 0.72);
+	float intact_rough = clamp(base_roughness + (arm.g - 0.50) * 0.16 + (1.0 - roller_n) * 0.05 + tex_cracks * 0.18, 0.34, 0.72);
 
-	// Exposed rough matte grey Soviet concrete plaster (#444644, roughness = 0.88)
+	// Exposed rough matte grey Soviet concrete plaster (roughness = 0.90)
 	float plaster_grit = clamp(fine_luma_p / 0.52, 0.72, 1.24) * mix(0.84, 1.12, fine_chip_n);
 	vec3 exposed_plaster = under_plaster_color.rgb * plaster_grit * mix(1.0, 0.74, plaster_inner_ao);
 
 	vec3 col = mix(intact_col, exposed_plaster, chip_mask);
-	float rough = mix(intact_rough, 0.88, chip_mask);
+	float rough = mix(intact_rough, 0.90, chip_mask);
 
 	// Smooth base normal without unstable dFdx/dFdy mask step derivatives that shimmer while moving
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
