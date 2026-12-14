@@ -337,6 +337,31 @@ func _build_ui() -> void:
 	btn_tp_ct.pressed.connect(_on_tp_cooling_towers)
 	tp_row_3.add_child(btn_tp_ct)
 
+	var tp_row_4: HBoxContainer = HBoxContainer.new()
+	tp_row_4.add_theme_constant_override("separation", 10)
+	vbox.add_child(tp_row_4)
+
+	var btn_tp_azs: Button = Button.new()
+	btn_tp_azs.text = "TP: GAS STATION"
+	btn_tp_azs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_azs)
+	btn_tp_azs.pressed.connect(_on_tp_gas_station)
+	tp_row_4.add_child(btn_tp_azs)
+
+	var btn_tp_wh: Button = Button.new()
+	btn_tp_wh.text = "TP: WAREHOUSE"
+	btn_tp_wh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_wh)
+	btn_tp_wh.pressed.connect(_on_tp_warehouse)
+	tp_row_4.add_child(btn_tp_wh)
+
+	var btn_tp_tun: Button = Button.new()
+	btn_tp_tun.text = "TP: BLOCKED TUNNEL"
+	btn_tp_tun.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_tun)
+	btn_tp_tun.pressed.connect(_on_tp_blocked_tunnel)
+	tp_row_4.add_child(btn_tp_tun)
+
 	var lada_row: HBoxContainer = HBoxContainer.new()
 	lada_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(lada_row)
@@ -765,3 +790,21 @@ func _on_tp_cooling_towers() -> void:
 	if _scene != null and _scene.elevator != null:
 		_scene.elevator.ensure_floor_loaded(1)
 	_warp_player(Vector3(36.00, 4.42, -62.00), Vector3(76.00, 34.00, -82.00))
+
+
+func _on_tp_gas_station() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-390.00, 4.45, -16.00), Vector3(-378.00, 5.80, -10.00))
+
+
+func _on_tp_warehouse() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-685.00, 4.45, -138.00), Vector3(-685.00, 6.20, -154.00))
+
+
+func _on_tp_blocked_tunnel() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-1608.00, 4.45, -110.00), Vector3(-1634.00, 6.80, -112.50))

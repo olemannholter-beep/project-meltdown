@@ -24,6 +24,24 @@ Forty kilometers past the last village that still appears on any map, the pines 
 
 The perimeter fence is not there to keep saboteurs out. Do not ask what it is there to keep in.
 
+#### Kilometer 38 — Deep Taiga Winter Highway
+
+![Siberian Taiga Road & VAZ-2106 — Sector 84](docs/screenshots/taiga_forest_road_cinematic.jpg)
+
+Your ministry-issued VAZ-2106 cuts twin yellow cones through snow fences, crooked telegraph poles, and snow-heavy spruce. When the horizon shifts from cold steel-blue to a quiet crimson glow behind the mountain ridge, step on the throttle—you are already behind schedule.
+
+#### Roadside Station `АЗС №84` — Last Fuel Before Sector 84
+
+![AZS-84 Soviet Gas Station & NARA-27 Pumps](docs/screenshots/azs84_gas_station_cinematic.jpg)
+
+Four sodium bulbs hum beneath a weathered three-stripe steel canopy where the **`НАРА-27`** dials are still frozen at *0.30 rubles a liter*. The cashier window in the brick **`ОПЕРАТОР`** booth is always warm inside, and nobody ever picks up the bell.
+
+#### Highway Tunnel No. 4 — Return Route Suspended
+
+![Blocked Highway Tunnel No. 4 — Sector 84](docs/screenshots/blocked_tunnel_cinematic.jpg)
+
+Beyond the valley lies the concrete mouth of **`ТОННЕЛЬ №4`**, sealed beneath a thousand tons of shattered granite and twisted steel. According to the roadside placard, *"the mountain decided to inspect the road — reopening next Five-Year Plan (approx. 1989)."* Turn the Lada around, Comrade. Nobody leaves Sector 84 early.
+
 ---
 
 ### 00:00 — Control Room A (Everything Is Optimal)

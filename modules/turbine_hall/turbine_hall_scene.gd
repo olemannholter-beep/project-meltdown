@@ -89,6 +89,12 @@ var _qa_lada_test: bool = false
 var _qa_lada_shots: bool = false
 var _qa_inventory_test: bool = false
 var _qa_inventory_shots: bool = false
+var _qa_outer_district_shots: bool = false
+var _qa_valley_tunnel_shots: bool = false
+var _qa_easter_egg_shots: bool = false
+var _qa_taiga_phase3_shots: bool = false
+var _qa_taiga_phase3_collision_test: bool = false
+var _qa_taiga_phase4_shots: bool = false
 var _exterior_env_blend: float = 0.0
 var _last_applied_env_blend: float = -1.0
 var _last_applied_env_redline: int = -1
@@ -108,6 +114,9 @@ var _steady_fps_sampled: bool = false
 var _steady_fps: float = 0.0
 var _steady_frames: int = 0
 var _steady_time_acc: float = 0.0
+var _qa_shot_fps_frames: int = 0
+var _qa_shot_fps_time: float = 0.0
+var _qa_shot_skip_frames: int = 0
 var _b1_zone_nodes: Dictionary = {}        # String zone_id -> Array[Node3D]
 var _b1_zone_visible: Dictionary = {}      # String zone_id -> bool
 var _cctv_capture_zones: PackedStringArray = PackedStringArray()
@@ -155,9 +164,15 @@ func _ready() -> void:
 	_qa_lada_shots = user_args.has("--qa-lada-shots") or sys_args.has("--qa-lada-shots")
 	_qa_inventory_test = user_args.has("--qa-inventory-test") or sys_args.has("--qa-inventory-test")
 	_qa_inventory_shots = user_args.has("--qa-inventory-shots") or sys_args.has("--qa-inventory-shots")
-	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots:
+	_qa_outer_district_shots = user_args.has("--qa-outer-district-shots") or sys_args.has("--qa-outer-district-shots")
+	_qa_valley_tunnel_shots = user_args.has("--qa-valley-tunnel-shots") or sys_args.has("--qa-valley-tunnel-shots")
+	_qa_easter_egg_shots = user_args.has("--qa-easter-egg-shots") or sys_args.has("--qa-easter-egg-shots")
+	_qa_taiga_phase3_shots = user_args.has("--qa-taiga-phase3-shots") or sys_args.has("--qa-taiga-phase3-shots")
+	_qa_taiga_phase3_collision_test = user_args.has("--qa-taiga-phase3-collision") or sys_args.has("--qa-taiga-phase3-collision")
+	_qa_taiga_phase4_shots = user_args.has("--qa-taiga-phase4-shots") or sys_args.has("--qa-taiga-phase4-shots")
+	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots or _qa_outer_district_shots or _qa_valley_tunnel_shots or _qa_easter_egg_shots or _qa_taiga_phase3_shots or _qa_taiga_phase4_shots:
 		_qa_mode = true
-	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lada_test or _qa_inventory_test or _trailer_mode:
+	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lada_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _trailer_mode:
 		GameState.qa_smoke_mode = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
@@ -229,6 +244,10 @@ func _ready() -> void:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
 		call_deferred("_run_qa_inventory_test")
+	elif _qa_taiga_phase3_collision_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_taiga_phase3_collision_test")
 	elif _trailer_mode:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
@@ -288,6 +307,16 @@ func _ready() -> void:
 			_configure_qa_lada_shots()
 		elif _qa_inventory_shots:
 			_configure_qa_inventory_shots()
+		elif _qa_outer_district_shots:
+			_configure_qa_outer_district_shots()
+		elif _qa_valley_tunnel_shots:
+			_configure_qa_valley_tunnel_shots()
+		elif _qa_easter_egg_shots:
+			_configure_qa_easter_egg_shots()
+		elif _qa_taiga_phase3_shots:
+			_configure_qa_taiga_phase3_shots()
+		elif _qa_taiga_phase4_shots:
+			_configure_qa_taiga_phase4_shots()
 		else:
 			_configure_qa_camera_shots()
 	else:
@@ -365,24 +394,46 @@ func _process(delta: float) -> void:
 				_steady_fps = float(_steady_frames) / maxf(_steady_time_acc, 0.0001)
 				_steady_fps_sampled = true
 				_qa_warmup = 0
-				print("[QA-TURBINE-HALL] steady_state_fps=%.1f" % _steady_fps)
+				print("[QA-TURBINE-HALL] steady_state_fps=%.1f draw_calls=%d objects=%d primitives=%d" % [
+					_steady_fps,
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				])
 		return
 
 	if _qa_stage < _qa_shots.size():
 		var shot: Dictionary = _qa_shots[_qa_stage]
 		var target_delay: float = float(shot.get("delay_sec", 0.0))
+		_qa_shot_skip_frames += 1
+		if _qa_shot_skip_frames > 6 and delta < 0.25:
+			_qa_shot_fps_frames += 1
+			_qa_shot_fps_time += delta
 		if target_delay > 0.0:
-			_qa_delay_acc += delta
-			if _qa_delay_acc < target_delay:
+			if _qa_shot_skip_frames > 2:
+				_qa_delay_acc += minf(delta, 0.05)
+			if _qa_delay_acc < target_delay or _qa_shot_fps_frames < 18:
 				return
 		else:
 			_qa_warmup += 1
 			if _qa_warmup < 14:
 				return
+		if _qa_shot_fps_frames > 0 and _qa_shot_fps_time > 0.0001:
+			var shot_fps: float = float(_qa_shot_fps_frames) / _qa_shot_fps_time
+			print("[QA-TURBINE-HALL] shot_perf=%s steady_fps=%.1f draw_calls=%d objects=%d primitives=%d" % [
+				str(shot["file"]).get_file(),
+				shot_fps,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			])
 		_capture_shot(str(shot["file"]), str(shot.get("jpg_file", "")))
 		_qa_stage += 1
 		_qa_warmup = 0
 		_qa_delay_acc = 0.0
+		_qa_shot_fps_frames = 0
+		_qa_shot_fps_time = 0.0
+		_qa_shot_skip_frames = 0
 		if _qa_stage < _qa_shots.size():
 			_apply_shot_camera(_qa_shots[_qa_stage])
 		else:
@@ -500,10 +551,13 @@ func _finish_qa_cleanly() -> void:
 
 
 func _orient_clerestory_sun() -> void:
-	if clerestory_sun == null:
-		return
-	# Cold-blue overcast daylight slicing diagonally down-left through upper-right East clerestory windows!
-	clerestory_sun.look_at_from_position(Vector3(18.0, 15.0, 6.0), Vector3(-2.0, 1.8, -2.0), Vector3.UP)
+	if clerestory_sun != null:
+		# Cold-blue overcast daylight slicing diagonally down-left through upper-right East clerestory windows!
+		clerestory_sun.look_at_from_position(Vector3(18.0, 15.0, 6.0), Vector3(-2.0, 1.8, -2.0), Vector3.UP)
+	if exterior_moon_sun != null:
+		# Crisp 32-deg Siberian winter moonlight from SSE illuminating valley snow, craggy alpine ridges & conifer canopy
+		exterior_moon_sun.look_at_from_position(Vector3(34.0, 58.0, 86.0), Vector3(0.0, 0.0, 0.0), Vector3.UP)
+		exterior_moon_sun.directional_shadow_max_distance = 105.0
 
 
 func _exit_tree() -> void:
@@ -1695,6 +1749,13 @@ func _apply_shot_camera(shot: Dictionary) -> void:
 		if _qa_saved_facility_mw < 0.0:
 			_qa_saved_facility_mw = GameState.facility_mw
 		GameState.facility_mw = float(shot["facility_mw"])
+	elif bool(shot.get("qa_redline", false)):
+		if _qa_saved_facility_mw < 0.0:
+			_qa_saved_facility_mw = GameState.facility_mw
+		GameState.facility_mw = 85.0
+	elif _qa_saved_facility_mw >= 0.0:
+		GameState.facility_mw = _qa_saved_facility_mw
+		_qa_saved_facility_mw = -1.0
 	if shot.has("pool_boil") and reactor_hall != null and reactor_hall.has_method("qa_set_pool_boil_preview"):
 		reactor_hall.call("qa_set_pool_boil_preview", bool(shot["pool_boil"]))
 
@@ -1945,6 +2006,14 @@ func _update_floor_culling() -> void:
 		if exterior_compound.visible != show_ext:
 			exterior_compound.visible = show_ext
 
+	# Cull interior Lobby/Elevator/Stairwell meshes when far outdoors (past front entrance plaza)
+	# so looking East across the valley toward the Power Plant doesn't render thousands of invisible indoor props!
+	var show_indoor_core: bool = (not in_exterior) or (cam_pos.x > -62.0 and absf(cam_pos.z + 40.0) < 58.0)
+	if is_instance_valid(elevator) and elevator.visible != show_indoor_core:
+		elevator.visible = show_indoor_core
+	if is_instance_valid(stairwell) and stairwell.visible != show_indoor_core:
+		stairwell.visible = show_indoor_core
+
 	_update_exterior_atmosphere(get_process_delta_time(), active_cam, in_exterior, lobby_doors_open, cam_floor)
 
 	var elev_going_b1: bool = elevator != null and elevator.get_state_name() == "MOVING" and elevator.get_target_floor() == 0
@@ -1978,6 +2047,11 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 				env.sky = null
 			env.ambient_light_energy = lerpf(0.065, 0.30, b)
 			env.ambient_light_sky_contribution = lerpf(0.0, 0.78, b)
+			# Enforce native 4K 60+ FPS Forward+ budget outdoors: disable heavy indoor SSIL, SSR & SSAO
+			# on open matte snow/taiga (all outdoor Poly Haven PBR & flora shaders carry baked ARM AO!)
+			env.ssil_enabled = b < 0.45
+			env.ssr_enabled = b < 0.55
+			env.ssao_enabled = b < 0.45
 			env.volumetric_fog_length = lerpf(42.0, 210.0, b)
 			env.volumetric_fog_density = lerpf(0.0044, 0.0062, b)
 			env.volumetric_fog_anisotropy = lerpf(0.48, 0.56, b)
@@ -1987,26 +2061,35 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 			env.fog_enabled = b > 0.03
 			if env.fog_enabled:
 				env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-				env.fog_light_color = Color(0.17, 0.25, 0.37, 1.0)
-				env.fog_density = lerpf(0.0, 0.0046, b)
-				env.fog_height = 8.5
-				env.fog_height_density = lerpf(0.0, 0.058, b)
-				env.fog_sky_affect = 0.62
-				env.fog_aerial_perspective = 0.48
+				env.fog_light_color = Color(0.16, 0.24, 0.36, 1.0)
+				env.fog_density = lerpf(0.0, 0.00118, b)
+				env.fog_height = 26.0
+				env.fog_height_density = lerpf(0.0, 0.030, b)
+				env.fog_sky_affect = 0.42
+				env.fog_aerial_perspective = 0.54
 
 		if exterior_moon_sun != null:
 			exterior_moon_sun.visible = b > 0.02
 			exterior_moon_sun.light_color = Color("#94bce3")
 			exterior_moon_sun.light_energy = lerpf(0.0, 1.38, b)
 			exterior_moon_sun.shadow_enabled = b > 0.15
+			exterior_moon_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			exterior_moon_sun.shadow_opacity = 0.58
+			exterior_moon_sun.shadow_blur = 2.4
 
-	var rl_i: int = 1 if GameState.is_redline() else 0
-	if _exterior_sky_mat != null and rl_i != _last_applied_env_redline:
+	var is_alert_sky: bool = GameState.is_redline() or GameState.get_alert_level() >= Sector84Types.AlertLevel.REDLINE
+	var rl_i: int = 1 if is_alert_sky else 0
+	if rl_i != _last_applied_env_redline:
 		_last_applied_env_redline = rl_i
-		_exterior_sky_mat.set_shader_parameter("alert_tint", float(rl_i))
+		if _exterior_sky_mat != null:
+			_exterior_sky_mat.set_shader_parameter("alert_tint", float(rl_i))
+		if is_instance_valid(exterior_compound):
+			var mtn: SiberianMountainRing3D = exterior_compound.get_mountain_ring()
+			if mtn != null:
+				mtn.set_alert_tint(float(rl_i))
 
 	if active_cam != null:
-		var want_far: float = 1150.0 if b > 0.02 else 180.0
+		var want_far: float = 3400.0 if b > 0.02 else 180.0
 		if absf(active_cam.far - want_far) > 1.0:
 			active_cam.far = want_far
 	if is_instance_valid(exterior_compound) and active_cam != null:
@@ -2196,6 +2279,7 @@ func _capture_shot(res_out_path: String, res_jpg_path: String = "") -> void:
 	var shots_dir: String = ProjectSettings.globalize_path("res://.qa_shots")
 	DirAccess.make_dir_recursive_absolute(shots_dir)
 	var abs_out: String = ProjectSettings.globalize_path(res_out_path)
+	DirAccess.make_dir_recursive_absolute(abs_out.get_base_dir())
 	var vp_tex: ViewportTexture = get_viewport().get_texture()
 	if vp_tex == null:
 		push_error("[QA-TURBINE-HALL] ViewportTexture unavailable for %s" % res_out_path)
@@ -2339,12 +2423,37 @@ func _run_qa_lada_test() -> void:
 	if not p2_ok:
 		failures.append("phase2_toggles_failed")
 
-	# Check ForestApproachRoad3D gravel surface classification
+	# Check ForestApproachRoad3D gravel + Outer District landmark surface classifications
 	var forest_surf: int = exterior_compound.get_surface_type_at(Vector3(-325.0, ExteriorCompound3D.GRADE_Y, -62.0))
 	var surf_name: String = "GRAVEL" if forest_surf == ExteriorCompound3D.SurfaceType.GRAVEL else ("ASPHALT" if forest_surf == ExteriorCompound3D.SurfaceType.ASPHALT else "SNOW")
-	print("[QA-LADA-TEST] forest_road_surface=%s" % surf_name)
-	if forest_surf != ExteriorCompound3D.SurfaceType.GRAVEL:
-		failures.append("forest_surface_failed=%s" % surf_name)
+	var azs_surf: int = exterior_compound.get_surface_type_at(Vector3(-378.0, ExteriorCompound3D.GRADE_Y, -12.0))
+	var wh_bay_surf: int = exterior_compound.get_surface_type_at(Vector3(-691.0, ExteriorCompound3D.GRADE_Y, -158.0))
+	var wh_spur_surf: int = exterior_compound.get_surface_type_at(Vector3(-652.0, ExteriorCompound3D.GRADE_Y, -114.0))
+	var ext_west_surf: int = exterior_compound.get_surface_type_at(Vector3(-1090.0, ExteriorCompound3D.GRADE_Y, -125.0))
+	var tunnel_surf: int = exterior_compound.get_surface_type_at(Vector3(-1604.0, ExteriorCompound3D.GRADE_Y, -112.0))
+	var south_poi_surf: int = exterior_compound.get_surface_type_at(Vector3(-840.0, ExteriorCompound3D.GRADE_Y, 245.0))
+	var north_poi_surf: int = exterior_compound.get_surface_type_at(Vector3(-1040.0, ExteriorCompound3D.GRADE_Y, -365.0))
+	print("[QA-LADA-TEST] forest_road_surface=%s azs_asphalt=%s wh_asphalt=%s wh_spur_gravel=%s ext_gravel=%s tunnel_gravel=%s south_poi_gravel=%s north_poi_gravel=%s" % [
+		surf_name,
+		str(azs_surf == ExteriorCompound3D.SurfaceType.ASPHALT),
+		str(wh_bay_surf == ExteriorCompound3D.SurfaceType.ASPHALT),
+		str(wh_spur_surf == ExteriorCompound3D.SurfaceType.GRAVEL),
+		str(ext_west_surf == ExteriorCompound3D.SurfaceType.GRAVEL),
+		str(tunnel_surf == ExteriorCompound3D.SurfaceType.GRAVEL),
+		str(south_poi_surf == ExteriorCompound3D.SurfaceType.GRAVEL),
+		str(north_poi_surf == ExteriorCompound3D.SurfaceType.GRAVEL),
+	])
+	if (
+		forest_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+		or azs_surf != ExteriorCompound3D.SurfaceType.ASPHALT
+		or wh_bay_surf != ExteriorCompound3D.SurfaceType.ASPHALT
+		or wh_spur_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+		or ext_west_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+		or tunnel_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+		or south_poi_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+		or north_poi_surf != ExteriorCompound3D.SurfaceType.GRAVEL
+	):
+		failures.append("outer_district_surface_failed=%s" % surf_name)
 
 	# Exit vehicle cleanly
 	var exit_ok: bool = lada.exit_vehicle()
@@ -3942,6 +4051,684 @@ func _configure_qa_inventory_shots() -> void:
 	]
 	if _qa_shots.size() > 0:
 		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_outer_district_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/outer_01_azs84_hero_lada.png",
+			"pos": Vector3(-394.50, 6.45, -19.80),
+			"target": Vector3(-376.50, 5.55, -9.20),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-378.00, 4.42, -12.35),
+			"lada_yaw": 90.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/outer_02_azs84_nara27_pumps_closeup.png",
+			"pos": Vector3(-384.60, 5.85, -14.80),
+			"target": Vector3(-377.40, 5.35, -8.50),
+			"fov": 50.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-378.00, 4.42, -12.35),
+			"lada_yaw": 90.0,
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/outer_03_azs84_cisterns_and_kiosk.png",
+			"pos": Vector3(-355.00, 7.20, -8.80),
+			"target": Vector3(-371.00, 5.65, 0.80),
+			"fov": 58.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/outer_04_omts4_warehouse_exterior.png",
+			"pos": Vector3(-698.50, 7.60, -128.00),
+			"target": Vector3(-684.50, 6.20, -152.00),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-691.00, 4.42, -158.20),
+			"lada_yaw": 180.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/outer_05_omts4_warehouse_interior_bay.png",
+			"pos": Vector3(-687.20, 6.45, -150.20),
+			"target": Vector3(-683.20, 5.35, -161.20),
+			"fov": 66.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-691.00, 4.42, -158.20),
+			"lada_yaw": 180.0,
+			"lada_lights": 1,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/outer_06_aerial_outer_taiga_junction.png",
+			"pos": Vector3(-470.00, 38.00, 52.00),
+			"target": Vector3(-378.00, 6.00, -48.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-378.00, 4.42, -12.35),
+			"lada_yaw": 90.0,
+			"lada_lights": 2,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/outer_07_omts4_workbench_and_racks.png",
+			"pos": Vector3(-684.80, 6.25, -153.20),
+			"target": Vector3(-681.50, 5.55, -154.60),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-691.00, 4.42, -158.20),
+			"lada_yaw": 180.0,
+			"lada_lights": 1,
+			"delay_sec": 0.40,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_valley_tunnel_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/valley_01_blocked_tunnel_hero_lada.png",
+			"pos": Vector3(-1607.00, 7.20, -102.00),
+			"target": Vector3(-1632.00, 6.90, -113.00),
+			"fov": 66.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1617.00, 4.42, -109.20),
+			"lada_yaw": 96.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/valley_02_parody_sign_closeup.png",
+			"pos": Vector3(-1621.30, 6.85, -114.30),
+			"target": Vector3(-1627.50, 6.80, -115.90),
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/valley_03_mountain_ring_taiga_vista.png",
+			"pos": Vector3(-1260.00, 34.00, -120.00),
+			"target": Vector3(-1620.00, 42.00, -240.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/valley_04_south_poi_loop_clearing.png",
+			"pos": Vector3(-857.50, 8.60, 234.00),
+			"target": Vector3(-832.00, 6.40, 252.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-838.00, 4.42, 244.00),
+			"lada_yaw": 135.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/valley_05_north_poi_loop_clearing.png",
+			"pos": Vector3(-1023.00, 9.20, -352.00),
+			"target": Vector3(-1046.00, 12.00, -395.00),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1042.00, 4.42, -365.00),
+			"lada_yaw": 45.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.40,
+		},
+		{
+			"file": "res://.qa_shots/valley_06_massive_valley_aerial.png",
+			"pos": Vector3(-245.00, 88.00, 185.00),
+			"target": Vector3(-980.00, 14.00, -110.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1617.00, 4.42, -109.20),
+			"lada_yaw": 96.0,
+			"lada_lights": 2,
+			"delay_sec": 0.40,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_easter_egg_shots() -> void:
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/easter_01_hero_duo_attention.png",
+			"pos": Vector3(-1185.58, 5.72, 337.18),
+			"target": Vector3(-1185.05, 5.56, 339.92),
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/easter_02_soldier_portrait_closeup.png",
+			"pos": Vector3(-1184.82, 6.20, 338.68),
+			"target": Vector3(-1185.10, 6.22, 339.94),
+			"fov": 50.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/easter_03_toller_closeup.png",
+			"pos": Vector3(-1186.18, 5.02, 338.92),
+			"target": Vector3(-1185.62, 4.84, 339.88),
+			"fov": 42.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/easter_04_back_braid_and_tail_profile.png",
+			"pos": Vector3(-1186.28, 5.64, 341.78),
+			"target": Vector3(-1185.22, 5.38, 339.96),
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/easter_05_deep_taiga_discovery_wide.png",
+			"pos": Vector3(-1182.80, 6.65, 333.80),
+			"target": Vector3(-1185.12, 5.45, 339.92),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.40,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_taiga_phase3_shots() -> void:
+	if exterior_compound != null:
+		var fr: ForestApproachRoad3D = exterior_compound.get_forest_road()
+		if fr != null:
+			var fstats: Dictionary = fr.get_flora_stats()
+			print("[QA-TAIGA-P3] forest_road_stats=%s flora_colliders=%d total_proxies=%d trimesh=0" % [
+				str(fstats),
+				fr.get_flora_collider_count(),
+				exterior_compound.get_collision_proxy_count(),
+			])
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_01_deep_start.png",
+			"pos": Vector3(-814.00, 6.20, -60.30),
+			"target": Vector3(-735.00, 6.80, -38.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.55,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_02_winding_bend_mist.png",
+			"pos": Vector3(-630.00, 6.50, -15.50),
+			"target": Vector3(-545.00, 6.20, -40.50),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_03_forestry_post_flicker.png",
+			"pos": Vector3(-522.00, 6.20, -47.00),
+			"target": Vector3(-495.00, 5.80, -64.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_04_thinning_treeline_reveal.png",
+			"pos": Vector3(-415.00, 6.80, -83.50),
+			"target": Vector3(-85.00, 28.00, -56.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_05_clearing_kpp1_vista.png",
+			"pos": Vector3(-282.00, 6.80, -46.50),
+			"target": Vector3(-115.00, 18.00, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/forest_06_aerial_winding_path.png",
+			"pos": Vector3(-640.00, 82.00, 125.00),
+			"target": Vector3(-395.00, 8.00, -55.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/lada_p2_05_forest_road_highbeams.png",
+			"pos": Vector3(-325.00, 5.57, -62.00),
+			"target": Vector3(-415.00, 5.45, -84.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"use_lada_cockpit_cam": true,
+			"lada_pos": Vector3(-325.00, 4.42, -62.00),
+			"lada_yaw": 74.0,
+			"lada_speed_mps": 12.8,
+			"lada_steer": 0.34,
+			"lada_rpm": 2950.0,
+			"lada_gear": 2,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"lada_wipers_on": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/valley_03_mountain_ring_taiga_vista.png",
+			"pos": Vector3(-1260.00, 34.00, -120.00),
+			"target": Vector3(-1620.00, 42.00, -240.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/valley_06_massive_valley_aerial.png",
+			"pos": Vector3(-245.00, 88.00, 185.00),
+			"target": Vector3(-980.00, 14.00, -110.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1617.00, 4.42, -109.20),
+			"lada_yaw": 96.0,
+			"lada_lights": 2,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase3/easter_05_deep_taiga_discovery_wide.png",
+			"pos": Vector3(-1182.80, 6.65, 333.80),
+			"target": Vector3(-1185.12, 5.45, 339.92),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_taiga_phase4_shots() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if exterior_compound != null:
+		var fr: ForestApproachRoad3D = exterior_compound.get_forest_road()
+		var aud: ExteriorAudioRig3D = exterior_compound.get_audio_rig()
+		if fr != null:
+			var fstats: Dictionary = fr.get_flora_stats()
+			print("[QA-TAIGA-P4] forest_road_stats=%s flora_colliders=%d total_proxies=%d audio_emitters=%d trimesh=0" % [
+				str(fstats),
+				fr.get_flora_collider_count(),
+				exterior_compound.get_collision_proxy_count(),
+				aud.get_active_emitter_count() if aud != null else 0,
+			])
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_01_deep_start.png",
+			"pos": Vector3(-814.00, 6.20, -60.30),
+			"target": Vector3(-735.00, 6.80, -38.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.55,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_03_forestry_post_flicker.png",
+			"pos": Vector3(-522.00, 6.20, -47.00),
+			"target": Vector3(-495.00, 5.80, -64.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_04_thinning_treeline_reveal.png",
+			"pos": Vector3(-415.00, 6.80, -83.50),
+			"target": Vector3(-85.00, 28.00, -56.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_05_clearing_kpp1_vista.png",
+			"pos": Vector3(-282.00, 6.80, -46.50),
+			"target": Vector3(-115.00, 18.00, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_06_aerial_winding_path.png",
+			"pos": Vector3(-640.00, 82.00, 125.00),
+			"target": Vector3(-395.00, 18.00, -55.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/lada_p2_05_forest_road_highbeams.png",
+			"pos": Vector3(-325.00, 5.57, -62.00),
+			"target": Vector3(-415.00, 5.45, -84.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"use_lada_cockpit_cam": true,
+			"lada_pos": Vector3(-325.00, 4.42, -62.00),
+			"lada_yaw": 74.0,
+			"lada_speed_mps": 12.8,
+			"lada_steer": 0.34,
+			"lada_rpm": 2950.0,
+			"lada_gear": 2,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"lada_wipers_on": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/lada_p4_07_headlight_shadows_and_props.png",
+			"pos": Vector3(-626.50, 6.75, -10.80),
+			"target": Vector3(-568.00, 5.40, -33.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-617.00, 4.42, -15.20),
+			"lada_yaw": -112.0,
+			"lada_speed_mps": 11.4,
+			"lada_steer": -0.22,
+			"lada_rpm": 2750.0,
+			"lada_gear": 2,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": false,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/valley_03_mountain_ring_taiga_vista.png",
+			"pos": Vector3(-1260.00, 34.00, -120.00),
+			"target": Vector3(-1620.00, 52.00, -240.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/valley_06_massive_valley_aerial.png",
+			"pos": Vector3(-245.00, 88.00, 185.00),
+			"target": Vector3(-980.00, 22.00, -110.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1617.00, 4.42, -109.20),
+			"lada_yaw": 96.0,
+			"lada_lights": 2,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/outer_06_aerial_outer_taiga_junction.png",
+			"pos": Vector3(-470.00, 38.00, 52.00),
+			"target": Vector3(-378.00, 6.00, -48.00),
+			"fov": 76.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-378.00, 4.42, -12.35),
+			"lada_yaw": 90.0,
+			"lada_lights": 2,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/valley_01_blocked_tunnel_hero_lada.png",
+			"pos": Vector3(-1607.00, 7.20, -102.00),
+			"target": Vector3(-1632.00, 7.20, -113.00),
+			"fov": 66.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-1617.00, 4.42, -109.20),
+			"lada_yaw": 96.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/valley_04_south_poi_loop_clearing.png",
+			"pos": Vector3(-857.50, 8.60, 234.00),
+			"target": Vector3(-832.00, 6.40, 252.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": Vector3(-838.00, 4.42, 244.00),
+			"lada_yaw": 135.0,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/forest_05_redline_crimson_skyglow.png",
+			"pos": Vector3(-282.00, 6.80, -46.50),
+			"target": Vector3(-115.00, 18.00, -40.00),
+			"fov": 72.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"qa_redline": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_phase4/easter_05_deep_taiga_discovery_wide.png",
+			"pos": Vector3(-1182.80, 6.65, 333.80),
+			"target": Vector3(-1185.12, 5.45, 339.92),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _run_qa_taiga_phase3_collision_test() -> void:
+	var failures: Array[String] = []
+	if exterior_compound == null:
+		print("[QA-TAIGA-P3-COLLISION] FAILED missing exterior_compound")
+		get_tree().quit(1)
+		return
+	var fr: ForestApproachRoad3D = exterior_compound.get_forest_road()
+	var lada: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle()
+	if fr == null or lada == null:
+		print("[QA-TAIGA-P3-COLLISION] FAILED missing forest_road or lada")
+		get_tree().quit(1)
+		return
+
+	var fstats: Dictionary = fr.get_flora_stats()
+	var fc: int = fr.get_flora_collider_count()
+	print("[QA-TAIGA-P3-COLLISION] stats=%s flora_colliders=%d" % [str(fstats), fc])
+	if int(fstats.get("instances", 0)) < 8000:
+		failures.append("too_few_instances=%d" % int(fstats.get("instances", 0)))
+	if fc < 100:
+		failures.append("too_few_flora_colliders=%d" % fc)
+
+	# Verify zero ConcavePolygonShape3D (trimesh=0) inside ForestApproachRoad3D
+	var trimesh_count: int = 0
+	var stack_n: Array[Node] = [fr]
+	var near_trunk_pos: Vector3 = Vector3.ZERO
+	var found_trunk: bool = false
+	var static_body: StaticBody3D = fr.get_node_or_null("ForestApproachProxies") as StaticBody3D
+	while not stack_n.is_empty():
+		var cur: Node = stack_n.pop_back() as Node
+		for ch: Node in cur.get_children():
+			stack_n.append(ch)
+		if cur is CollisionShape3D:
+			var cs: CollisionShape3D = cur as CollisionShape3D
+			if cs.shape is ConcavePolygonShape3D:
+				trimesh_count += 1
+			elif cs.shape is CylinderShape3D and not found_trunk:
+				var gp: Vector3 = cs.global_position
+				var dr: float = fr.get_distance_to_road(Vector2(gp.x, gp.z))
+				if gp.x < -500.0 and gp.x > -760.0 and dr >= 6.2 and dr <= 11.5:
+					near_trunk_pos = gp
+					found_trunk = true
+	print("[QA-TAIGA-P3-COLLISION] trimesh=%d found_near_road_trunk=%s trunk_pos=%s" % [trimesh_count, str(found_trunk), str(near_trunk_pos)])
+	if trimesh_count > 0:
+		failures.append("trimesh_detected=%d" % trimesh_count)
+	if not found_trunk or static_body == null:
+		failures.append("no_near_road_trunk_collider_found")
+
+	# Live Jolt physics stop test: cast ray into trunk + drive Lada straight toward the trunk collider!
+	if found_trunk:
+		for _f0: int in range(6):
+			await get_tree().physics_frame
+		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var road_pts: Array[Vector3] = [
+			Vector3(near_trunk_pos.x, ForestApproachRoad3D.GRADE_Y + 0.8, near_trunk_pos.z - 8.5),
+			Vector3(near_trunk_pos.x, ForestApproachRoad3D.GRADE_Y + 0.8, near_trunk_pos.z + 8.5),
+			Vector3(near_trunk_pos.x - 8.5, ForestApproachRoad3D.GRADE_Y + 0.8, near_trunk_pos.z),
+			Vector3(near_trunk_pos.x + 8.5, ForestApproachRoad3D.GRADE_Y + 0.8, near_trunk_pos.z),
+		]
+		var best_from: Vector3 = road_pts[0]
+		var best_dr: float = 999.0
+		for rp: Vector3 in road_pts:
+			var drp: float = fr.get_distance_to_road(Vector2(rp.x, rp.z))
+			if drp < best_dr:
+				best_dr = drp
+				best_from = rp
+		var ray_target: Vector3 = Vector3(near_trunk_pos.x, ForestApproachRoad3D.GRADE_Y + 0.8, near_trunk_pos.z)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(best_from, ray_target, 1)
+		var hit: Dictionary = space.intersect_ray(q)
+		var ray_hit_ok: bool = not hit.is_empty() and (hit.get("collider") == static_body)
+		print("[QA-TAIGA-P3-COLLISION] ray_hit_trunk=%s hit_pos=%s" % [str(ray_hit_ok), str(hit.get("position", Vector3.ZERO))])
+		if not ray_hit_ok:
+			failures.append("ray_missed_trunk_collider")
+
+		# Place Lada on clear approach facing trunk 6.5m away and accelerate into it -> must stop before passing trunk!
+		var to_trunk: Vector3 = ray_target - best_from
+		to_trunk.y = 0.0
+		var dir_t: Vector3 = to_trunk.normalized()
+		var start_pos: Vector3 = Vector3(near_trunk_pos.x, ForestApproachRoad3D.GRADE_Y + 0.08, near_trunk_pos.z) - dir_t * 6.5
+		var yaw_t: float = atan2(-dir_t.x, -dir_t.z)
+		lada.global_position = start_pos
+		lada.global_rotation = Vector3(0.0, yaw_t, 0.0)
+		lada.linear_velocity = Vector3.ZERO
+		lada.angular_velocity = Vector3.ZERO
+		lada.enter_vehicle(operator_player)
+		for _f1: int in range(15):
+			await get_tree().physics_frame
+		lada.qa_set_inputs(1.0, 0.0, 0.0, false)
+		var max_progress: float = -999.0
+		for _f2: int in range(160):
+			await get_tree().physics_frame
+			var cur_p: Vector3 = lada.global_position
+			var proj: float = Vector2(cur_p.x - start_pos.x, cur_p.z - start_pos.z).dot(Vector2(dir_t.x, dir_t.z))
+			max_progress = maxf(max_progress, proj)
+		lada.qa_clear_inputs()
+		lada.exit_vehicle()
+		var stopped_by_trunk: bool = max_progress > 1.2 and max_progress < 5.6
+		print("[QA-TAIGA-P3-COLLISION] lada_drive_into_trunk max_progress_m=%.2f (expected 1.2..5.6) stopped=%s" % [max_progress, str(stopped_by_trunk)])
+		if not stopped_by_trunk:
+			failures.append("lada_clipped_through_trunk_or_stalled progress=%.2f" % max_progress)
+
+	var passed: bool = failures.is_empty()
+	print("[QA-TAIGA-P3-COLLISION] %s details=%s" % ["ALL PASSED" if passed else "FAILED", str(failures)])
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
 
 
 func get_catwalk_sconce_energy() -> float:

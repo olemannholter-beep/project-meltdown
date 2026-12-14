@@ -68,12 +68,25 @@ void fragment() {
 		puddle_mask = smoothstep(0.56, 0.74, wet_n + tire_wear * 0.14) * (1.0 - snow_mask) * road_wetness;
 	}
 
-	vec2 uv_sn_mac = v_world_pos.xz / 13.5;
-	vec2 uv_sn_mic = v_world_pos.xz / 3.2 + vec2(0.19, 0.43);
-	vec3 sn_alb = mix(texture(snow_albedo_tex, uv_sn_mac).rgb, texture(snow_albedo_tex, uv_sn_mic).rgb, 0.48);
-	vec3 sn_arm = mix(texture(snow_arm_tex, uv_sn_mac).rgb, texture(snow_arm_tex, uv_sn_mic).rgb, 0.5);
-	vec2 sna = texture(snow_normal_tex, uv_sn_mac).xy * 2.0 - 1.0;
-	vec2 snb = texture(snow_normal_tex, uv_sn_mic).xy * 2.0 - 1.0;
+	mat2 rot37 = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));
+	mat2 inv_rot37 = mat2(vec2(0.7986355, -0.6018150), vec2(0.6018150, 0.7986355));
+	mat2 rot71 = mat2(vec2(0.3255682, 0.9455186), vec2(-0.9455186, 0.3255682));
+	mat2 inv_rot71 = mat2(vec2(0.3255682, -0.9455186), vec2(0.9455186, 0.3255682));
+	mat2 rot_m19 = mat2(vec2(0.9455186, -0.3255682), vec2(0.3255682, 0.9455186));
+	mat2 inv_rot_m19 = mat2(vec2(0.9455186, 0.3255682), vec2(-0.3255682, 0.9455186));
+	vec4 sn_warp = texture(noise_tex, (rot37 * v_world_pos.xz) * 0.0052 + vec2(0.17, -0.31));
+	vec2 sn_warp_v = (sn_warp.rg - 0.5) * 0.32 + (n_lo.ba - 0.5) * 0.14;
+	vec2 uv_sn_mac = (rot37 * v_world_pos.xz) / 15.5 + sn_warp_v;
+	vec2 uv_sn_ultra = (rot71 * v_world_pos.xz) / 37.975 - sn_warp_v * 0.65 + vec2(0.37, 0.19);
+	vec2 uv_sn_mic = (rot_m19 * v_world_pos.xz) / 3.4 + (n_lo.rg - 0.5) * 0.12 + vec2(0.19, 0.43);
+	float sn_mac_b = smoothstep(0.22, 0.78, sn_warp.b * 0.58 + n_lo.r * 0.42);
+	float sn_mic_b = mix(0.30, 0.52, n_lo.g);
+	vec3 sn_alb_mac = mix(texture(snow_albedo_tex, uv_sn_mac).rgb, texture(snow_albedo_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
+	vec3 sn_alb = mix(sn_alb_mac, texture(snow_albedo_tex, uv_sn_mic).rgb, sn_mic_b);
+	vec3 sn_arm_mac = mix(texture(snow_arm_tex, uv_sn_mac).rgb, texture(snow_arm_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
+	vec3 sn_arm = mix(sn_arm_mac, texture(snow_arm_tex, uv_sn_mic).rgb, sn_mic_b);
+	vec2 sna = mix(inv_rot37 * (texture(snow_normal_tex, uv_sn_mac).xy * 2.0 - 1.0), inv_rot71 * (texture(snow_normal_tex, uv_sn_ultra).xy * 2.0 - 1.0), sn_mac_b * 0.55);
+	vec2 snb = inv_rot_m19 * (texture(snow_normal_tex, uv_sn_mic).xy * 2.0 - 1.0);
 	vec2 sn_xy = sna * 0.90 + snb * 0.65;
 	vec3 sn_n = normalize(vec3(sn_xy, sqrt(max(1.0 - dot(sn_xy, sn_xy), 0.02)))) * 0.5 + 0.5;
 

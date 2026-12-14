@@ -368,20 +368,28 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	mirror_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cockpit_root.add_child(mirror_quad)
 
-	# --- 8. Twin Halogen SpotLight3D Headlights + Rear Tail Glow + Exhaust ---
+	# --- 8. Twin Halogen SpotLight3D Headlights (Real-Time Trunk Shadow Casters) + Rear Tail Glow + Exhaust ---
 	var headlight_spots: Array[SpotLight3D] = []
 	for lx: float in [-0.55, 0.55]:
 		var sp: SpotLight3D = SpotLight3D.new()
 		sp.name = "LadaHeadlightSpot_%s" % ("L" if lx < 0.0 else "R")
-		sp.position = Vector3(lx, 0.645, -2.08)
+		sp.position = Vector3(lx, 0.69, -2.26)
 		sp.rotation_degrees = Vector3(-4.0, 0.0, 0.0)
 		sp.light_color = Color("#fff0c4")
 		sp.light_energy = 0.0
-		sp.light_volumetric_fog_energy = 1.65
-		sp.spot_range = 52.0
+		sp.light_volumetric_fog_energy = 2.40
+		sp.spot_range = 56.0
 		sp.spot_angle = 44.0
-		sp.spot_attenuation = 1.25
+		sp.spot_attenuation = 1.20
 		sp.shadow_enabled = false
+		sp.shadow_bias = 0.09
+		sp.shadow_normal_bias = 1.45
+		sp.shadow_blur = 1.55
+		sp.shadow_opacity = 0.92
+		sp.distance_fade_enabled = true
+		sp.distance_fade_begin = 92.0
+		sp.distance_fade_shadow = 55.0
+		sp.distance_fade_length = 24.0
 		sp.visible = false
 		visual_root.add_child(sp)
 		headlight_spots.append(sp)

@@ -61,20 +61,11 @@ const PATH_MONOLITH_SHADER: String = "res://modules/exterior/shaders/rbmk_monoli
 const PATH_WINDOW_SHADER: String = "res://modules/exterior/shaders/rbmk_industrial_window.gdshader"
 const PATH_MOSAIC_SHADER: String = "res://modules/exterior/shaders/soviet_mosaic_mural.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
-const PATH_FOLIAGE_SHADER: String = "res://modules/exterior/shaders/siberian_pine_foliage.gdshader"
 const PATH_NOISE_TEX: String = "res://modules/turbine_hall/materials/wet_floor_puddle_noise_512.png"
 
 const PATH_SNOW2_DIFF: String = "res://assets/materials/polyhaven/snow_02/snow_02_diff_2k.png"
 const PATH_SNOW2_NOR: String = "res://assets/materials/polyhaven/snow_02/snow_02_nor_gl_2k.png"
 const PATH_SNOW2_ARM: String = "res://assets/materials/polyhaven/snow_02/snow_02_arm_2k.png"
-const PATH_BARK_DIFF: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_diff_2k.png"
-const PATH_BARK_NOR: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_nor_gl_2k.png"
-const PATH_BARK_ARM: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_arm_2k.png"
-const PATH_BOUGH_DIFF: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_albedo.png"
-const PATH_BOUGH_NOR: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_nor_gl.png"
-const PATH_BOUGH_ARM: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_arm.png"
-const PATH_PINE_TALL_GLB: String = "res://assets/models/exterior/siberian_pine_tall.glb"
-const PATH_PINE_DENSE_GLB: String = "res://assets/models/exterior/siberian_pine_dense.glb"
 
 const PATH_DIRTY_DIFF: String = "res://assets/materials/polyhaven/dirty_concrete/dirty_concrete_diff_2k.png"
 const PATH_DIRTY_NOR: String = "res://assets/materials/polyhaven/dirty_concrete/dirty_concrete_nor_gl_2k.png"
@@ -134,11 +125,6 @@ var _mat_searchlight_beam: ShaderMaterial
 var _mat_sodium_cone: ShaderMaterial
 var _mat_headlight_cone: ShaderMaterial
 var _mat_glass_window: StandardMaterial3D
-var _mat_pine_foliage: StandardMaterial3D
-var _mat_pine_snow: StandardMaterial3D
-var _mat_pine_trunk: StandardMaterial3D
-var _mat_pine_foliage_sh: ShaderMaterial
-var _mat_pine_bark_pbr: StandardMaterial3D
 var _mat_atomgrad_block: StandardMaterial3D
 var _mat_atomgrad_win: StandardMaterial3D
 var _mat_sign_crimson: StandardMaterial3D
@@ -177,8 +163,14 @@ var _last_facility_mw: float = 40.0
 var _vfx_rig: ExteriorVFXRig3D = null
 var _audio_rig: ExteriorAudioRig3D = null
 var _forest_road: ForestApproachRoad3D = null
+var _gas_station: SovietGasStation3D = null
+var _warehouse: SovietWarehouse3D = null
+var _mountain_ring: SiberianMountainRing3D = null
+var _blocked_tunnel: SovietBlockedTunnel3D = null
+var _forest_easter_egg: SovietForestEasterEgg3D = null
 var _lada_vehicle: Lada2106Vehicle3D = null
 var _mat_basin_water: StandardMaterial3D = null
+var _flora_catalog: TaigaFloraV1Catalog = null
 
 
 func _ready() -> void:
@@ -246,7 +238,15 @@ func _exit_tree() -> void:
 	_vfx_rig = null
 	_audio_rig = null
 	_forest_road = null
+	_gas_station = null
+	_warehouse = null
+	_mountain_ring = null
+	_blocked_tunnel = null
+	_forest_easter_egg = null
 	_lada_vehicle = null
+	if _flora_catalog != null:
+		_flora_catalog.dispose()
+		_flora_catalog = null
 	_mat_basin_water = null
 	_mat_ground = null
 	_mat_precast = null
@@ -289,16 +289,6 @@ func _exit_tree() -> void:
 	_mat_sodium_cone = null
 	_mat_headlight_cone = null
 	_mat_glass_window = null
-	_mat_pine_foliage = null
-	_mat_pine_snow = null
-	_mat_pine_trunk = null
-	_mat_pine_foliage_sh = null
-	if _mat_pine_bark_pbr != null:
-		_mat_pine_bark_pbr.albedo_texture = null
-		_mat_pine_bark_pbr.normal_texture = null
-		_mat_pine_bark_pbr.ao_texture = null
-		_mat_pine_bark_pbr.roughness_texture = null
-	_mat_pine_bark_pbr = null
 	_mat_atomgrad_block = null
 	_mat_atomgrad_win = null
 	_mat_sign_crimson = null
@@ -340,6 +330,26 @@ func get_forest_road() -> ForestApproachRoad3D:
 	return _forest_road
 
 
+func get_gas_station() -> SovietGasStation3D:
+	return _gas_station
+
+
+func get_warehouse() -> SovietWarehouse3D:
+	return _warehouse
+
+
+func get_mountain_ring() -> SiberianMountainRing3D:
+	return _mountain_ring
+
+
+func get_blocked_tunnel() -> SovietBlockedTunnel3D:
+	return _blocked_tunnel
+
+
+func get_forest_easter_egg() -> SovietForestEasterEgg3D:
+	return _forest_easter_egg
+
+
 func get_lada_vehicle() -> Lada2106Vehicle3D:
 	return _lada_vehicle
 
@@ -349,11 +359,18 @@ func get_surface_type_at(world_pos: Vector3) -> int:
 		(world_pos.x >= -201.0 and world_pos.x <= -20.0 and world_pos.z >= -45.5 and world_pos.z <= -34.5)
 		or (world_pos.x >= -35.8 and world_pos.x <= -24.2 and world_pos.z >= -139.0 and world_pos.z <= -44.0)
 		or (world_pos.x >= -42.0 and world_pos.x <= -21.0 and world_pos.z >= -52.0 and world_pos.z <= -28.0)
+		or (world_pos.x >= -400.0 and world_pos.x <= -356.0 and world_pos.z >= -25.0 and world_pos.z <= 5.0)
+		or (world_pos.x >= -708.0 and world_pos.x <= -662.0 and world_pos.z >= -169.0 and world_pos.z <= -135.0)
 	):
 		return SurfaceType.ASPHALT
-	if world_pos.x >= -150.0 and world_pos.x <= -82.0 and world_pos.z >= -133.0 and world_pos.z <= -83.0:
+	if (
+		(world_pos.x >= -150.0 and world_pos.x <= -82.0 and world_pos.z >= -133.0 and world_pos.z <= -83.0)
+		or (absf(world_pos.x - ForestApproachRoad3D.SOUTH_POI_CENTER.x) <= 20.0 and absf(world_pos.z - ForestApproachRoad3D.SOUTH_POI_CENTER.z) <= 16.0)
+		or (absf(world_pos.x - ForestApproachRoad3D.NORTH_POI_CENTER.x) <= 20.0 and absf(world_pos.z - ForestApproachRoad3D.NORTH_POI_CENTER.z) <= 16.0)
+		or Vector2(world_pos.x, world_pos.z).distance_to(Vector2(ForestApproachRoad3D.TURNAROUND_CENTER.x, ForestApproachRoad3D.TURNAROUND_CENTER.z)) <= 16.0
+	):
 		return SurfaceType.GRAVEL
-	if is_instance_valid(_forest_road) and _forest_road.get_distance_to_road(Vector2(world_pos.x, world_pos.z)) <= 6.0:
+	if is_instance_valid(_forest_road) and _forest_road.get_distance_to_road(Vector2(world_pos.x, world_pos.z)) <= 6.2:
 		return SurfaceType.GRAVEL
 	return SurfaceType.SNOW
 
@@ -364,9 +381,17 @@ func update_exterior_runtime(cam_pos: Vector3, env_blend: float, facility_mw: fl
 	if is_instance_valid(_vfx_rig):
 		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta)
 	if is_instance_valid(_audio_rig):
-		_audio_rig.update_audio(env_blend, facility_mw, is_alert, delta)
+		_audio_rig.update_audio(env_blend, facility_mw, is_alert, delta, cam_pos)
 	if is_instance_valid(_forest_road):
 		_forest_road.update_runtime(facility_mw, is_alert, delta)
+	if is_instance_valid(_gas_station):
+		_gas_station.update_runtime(facility_mw, delta)
+	if is_instance_valid(_warehouse):
+		_warehouse.update_runtime(facility_mw, delta)
+	if is_instance_valid(_blocked_tunnel):
+		_blocked_tunnel.update_runtime(facility_mw, delta)
+	if is_instance_valid(_forest_easter_egg):
+		_forest_easter_egg.update_runtime(delta)
 
 
 func update_power_and_alarm(facility_mw: float, is_redline: bool, _delta: float) -> void:
@@ -436,7 +461,20 @@ func update_power_and_alarm(facility_mw: float, is_redline: bool, _delta: float)
 
 
 func get_collision_proxy_count() -> int:
-	return _proxy_count
+	var c: int = _proxy_count
+	if is_instance_valid(_forest_road):
+		c += _forest_road.get_collision_proxy_count()
+	if is_instance_valid(_gas_station):
+		c += _gas_station.get_collision_proxy_count()
+	if is_instance_valid(_warehouse):
+		c += _warehouse.get_collision_proxy_count()
+	if is_instance_valid(_mountain_ring):
+		c += _mountain_ring.get_collision_proxy_count()
+	if is_instance_valid(_blocked_tunnel):
+		c += _blocked_tunnel.get_collision_proxy_count()
+	if is_instance_valid(_forest_easter_egg):
+		c += _forest_easter_egg.get_collision_proxy_count()
+	return c
 
 
 func _rebuild_exterior() -> void:
@@ -470,7 +508,15 @@ func _rebuild_exterior() -> void:
 	_vfx_rig = null
 	_audio_rig = null
 	_forest_road = null
+	_gas_station = null
+	_warehouse = null
+	_mountain_ring = null
+	_blocked_tunnel = null
+	_forest_easter_egg = null
 	_lada_vehicle = null
+	if _flora_catalog != null:
+		_flora_catalog.dispose()
+		_flora_catalog = null
 
 	_init_materials()
 
@@ -486,11 +532,9 @@ func _rebuild_exterior() -> void:
 	_build_courtyard_sodium_lighting()
 	_build_courtyard_landmarks_m2()
 	_build_cooling_towers_and_switchyard_m3()
+	_apply_compound_far_distance_culling()
 
-	_forest_road = ForestApproachRoad3D.new()
-	_forest_road.name = "ForestApproachRoad3D"
-	add_child(_forest_road)
-	_forest_road.setup_and_build({
+	var outer_shared: Dictionary = {
 		"forged_steel": _mat_forged_steel,
 		"rusted_iron": _mat_rusted_iron,
 		"concrete_dark": _mat_concrete_dark,
@@ -505,9 +549,51 @@ func _rebuild_exterior() -> void:
 		"alarm_red": _mat_stack_red,
 		"porcelain_white": _mat_porcelain,
 		"lamp_lens": _mat_sodium_bulb,
-	})
+		"asphalt_road": _mat_asphalt_road,
+		"curb": _mat_curb,
+	}
+	_forest_road = ForestApproachRoad3D.new()
+	_forest_road.name = "ForestApproachRoad3D"
+	add_child(_forest_road)
+	_forest_road.setup_and_build(outer_shared)
 	for fr_lt: Dictionary in _forest_road.get_facility_lights():
 		_facility_lights.append(fr_lt)
+
+	_gas_station = SovietGasStation3D.new()
+	_gas_station.name = "SovietGasStation3D"
+	_gas_station.position = ForestApproachRoad3D.AZS_CENTER
+	add_child(_gas_station)
+	_gas_station.setup_and_build(outer_shared)
+	for gs_lt: Dictionary in _gas_station.get_facility_lights():
+		_facility_lights.append(gs_lt)
+
+	_warehouse = SovietWarehouse3D.new()
+	_warehouse.name = "SovietWarehouse3D"
+	_warehouse.position = ForestApproachRoad3D.WH_CENTER
+	add_child(_warehouse)
+	_warehouse.setup_and_build(outer_shared)
+	for wh_lt: Dictionary in _warehouse.get_facility_lights():
+		_facility_lights.append(wh_lt)
+
+	_mountain_ring = SiberianMountainRing3D.new()
+	_mountain_ring.name = "SiberianMountainRing3D"
+	add_child(_mountain_ring)
+	_mountain_ring.setup_and_build()
+
+	_blocked_tunnel = SovietBlockedTunnel3D.new()
+	_blocked_tunnel.name = "SovietBlockedTunnel3D"
+	_blocked_tunnel.position = SovietBlockedTunnel3D.TUNNEL_CENTER
+	add_child(_blocked_tunnel)
+	_blocked_tunnel.setup_and_build(outer_shared)
+	for bt_lt: Dictionary in _blocked_tunnel.get_facility_lights():
+		_facility_lights.append(bt_lt)
+
+	_forest_easter_egg = SovietForestEasterEgg3D.new()
+	_forest_easter_egg.name = "SovietForestEasterEgg3D"
+	_forest_easter_egg.position = ForestApproachRoad3D.EASTER_EGG_CENTER
+	_forest_easter_egg.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	add_child(_forest_easter_egg)
+	_forest_easter_egg.setup_and_build(outer_shared)
 
 	_build_taiga_forest_and_horizon()
 
@@ -793,55 +879,6 @@ func _init_materials() -> void:
 	_mat_glass_window.metallic = 0.12
 	_owned_materials.append(_mat_glass_window)
 
-	_mat_pine_foliage = _make_std("TaigaPineNeedles", Color("#111e16"), 0.0, 0.90)
-	_mat_pine_snow = _make_std("TaigaPineSnowCap", Color("#879aad"), 0.0, 0.82)
-	_mat_pine_trunk = _make_std("TaigaPineTrunk", Color("#241b14"), 0.0, 0.94)
-
-	_mat_pine_bark_pbr = StandardMaterial3D.new()
-	_mat_pine_bark_pbr.albedo_color = Color("#5a4737")
-	_mat_pine_bark_pbr.roughness = 0.92
-	_mat_pine_bark_pbr.metallic = 0.0
-	if ResourceLoader.exists(PATH_BARK_DIFF):
-		var pbd: Texture2D = load(PATH_BARK_DIFF) as Texture2D
-		_mat_pine_bark_pbr.albedo_texture = pbd
-		_owned_textures.append(pbd)
-	if ResourceLoader.exists(PATH_BARK_NOR):
-		var pbn: Texture2D = load(PATH_BARK_NOR) as Texture2D
-		_mat_pine_bark_pbr.normal_enabled = true
-		_mat_pine_bark_pbr.normal_texture = pbn
-		_mat_pine_bark_pbr.normal_scale = 1.35
-		_owned_textures.append(pbn)
-	if ResourceLoader.exists(PATH_BARK_ARM):
-		var pba: Texture2D = load(PATH_BARK_ARM) as Texture2D
-		_mat_pine_bark_pbr.ao_enabled = true
-		_mat_pine_bark_pbr.ao_texture = pba
-		_mat_pine_bark_pbr.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		_mat_pine_bark_pbr.roughness_texture = pba
-		_mat_pine_bark_pbr.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		_owned_textures.append(pba)
-	_owned_materials.append(_mat_pine_bark_pbr)
-
-	_mat_pine_foliage_sh = ShaderMaterial.new()
-	if ResourceLoader.exists(PATH_FOLIAGE_SHADER):
-		_mat_pine_foliage_sh.shader = load(PATH_FOLIAGE_SHADER) as Shader
-	if ResourceLoader.exists(PATH_BOUGH_DIFF):
-		var bfd: Texture2D = load(PATH_BOUGH_DIFF) as Texture2D
-		_mat_pine_foliage_sh.set_shader_parameter("albedo_tex", bfd)
-		_owned_textures.append(bfd)
-	if ResourceLoader.exists(PATH_BOUGH_NOR):
-		var bfn: Texture2D = load(PATH_BOUGH_NOR) as Texture2D
-		_mat_pine_foliage_sh.set_shader_parameter("normal_tex", bfn)
-		_owned_textures.append(bfn)
-	if ResourceLoader.exists(PATH_BOUGH_ARM):
-		var bfa: Texture2D = load(PATH_BOUGH_ARM) as Texture2D
-		_mat_pine_foliage_sh.set_shader_parameter("arm_tex", bfa)
-		_owned_textures.append(bfa)
-	_mat_pine_foliage_sh.set_shader_parameter("alpha_scissor", 0.40)
-	_mat_pine_foliage_sh.set_shader_parameter("wind_speed", 1.15)
-	_mat_pine_foliage_sh.set_shader_parameter("wind_strength", 0.085)
-	_mat_pine_foliage_sh.set_shader_parameter("frost_boost", 1.0)
-	_owned_shaders.append(_mat_pine_foliage_sh)
-	_owned_materials.append(_mat_pine_foliage_sh)
 	_mat_atomgrad_block = _make_std("AtomgradConcreteBlock", Color("#151c26"), 0.02, 0.88)
 	_mat_atomgrad_win = _make_emissive_std("AtomgradWarmWindow", Color("#ffba5c"), Color("#ffa840"), 1.35)
 
@@ -967,12 +1004,12 @@ func _build_ground_and_lobby_terrace() -> void:
 		if walk_proxy:
 			_add_box_proxy("%s_Proxy" % sname, Vector3(sx, 0.40, sz), Vector3(cx, GRADE_Y - 0.20, cz))
 
-	# Outer Winter Horizon Terrain (extended wide so aerial horizon fades seamlessly into fog)
+	# Outer Winter Horizon Terrain (extended wide under 2.06km x 1.50km valley & 360 mountain base)
 	var outer_slabs: Array[Array] = [
-		["OuterGround_W", -1600.0, -176.0, -1600.0, 1600.0],
-		["OuterGround_E", 125.0, 1600.0, -1600.0, 1600.0],
-		["OuterGround_N", -176.0, 125.0, -1600.0, -150.0],
-		["OuterGround_S", -176.0, 125.0, 70.0, 1600.0],
+		["OuterGround_W", -2400.0, -176.0, -2400.0, 2400.0],
+		["OuterGround_E", 125.0, 2400.0, -2400.0, 2400.0],
+		["OuterGround_N", -176.0, 125.0, -2400.0, -150.0],
+		["OuterGround_S", -176.0, 125.0, 70.0, 2400.0],
 	]
 	for osl: Array in outer_slabs:
 		var slab_name: String = str(osl[0])
@@ -982,6 +1019,11 @@ func _build_ground_and_lobby_terrace() -> void:
 		var cz: float = (float(osl[3]) + float(osl[4])) * 0.5
 		var slab_y: float = GRADE_Y - 0.165 if slab_name == "OuterGround_W" else GRADE_Y - 0.15
 		_add_box(g_root, slab_name, Vector3(sx, 0.24, sz), Vector3(cx, slab_y, cz), _mat_ground)
+
+	# Analytical ground floor proxies for N/S/E compound exterior taiga belt
+	_add_box_proxy("OuterGroundEastProxy", Vector3(240.0, 0.36, 1520.0), Vector3(245.0, GRADE_Y - 0.21, -110.0))
+	_add_box_proxy("OuterGroundNorthProxy", Vector3(320.0, 0.36, 720.0), Vector3(-25.0, GRADE_Y - 0.21, -510.0))
+	_add_box_proxy("OuterGroundSouthProxy", Vector3(320.0, 0.36, 560.0), Vector3(-25.0, GRADE_Y - 0.21, 350.0))
 
 	# Straight West Highway Corridor along Z = -40.0 (connects Lobby Plaza -> KPP-1 -> ForestApproachRoad3D at X = -200.0)
 	_add_box(g_root, "WestApproachHighway", Vector3(178.0, 0.03, 10.0), Vector3(-111.0, GRADE_Y + 0.008, ROAD_Z_CENTER), _mat_asphalt_road)
@@ -1036,6 +1078,10 @@ func _build_ground_and_lobby_terrace() -> void:
 	canopy_spot.spot_attenuation = 1.25
 	canopy_spot.light_volumetric_fog_energy = 1.6
 	canopy_spot.shadow_enabled = true
+	canopy_spot.distance_fade_enabled = true
+	canopy_spot.distance_fade_begin = 135.0
+	canopy_spot.distance_fade_shadow = 75.0
+	canopy_spot.distance_fade_length = 30.0
 	g_root.add_child(canopy_spot)
 	_facility_lights.append({"light": canopy_spot, "base": 14.0})
 
@@ -1519,6 +1565,10 @@ func _build_plant_megastructure() -> void:
 		sp.spot_angle = float(asp["ang"])
 		sp.spot_attenuation = 0.85
 		sp.shadow_enabled = false
+		if str(asp["name"]) != "VT2StackBaseWash":
+			sp.distance_fade_enabled = true
+			sp.distance_fade_begin = 240.0
+			sp.distance_fade_length = 45.0
 		m_root.add_child(sp)
 		sp.look_at_from_position(asp["pos"] as Vector3, asp["target"] as Vector3, Vector3.UP)
 		_facility_lights.append({"light": sp, "base": float(asp["e"])})
@@ -1666,6 +1716,10 @@ func _build_courtyard_sodium_lighting() -> void:
 		spot.spot_angle = 66.0
 		spot.spot_attenuation = 1.10
 		spot.shadow_enabled = bool(ps["shadow"])
+		spot.distance_fade_enabled = true
+		spot.distance_fade_begin = 215.0
+		spot.distance_fade_shadow = 140.0
+		spot.distance_fade_length = 38.0
 		l_root.add_child(spot)
 		_facility_lights.append({"light": spot, "base": 32.0, "yard_breaker": true})
 
@@ -2261,6 +2315,9 @@ func _build_cooling_towers_and_switchyard_m3() -> void:
 		s_lt.spot_angle = 68.0
 		s_lt.spot_attenuation = 1.05
 		s_lt.shadow_enabled = false
+		s_lt.distance_fade_enabled = true
+		s_lt.distance_fade_begin = 215.0
+		s_lt.distance_fade_length = 40.0
 		m3_root.add_child(s_lt)
 		s_lt.look_at_from_position(sy_sp[0] as Vector3, sy_sp[1] as Vector3, Vector3.UP)
 		_facility_lights.append({"light": s_lt, "base": 34.0, "yard_breaker": true})
@@ -2271,40 +2328,101 @@ func _build_taiga_forest_and_horizon() -> void:
 	h_root.name = "TaigaForestAndAtomgradHorizon"
 	add_child(h_root)
 
-	# 1. Batched Siberian Taiga Pine Forest outside the concrete wall (keeping Z = -49.5..-30.5 West road corridor CLEAR!)
+	# 1. Batched Siberian Taiga v1 Ecosystem outside the concrete wall (East/North/South perimeter & foothills)
+	# Reuse _forest_road's shared TaigaFloraV1Catalog when available to avoid duplicate GLB/ShaderMaterial instantiation!
+	var shared_cat: TaigaFloraV1Catalog = _forest_road.get_flora_catalog() if is_instance_valid(_forest_road) else null
+	var active_cat: TaigaFloraV1Catalog = shared_cat
+	if active_cat == null:
+		if _flora_catalog != null:
+			_flora_catalog.dispose()
+		_flora_catalog = TaigaFloraV1Catalog.new()
+		_flora_catalog.ensure_initialized()
+		_flora_catalog.set_snow_amount(0.68)
+		active_cat = _flora_catalog
+	elif _flora_catalog != null and _flora_catalog != shared_cat:
+		_flora_catalog.dispose()
+		_flora_catalog = null
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 19840426
 
-	var tree_tall_xfs: Array[Transform3D] = []
-	var tree_dense_xfs: Array[Transform3D] = []
-	for ti: int in range(760):
-		var tx: float = rng.randf_range(-470.0, 160.0)
-		var tz: float = rng.randf_range(-305.0, 215.0)
+	var placements: Array[Dictionary] = []
+	var pick_species: Callable = func(m_sd_v: float, r_gen: RandomNumberGenerator) -> String:
+		var roll: float = r_gen.randf()
+		if roll < 0.05:
+			return TaigaFloraV1Catalog.SPECIES_DEAD_SNAG_11M
+		if roll < 0.16 and m_sd_v < -8.0:
+			return TaigaFloraV1Catalog.SPECIES_BIRCH_WINTER_13M
+		if roll < (0.46 if m_sd_v > -15.0 else 0.34):
+			return TaigaFloraV1Catalog.SPECIES_PINE_WINDSCOURED_15M
+		return TaigaFloraV1Catalog.SPECIES_SPRUCE_OLDGROWTH_18M if r_gen.randf() < 0.52 else TaigaFloraV1Catalog.SPECIES_SPRUCE_MEDIUM_12M
+
+	for _ti: int in range(2100):
+		var tx: float = rng.randf_range(-210.0, 380.0)
+		var tz: float = rng.randf_range(-880.0, 665.0)
 		# Keep inside compound completely clear
 		if tx >= WALL_X_WEST - 5.5 and tx <= WALL_X_EAST + 6.0 and tz >= WALL_Z_NORTH - 5.5 and tz <= WALL_Z_SOUTH + 5.5:
 			continue
-		# Skip ForestApproachRoad3D's dedicated dense progressive pine-forest domain (owned cleanly by _forest_road)
-		if tx < WALL_X_WEST - 8.0 and tz > -265.0 and tz < 175.0:
+		# Skip ForestApproachRoad3D's expanded outer map domain (owned cleanly by _forest_road)
+		if tx < WALL_X_WEST - 8.0 and tz > -880.0 and tz < 660.0:
 			continue
 		if is_instance_valid(_forest_road) and _forest_road.get_distance_to_road(Vector2(tx, tz)) < 14.0:
 			continue
 		# Keep East rear clear of pine overlap too near wall
-		if tx > WALL_X_EAST and tx < WALL_X_EAST + 18.0:
+		if tx > WALL_X_EAST and tx < WALL_X_EAST + 18.0 and tz >= WALL_Z_NORTH - 8.0 and tz <= WALL_Z_SOUTH + 8.0:
 			continue
-		var sc: float = rng.randf_range(0.76, 1.24)
+		var m_sd: float = SiberianMountainRing3D.signed_valley_dist(tx, tz)
+		if m_sd > 92.0:
+			continue
+		var ty: float = GRADE_Y
+		if m_sd > 0.0:
+			ty = SiberianMountainRing3D.sample_mountain_y(tx, tz)
+			if ty > GRADE_Y + 42.0:
+				continue
+		var grove_n: float = ForestApproachRoad3D._fbm2d(tx * 0.011, tz * 0.011)
+		if rng.randf() > clampf(grove_n * 1.15 + 0.18, 0.20, 1.0):
+			continue
+		var alt_sc: float = lerpf(1.08, 0.74, clampf((ty - GRADE_Y) / 42.0, 0.0, 1.0))
+		var sc: float = rng.randf_range(0.84, 1.36) * alt_sc
 		var yaw: float = rng.randf_range(0.0, TAU)
-		var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.18), sc)), Vector3(tx, GRADE_Y - 0.12, tz))
-		if rng.randf() < 0.55:
-			tree_tall_xfs.append(xf)
-		else:
-			tree_dense_xfs.append(xf)
+		var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.02, 0.02), yaw, rng.randf_range(-0.02, 0.02))).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.24), sc)), Vector3(tx, ty - 0.22, tz))
+		placements.append({"species": pick_species.call(m_sd, rng), "transform": xf, "near_road": false})
+		if m_sd < 0.0 and rng.randf() < 0.26:
+			var sap_x: float = tx + rng.randf_range(-3.5, 3.5)
+			var sap_z: float = tz + rng.randf_range(-3.5, 3.5)
+			var sap_in_wall: bool = sap_x >= WALL_X_WEST - 5.5 and sap_x <= WALL_X_EAST + 6.0 and sap_z >= WALL_Z_NORTH - 5.5 and sap_z <= WALL_Z_SOUTH + 5.5
+			var sap_on_road: bool = (sap_x < WALL_X_WEST and absf(sap_z + 40.0) < 12.0) or (is_instance_valid(_forest_road) and _forest_road.get_distance_to_road(Vector2(sap_x, sap_z)) < 12.0)
+			if not sap_in_wall and not sap_on_road:
+				var ssc: float = rng.randf_range(0.75, 1.25)
+				var sxf: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(ssc, ssc, ssc)), Vector3(sap_x, ty - 0.08, sap_z))
+				placements.append({"species": TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M, "transform": sxf, "near_road": false})
 
-	var pine_slots: Dictionary = {
-		"pine_bark": _mat_pine_bark_pbr,
-		"pine_needles": _mat_pine_foliage_sh,
-	}
-	_spawn_batched_glb_multimesh(h_root, "TaigaPineTallMM", PATH_PINE_TALL_GLB, tree_tall_xfs, pine_slots, false)
-	_spawn_batched_glb_multimesh(h_root, "TaigaPineDenseMM", PATH_PINE_DENSE_GLB, tree_dense_xfs, pine_slots, false)
+	# Dense East/North/South Perimeter Belt climbing mountain foothills around Plant
+	var es_spawned: int = 0
+	for _esi: int in range(3200):
+		if es_spawned >= 850:
+			break
+		var ex: float = rng.randf_range(-190.0, 425.0)
+		var ez: float = rng.randf_range(-910.0, 695.0)
+		if ex >= WALL_X_WEST - 6.0 and ex <= WALL_X_EAST + 12.0 and ez >= WALL_Z_NORTH - 8.0 and ez <= WALL_Z_SOUTH + 8.0:
+			continue
+		if ex < WALL_X_WEST and absf(ez + 40.0) < 14.0:
+			continue
+		if is_instance_valid(_forest_road) and _forest_road.get_distance_to_road(Vector2(ex, ez)) < 14.0:
+			continue
+		var e_sd: float = SiberianMountainRing3D.signed_valley_dist(ex, ez)
+		if e_sd < -65.0 or e_sd > 96.0:
+			continue
+		var ey: float = SiberianMountainRing3D.sample_mountain_y(ex, ez) if e_sd > 0.0 else GRADE_Y
+		if ey > GRADE_Y + 44.0:
+			continue
+		var e_alt_sc: float = lerpf(1.12, 0.72, clampf((ey - GRADE_Y) / 44.0, 0.0, 1.0))
+		var esc: float = rng.randf_range(0.90, 1.42) * e_alt_sc
+		var exf: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(esc, esc * rng.randf_range(0.98, 1.26), esc)), Vector3(ex, ey - 0.24, ez))
+		placements.append({"species": pick_species.call(e_sd, rng), "transform": exf, "near_road": false})
+		es_spawned += 1
+
+	active_cat.spawn_chunked_forest(h_root, placements, false)
 
 	# 2. Distant 330kV Steel Transmission Pylons marching West-Northwest over the forest
 	var pylon_transforms: Array[Transform3D] = []
@@ -2322,14 +2440,14 @@ func _build_taiga_forest_and_horizon() -> void:
 	pylon_arm_b.size = Vector3(2.2, 0.85, 18.0)
 	_spawn_multimesh_transforms(h_root, "DistantPylonArmsBot", pylon_arm_b, _mat_forged_steel, pylon_transforms, Vector3(0.0, 19.5, 0.0), false)
 
-	# 3. Distant "Atomgrad-84" Workers' Town Panel-Block Skyline flanking outside forest corridor
+	# 3. Distant "Atomgrad-84" Workers' Town Panel-Block Skyline flanking outer northern & southern forest rim
 	var block_specs: Array[Array] = [
-		[-520.0, -335.0, 32.0, 28.0, 14.0],
-		[-555.0, -305.0, 38.0, 34.0, 14.0],
-		[-485.0, -295.0, 29.0, 26.0, 14.0],
-		[-535.0, 230.0, 34.0, 30.0, 14.0],
-		[-498.0, 265.0, 28.0, 24.0, 14.0],
-		[-560.0, 295.0, 40.0, 32.0, 14.0],
+		[-520.0, -565.0, 32.0, 28.0, 14.0],
+		[-555.0, -535.0, 38.0, 34.0, 14.0],
+		[-485.0, -525.0, 29.0, 26.0, 14.0],
+		[-535.0, 465.0, 34.0, 30.0, 14.0],
+		[-498.0, 495.0, 28.0, 24.0, 14.0],
+		[-560.0, 520.0, 40.0, 32.0, 14.0],
 	]
 	for bi: int in range(block_specs.size()):
 		var bs: Array = block_specs[bi]
@@ -2345,13 +2463,40 @@ func _build_taiga_forest_and_horizon() -> void:
 			_add_box(h_root, "AtomgradWin_%d_%d" % [bi, wi], Vector3(0.25, 1.35, 2.20), Vector3(bx + bd * 0.5 + 0.14, wy, wz), _mat_atomgrad_win, Vector3.ZERO, false)
 
 
+func _spawn_chunked_glb_multimesh(
+	parent: Node3D,
+	batch_name: String,
+	glb_path: String,
+	transforms: Array[Transform3D],
+	slot_map: Dictionary,
+	vis_range_end: float = 0.0
+) -> void:
+	if transforms.is_empty():
+		return
+	var buckets: Dictionary = {}
+	for xf: Transform3D in transforms:
+		var cx: int = int(floor(xf.origin.x / 180.0))
+		var cz: int = int(floor(xf.origin.z / 180.0))
+		var key: String = "%d_%d" % [cx, cz]
+		if not buckets.has(key):
+			var empty_arr: Array[Transform3D] = []
+			buckets[key] = empty_arr
+		var bucket: Array[Transform3D] = buckets[key] as Array[Transform3D]
+		bucket.append(xf)
+	for key_v: Variant in buckets.keys():
+		var k_str: String = str(key_v).replace("-", "m")
+		var cell_xfs: Array[Transform3D] = buckets[key_v] as Array[Transform3D]
+		_spawn_batched_glb_multimesh(parent, "%s_%s" % [batch_name, k_str], glb_path, cell_xfs, slot_map, false, vis_range_end)
+
+
 func _spawn_batched_glb_multimesh(
 	parent: Node3D,
 	batch_name: String,
 	glb_path: String,
 	transforms: Array[Transform3D],
 	slot_map: Dictionary,
-	cast_shadow_on: bool = true
+	cast_shadow_on: bool = true,
+	vis_range_end: float = 0.0
 ) -> void:
 	if transforms.is_empty() or not ResourceLoader.exists(glb_path):
 		return
@@ -2379,6 +2524,10 @@ func _spawn_batched_glb_multimesh(
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "%s_%d" % [batch_name, ei]
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if vis_range_end > 0.0:
+			mmi.visibility_range_end = vis_range_end
+			mmi.visibility_range_end_margin = 25.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh_res
@@ -2430,6 +2579,48 @@ func _spawn_multimesh_transforms(
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	parent.add_child(mmi)
+
+
+func _apply_compound_far_distance_culling() -> void:
+	## Reclaims native 4K FPS headroom for distant outer-valley cameras (e.g., outer_06 at 350-550m)
+	## by distance-culling small/mid yard & switchyard compound details past 250m while preserving
+	## the colossal RBMK Block 4, VT-2 Vent Stack, 90m Cooling Towers, PO-2 wall & Watchtowers!
+	var m2_node: Node = get_node_or_null("CourtyardLandmarksM2")
+	if m2_node != null:
+		_set_subtree_vis_range(m2_node, 250.0, 220.0)
+	var fl_node: Node = get_node_or_null("CourtyardSodiumFloodlights")
+	if fl_node != null:
+		_set_subtree_vis_range(fl_node, 250.0, 220.0)
+	if is_instance_valid(_kpp_gatehouse):
+		_set_subtree_vis_range(_kpp_gatehouse, 260.0, 220.0)
+	var m3_node: Node = get_node_or_null("CoolingTowersAndSwitchyardM3")
+	if m3_node != null:
+		for ch: Node in m3_node.get_children():
+			var cname: String = ch.name
+			# Keep monumental 90m cooling towers & their skyline lights visible across the entire valley!
+			if cname.begins_with("CoolingTower90m") or cname.begins_with("TowerShellFill"):
+				continue
+			_set_subtree_vis_range(ch, 250.0, 215.0)
+
+
+func _set_subtree_vis_range(root: Node, mesh_end_m: float, light_fade_m: float) -> void:
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		for child: Node in cur.get_children():
+			stack.append(child)
+		if cur is GeometryInstance3D:
+			var gi: GeometryInstance3D = cur as GeometryInstance3D
+			if gi.visibility_range_end <= 0.0 or gi.visibility_range_end > mesh_end_m:
+				gi.visibility_range_end = mesh_end_m
+				gi.visibility_range_end_margin = 25.0
+				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		elif cur is Light3D:
+			var lt: Light3D = cur as Light3D
+			if not lt.distance_fade_enabled or lt.distance_fade_begin > light_fade_m:
+				lt.distance_fade_enabled = true
+				lt.distance_fade_begin = light_fade_m
+				lt.distance_fade_length = 35.0
 
 
 func _apply_slot_materials(node: Node, slot_map: Dictionary) -> void:

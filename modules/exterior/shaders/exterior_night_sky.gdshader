@@ -1,16 +1,18 @@
 shader_type sky;
 
-// Sector 84 Siberian Winter Night Sky Shader (Godot 4.7 Forward+)
+// Sector 84 Siberian Winter Night Sky Shader (Godot 4.7 Forward+ — Phase 4)
 // Overcast Arctic cloud deck, pale icy moon halo aligned with ExteriorMoonlightSun (LIGHT0),
-// subtle warm sodium industrial horizon glow, and seamless winter mist horizon blend.
+// directional +X eastern RBMK Block 4 & VT-2 sodium-amber cloud/horizon glow (crimson on alert_tint),
+// and seamless winter mist horizon blend.
 
-uniform vec3 zenith_color : source_color = vec3(0.031, 0.067, 0.118);       // #08111e deep arctic night
-uniform vec3 horizon_color : source_color = vec3(0.110, 0.180, 0.271);      // #1c2e45 overcast slate
+uniform vec3 zenith_color : source_color = vec3(0.028, 0.060, 0.110);       // #070f1c deep arctic night
+uniform vec3 horizon_color : source_color = vec3(0.118, 0.188, 0.282);      // #1e3048 overcast slate
 uniform vec3 ground_color : source_color = vec3(0.075, 0.118, 0.173);       // #131e2c seamless lower mist
-uniform vec3 cloud_tint : source_color = vec3(0.180, 0.278, 0.392);         // #2e4764 cold cloud ridges
-uniform vec3 sodium_glow_color : source_color = vec3(0.34, 0.21, 0.11);     // distant industrial sodium haze
+uniform vec3 cloud_tint : source_color = vec3(0.185, 0.285, 0.402);         // #2f4967 cold cloud ridges
+uniform vec3 sodium_glow_color : source_color = vec3(0.84, 0.42, 0.14);     // eastern RBMK sodium-amber glow
+uniform vec3 alert_glow_color : source_color = vec3(0.95, 0.13, 0.08);      // redline crimson cloud-glow
 uniform float cloud_speed = 0.008;
-uniform float moon_halo_strength : hint_range(0.0, 2.0) = 0.92;
+uniform float moon_halo_strength : hint_range(0.0, 2.0) = 0.94;
 uniform float alert_tint : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
@@ -53,22 +55,35 @@ void sky() {
 	col = mix(col, zenith_color, up_mask);
 
 	// Drifting multi-layer Siberian overcast cloud deck above horizon
+	float cloud_cover = 0.0;
+	float horizon_fade = 0.0;
 	if (up > -0.02) {
 		float plane_y = max(up, 0.055);
 		vec2 sky_uv = dir.xz / plane_y;
 		vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.42);
 		float n1 = cloud_fbm(sky_uv * 0.42 + drift);
 		float n2 = cloud_fbm(sky_uv * 0.88 - drift * 0.65 + vec2(4.3, 9.1));
-		float cloud_cover = smoothstep(0.30, 0.80, n1 * 0.65 + n2 * 0.35);
-		float horizon_fade = smoothstep(-0.01, 0.14, up);
+		cloud_cover = smoothstep(0.28, 0.80, n1 * 0.65 + n2 * 0.35);
+		horizon_fade = smoothstep(-0.01, 0.14, up);
 		col = mix(col, cloud_tint, cloud_cover * horizon_fade * 0.68);
 	}
 
-	// Distant plant / Atomgrad-84 low-horizon sodium light pollution band
-	float hor_band = exp(-abs(up - 0.02) * 14.0);
-	float az_var = 0.72 + 0.28 * sin(dir.x * 2.2 - dir.z * 1.4);
-	vec3 ind_glow = mix(sodium_glow_color, vec3(0.45, 0.09, 0.08), alert_tint * 0.55);
-	col += ind_glow * hor_band * az_var * 0.26;
+	// Directional +X eastern RBMK Block 4 & VT-2 sodium-amber horizon & under-cloud glow
+	// Shifts dramatically toward sinister crimson when alert_tint rises during reactor redline!
+	vec2 hdir = normalize(dir.xz + vec2(0.00001, 0.0));
+	vec2 east_plant = normalize(vec2(1.0, -0.10));
+	float east_dot = clamp(dot(hdir, east_plant), 0.0, 1.0);
+	float east_wide = pow(east_dot, 2.2);
+	float east_core = pow(east_dot, 6.2);
+
+	float hor_low = exp(-abs(up - 0.028) * 9.5);
+	float hor_dome = exp(-max(up, 0.0) * 3.6) * smoothstep(-0.04, 0.04, up);
+	vec3 plant_glow = mix(sodium_glow_color, alert_glow_color, clamp(alert_tint, 0.0, 1.0));
+
+	// Subtle ambient distant town glow around full horizon + dominant +X RBMK sodium dome & lit cloud undersides
+	col += plant_glow * hor_low * 0.08;
+	col += plant_glow * hor_low * (east_wide * 0.44 + east_core * 0.56);
+	col += plant_glow * hor_dome * (east_wide * 0.24 + east_core * 0.34) * (0.50 + 0.78 * cloud_cover);
 
 	// Pale winter moon disc & misty ice halo aligned to ExteriorMoonlightSun (LIGHT0)
 	if (LIGHT0_ENABLED) {

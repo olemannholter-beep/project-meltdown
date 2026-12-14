@@ -896,10 +896,12 @@ func _apply_headlight_state() -> void:
 		var sp: SpotLight3D = _headlight_spots[i]
 		if is_instance_valid(sp):
 			sp.visible = on_any
-			sp.light_energy = 18.0 if is_low else (32.0 if is_high else 0.0)
-			sp.spot_range = 52.0 if is_low else 98.0
-			sp.spot_angle = 44.0 if is_low else 38.0
-			sp.rotation_degrees.x = -5.5 if is_low else -1.8
+			sp.shadow_enabled = on_any
+			sp.light_energy = 22.0 if is_low else (38.0 if is_high else 0.0)
+			sp.light_volumetric_fog_energy = 2.25 if is_low else (3.35 if is_high else 0.0)
+			sp.spot_range = 52.0 if is_low else 88.0
+			sp.spot_angle = 42.0 if is_low else 36.0
+			sp.rotation_degrees.x = -5.2 if is_low else -1.6
 
 	if _headlight_lens_mat != null:
 		_headlight_lens_mat.emission_energy_multiplier = 1.65 if is_low else (2.45 if is_high else 0.05)

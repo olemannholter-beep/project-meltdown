@@ -15,9 +15,60 @@ const GRADE_Y: float = 4.40
 const ROAD_JOIN_X: float = -200.0
 const ROAD_JOIN_Z: float = -40.0
 
+const AZS_CENTER: Vector3 = Vector3(-378.0, GRADE_Y, -10.0)
+const WH_CENTER: Vector3 = Vector3(-685.0, GRADE_Y, -158.0)
+const TURNAROUND_CENTER: Vector3 = Vector3(-1604.0, GRADE_Y, -112.0)
+const SOUTH_POI_CENTER: Vector3 = Vector3(-840.0, GRADE_Y, 245.0)
+const NORTH_POI_CENTER: Vector3 = Vector3(-1040.0, GRADE_Y, -365.0)
+const EASTER_EGG_CENTER: Vector3 = Vector3(-1185.0, GRADE_Y, 340.0)
+
+const WEST_EXT_WAYPOINTS: Array[Vector3] = [
+	Vector3(-820.0, GRADE_Y, -62.0),
+	Vector3(-960.0, GRADE_Y, -98.0),
+	Vector3(-1130.0, GRADE_Y, -132.0),
+	Vector3(-1320.0, GRADE_Y, -124.0),
+	Vector3(-1485.0, GRADE_Y, -114.0),
+	Vector3(-1624.0, GRADE_Y, -112.0),
+]
+
+const AZS_SPUR_WAYPOINTS: Array[Vector3] = [
+	Vector3(-320.0, GRADE_Y, -58.0),
+	Vector3(-348.0, GRADE_Y, -16.0),
+	Vector3(-378.0, GRADE_Y, -10.0),
+	Vector3(-408.0, GRADE_Y, -22.0),
+	Vector3(-422.0, GRADE_Y, -80.0),
+]
+
+const WH_SPUR_WAYPOINTS: Array[Vector3] = [
+	Vector3(-538.0, GRADE_Y, -42.0),
+	Vector3(-595.0, GRADE_Y, -82.0),
+	Vector3(-652.0, GRADE_Y, -114.0),
+	Vector3(-685.0, GRADE_Y, -135.2),
+]
+
+const SOUTH_POI_WAYPOINTS: Array[Vector3] = [
+	Vector3(-404.0, GRADE_Y, -24.0),
+	Vector3(-510.0, GRADE_Y, 115.0),
+	Vector3(-680.0, GRADE_Y, 220.0),
+	Vector3(-840.0, GRADE_Y, 245.0),
+	Vector3(-1050.0, GRADE_Y, 185.0),
+	Vector3(-1210.0, GRADE_Y, 45.0),
+	Vector3(-1320.0, GRADE_Y, -124.0),
+]
+
+const NORTH_POI_WAYPOINTS: Array[Vector3] = [
+	Vector3(-664.0, GRADE_Y, -124.0),
+	Vector3(-738.0, GRADE_Y, -152.0),
+	Vector3(-805.0, GRADE_Y, -238.0),
+	Vector3(-915.0, GRADE_Y, -320.0),
+	Vector3(-1040.0, GRADE_Y, -365.0),
+	Vector3(-1215.0, GRADE_Y, -290.0),
+	Vector3(-1340.0, GRADE_Y, -195.0),
+	Vector3(-1420.0, GRADE_Y, -118.0),
+]
+
 const PATH_ROAD_SHADER: String = "res://modules/exterior/shaders/forest_gravel_road.gdshader"
 const PATH_SNOW_TERRAIN_SHADER: String = "res://modules/exterior/shaders/siberian_winter_snow.gdshader"
-const PATH_FOLIAGE_SHADER: String = "res://modules/exterior/shaders/siberian_pine_foliage.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
 const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
 const PATH_NOISE_TEX: String = "res://modules/turbine_hall/materials/wet_floor_puddle_noise_512.png"
@@ -38,16 +89,22 @@ const PATH_BARK_DIFF: String = "res://assets/materials/polyhaven/pine_bark/pine_
 const PATH_BARK_NOR: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_nor_gl_2k.png"
 const PATH_BARK_ARM: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_arm_2k.png"
 
-const PATH_BOUGH_DIFF: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_albedo.png"
-const PATH_BOUGH_NOR: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_nor_gl.png"
-const PATH_BOUGH_ARM: String = "res://assets/materials/exterior/foliage/siberian_pine_bough_arm.png"
+const PATH_PLANKS_DIFF: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_diff_2k.png"
+const PATH_PLANKS_NOR: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.png"
+const PATH_PLANKS_ARM: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_arm_2k.png"
 
-const PATH_PINE_TALL_GLB: String = "res://assets/models/exterior/siberian_pine_tall.glb"
-const PATH_PINE_DENSE_GLB: String = "res://assets/models/exterior/siberian_pine_dense.glb"
-const PATH_PINE_SAPLING_GLB: String = "res://assets/models/exterior/siberian_pine_sapling.glb"
+const PATH_RUST_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_diff_2k.png"
+const PATH_RUST_NOR: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_nor_gl_2k.png"
+const PATH_RUST_ARM: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_arm_2k.png"
+
 const PATH_BUS_SHELTER_GLB: String = "res://assets/models/exterior/soviet_forestry_bus_shelter.glb"
+const PATH_SNOW_STAKE_GLB: String = "res://assets/models/exterior/soviet_snow_guide_stake.glb"
+const PATH_SNOW_FENCE_GLB: String = "res://assets/models/exterior/soviet_snow_fence_panel.glb"
+const PATH_TELEGRAPH_POLE_GLB: String = "res://assets/models/exterior/soviet_telegraph_pole_cad.glb"
+const PATH_LAMP_ARM_GLB: String = "res://assets/models/exterior/soviet_sodium_lamp_arm_cad.glb"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const ROAD_GRID_CELL_M: float = 50.0
 
 const ROAD_WAYPOINTS: Array[Vector3] = [
 	Vector3(-820.0, GRADE_Y, -62.0),  # P0: Start of drive deep inside enclosing dark pines
@@ -63,6 +120,11 @@ const ROAD_WAYPOINTS: Array[Vector3] = [
 var _shared_mats: Dictionary = {}
 var _curve: Curve3D = null
 var _samples: Array[Dictionary] = []
+var _west_ext_samples: Array[Dictionary] = []
+var _azs_spur_samples: Array[Dictionary] = []
+var _wh_spur_samples: Array[Dictionary] = []
+var _south_poi_samples: Array[Dictionary] = []
+var _north_poi_samples: Array[Dictionary] = []
 var _total_length: float = 0.0
 
 var _static_body: StaticBody3D = null
@@ -78,18 +140,32 @@ var _steady_cone_meshes: Array[MeshInstance3D] = []
 var _anim_time: float = 0.0
 
 var _mat_road: ShaderMaterial = null
+var _mat_road_pad: ShaderMaterial = null
 var _mat_snow_terrain: ShaderMaterial = null
-var _mat_bark: StandardMaterial3D = null
-var _mat_pine_foliage: ShaderMaterial = null
 var _mat_pole_wood: StandardMaterial3D = null
-var _mat_stump_wood: StandardMaterial3D = null
+var _mat_fence_wood: StandardMaterial3D = null
+var _mat_crossarm_wood: StandardMaterial3D = null
+var _mat_cad_rust: StandardMaterial3D = null
+var _mat_porcelain_aged: StandardMaterial3D = null
+var _mat_stake_white: StandardMaterial3D = null
+var _mat_stake_red: StandardMaterial3D = null
+var _mat_stake_refl_red: StandardMaterial3D = null
+var _mat_stake_refl_white: StandardMaterial3D = null
 var _mat_bench_wood: StandardMaterial3D = null
 var _mat_shelter_snow: StandardMaterial3D = null
 var _mat_wire: StandardMaterial3D = null
-var _mat_boulder: StandardMaterial3D = null
-var _mat_mist_shader: ShaderMaterial = null
-var _mist_particles: Array[GPUParticles3D] = []
+var _fog_volumes: Array[FogVolume] = []
+var _fog_volume_mat: FogMaterial = null
+var _fog_volume_noise_3d: ImageTexture3D = null
 var _shelter_xz: Vector2 = Vector2(-515.0, -52.0)
+
+var _road_grid: Dictionary = {}
+var _all_road_pts_xz: PackedVector2Array = PackedVector2Array()
+var _pole_positions_xz: Array[Vector2] = []
+var _fence_positions_xz: Array[Vector2] = []
+var _flora_catalog: TaigaFloraV1Catalog = null
+var _flora_stats: Dictionary = {}
+var _flora_collider_count: int = 0
 
 var _owned_materials: Array[Material] = []
 var _owned_shaders: Array[ShaderMaterial] = []
@@ -108,16 +184,14 @@ func _exit_tree() -> void:
 
 
 func _cleanup_resources() -> void:
-	for gp: GPUParticles3D in _mist_particles:
-		if is_instance_valid(gp):
-			gp.emitting = false
-			gp.process_material = null
-			gp.draw_pass_1 = null
-	_mist_particles.clear()
-
-	if _mist_shader_mat_valid():
-		_mat_mist_shader.set_shader_parameter("billow_tex", null)
-	_mat_mist_shader = null
+	for fv: FogVolume in _fog_volumes:
+		if is_instance_valid(fv):
+			fv.material = null
+	_fog_volumes.clear()
+	if _fog_volume_mat != null:
+		_fog_volume_mat.density_texture = null
+	_fog_volume_mat = null
+	_fog_volume_noise_3d = null
 
 	if _mat_road != null:
 		_mat_road.set_shader_parameter("albedo_tex", null)
@@ -125,13 +199,17 @@ func _cleanup_resources() -> void:
 		_mat_road.set_shader_parameter("arm_tex", null)
 		_mat_road.set_shader_parameter("noise_tex", null)
 	_mat_road = null
+	_mat_road_pad = null
 
-	if _mat_bark != null:
-		_mat_bark.albedo_texture = null
-		_mat_bark.normal_texture = null
-		_mat_bark.ao_texture = null
-		_mat_bark.roughness_texture = null
-	_mat_bark = null
+	if _flora_catalog != null:
+		_flora_catalog.dispose()
+		_flora_catalog = null
+	_flora_stats.clear()
+	_flora_collider_count = 0
+	_road_grid.clear()
+	_all_road_pts_xz = PackedVector2Array()
+	_pole_positions_xz.clear()
+	_fence_positions_xz.clear()
 
 	for sm: ShaderMaterial in _owned_shaders:
 		if sm != null:
@@ -147,6 +225,14 @@ func _cleanup_resources() -> void:
 			sm.set_shader_parameter("noise_tex", null)
 			sm.set_shader_parameter("billow_tex", null)
 	_owned_shaders.clear()
+	for om: Material in _owned_materials:
+		if om is StandardMaterial3D:
+			var sm_std: StandardMaterial3D = om as StandardMaterial3D
+			sm_std.albedo_texture = null
+			sm_std.normal_texture = null
+			sm_std.ao_texture = null
+			sm_std.roughness_texture = null
+			sm_std.emission_texture = null
 	_owned_materials.clear()
 	_owned_textures.clear()
 	_facility_lights.clear()
@@ -157,32 +243,28 @@ func _cleanup_resources() -> void:
 	_failing_bulb_mat = null
 	_steady_cone_mat = null
 	_mat_snow_terrain = null
-	_mat_pine_foliage = null
-	if _mat_bench_wood != null:
-		_mat_bench_wood.albedo_texture = null
-		_mat_bench_wood.normal_texture = null
-		_mat_bench_wood.ao_texture = null
-		_mat_bench_wood.roughness_texture = null
 	_mat_bench_wood = null
-	if _mat_shelter_snow != null:
-		_mat_shelter_snow.albedo_texture = null
-		_mat_shelter_snow.normal_texture = null
-		_mat_shelter_snow.ao_texture = null
-		_mat_shelter_snow.roughness_texture = null
 	_mat_shelter_snow = null
 	_mat_pole_wood = null
-	_mat_stump_wood = null
+	_mat_fence_wood = null
+	_mat_crossarm_wood = null
+	_mat_cad_rust = null
+	_mat_porcelain_aged = null
+	_mat_stake_white = null
+	_mat_stake_red = null
+	_mat_stake_refl_red = null
+	_mat_stake_refl_white = null
 	_mat_wire = null
-	_mat_boulder = null
 	_static_body = null
 	_curve = null
 	_samples.clear()
+	_west_ext_samples.clear()
+	_azs_spur_samples.clear()
+	_wh_spur_samples.clear()
+	_south_poi_samples.clear()
+	_north_poi_samples.clear()
 	_eng_font = null
 	_cyr_font = null
-
-
-func _mist_shader_mat_valid() -> bool:
-	return _mat_mist_shader != null
 
 
 func get_road_curve() -> Curve3D:
@@ -205,17 +287,94 @@ func get_start_transform() -> Transform3D:
 
 
 func get_distance_to_road(pos_xz: Vector2) -> float:
-	if _samples.is_empty():
+	if _all_road_pts_xz.is_empty():
 		return 999.0
+	var px: float = pos_xz.x
+	var pz: float = pos_xz.y
+	var cx: int = int(floor(px / ROAD_GRID_CELL_M))
+	var cz: int = int(floor(pz / ROAD_GRID_CELL_M))
 	var min_d2: float = 1.0e12
-	for s: Dictionary in _samples:
-		var sp: Vector3 = s["pos"] as Vector3
-		var dx: float = pos_xz.x - sp.x
-		var dz: float = pos_xz.y - sp.z
-		var d2: float = dx * dx + dz * dz
-		if d2 < min_d2:
-			min_d2 = d2
+	var found_any: bool = false
+	for dx_c: int in range(-1, 2):
+		for dz_c: int in range(-1, 2):
+			var key: Vector2i = Vector2i(cx + dx_c, cz + dz_c)
+			if not _road_grid.has(key):
+				continue
+			var segs: PackedFloat32Array = _road_grid[key] as PackedFloat32Array
+			found_any = true
+			var n: int = segs.size()
+			var i: int = 0
+			while i < n:
+				var ax: float = segs[i]
+				var az: float = segs[i + 1]
+				var abx: float = segs[i + 2]
+				var abz: float = segs[i + 3]
+				var inv_ab2: float = segs[i + 4]
+				var t: float = clampf(((px - ax) * abx + (pz - az) * abz) * inv_ab2, 0.0, 1.0)
+				var dx: float = px - (ax + abx * t)
+				var dz: float = pz - (az + abz * t)
+				var d2: float = dx * dx + dz * dz
+				if d2 < min_d2:
+					min_d2 = d2
+				i += 5
+	if found_any:
+		return sqrt(min_d2)
+	# Outside 50m of all road grid cells: coarse stride scan for exact fallback distance
+	for i2: int in range(0, _all_road_pts_xz.size(), 4):
+		var p2: Vector2 = _all_road_pts_xz[i2]
+		var dx2: float = px - p2.x
+		var dz2: float = pz - p2.y
+		var d22: float = dx2 * dx2 + dz2 * dz2
+		if d22 < min_d2:
+			min_d2 = d22
 	return sqrt(min_d2)
+
+
+func _get_distance_to_road_fast(pos_xz: Vector2) -> float:
+	## Exact continuous point-to-segment distance whenever < 50m from any road; O(1) 99.0 fallback outside.
+	if _all_road_pts_xz.is_empty():
+		return 999.0
+	var px: float = pos_xz.x
+	var pz: float = pos_xz.y
+	var cx: int = int(floor(px / ROAD_GRID_CELL_M))
+	var cz: int = int(floor(pz / ROAD_GRID_CELL_M))
+	var min_d2: float = 1.0e12
+	var found_any: bool = false
+	for dx_c: int in range(-1, 2):
+		for dz_c: int in range(-1, 2):
+			var key: Vector2i = Vector2i(cx + dx_c, cz + dz_c)
+			if not _road_grid.has(key):
+				continue
+			var segs: PackedFloat32Array = _road_grid[key] as PackedFloat32Array
+			found_any = true
+			var n: int = segs.size()
+			var i: int = 0
+			while i < n:
+				var ax: float = segs[i]
+				var az: float = segs[i + 1]
+				var abx: float = segs[i + 2]
+				var abz: float = segs[i + 3]
+				var inv_ab2: float = segs[i + 4]
+				var t: float = clampf(((px - ax) * abx + (pz - az) * abz) * inv_ab2, 0.0, 1.0)
+				var dx: float = px - (ax + abx * t)
+				var dz: float = pz - (az + abz * t)
+				var d2: float = dx * dx + dz * dz
+				if d2 < min_d2:
+					min_d2 = d2
+				i += 5
+	return sqrt(min_d2) if found_any else 99.0
+
+
+func get_flora_catalog() -> TaigaFloraV1Catalog:
+	return _flora_catalog
+
+
+func get_flora_stats() -> Dictionary:
+	return _flora_stats.duplicate()
+
+
+func get_flora_collider_count() -> int:
+	return _flora_collider_count
 
 
 func get_facility_lights() -> Array[Dictionary]:
@@ -276,8 +435,10 @@ func _rebuild_road() -> void:
 	_build_road_curve()
 	_build_sculpted_gravel_ribbon()
 	_build_sculpted_snow_terrain()
-	_build_progressively_clearing_pine_forest()
+	_build_plowed_snowbank_berms()
 	_build_telegraph_poles_and_lamps()
+	_build_soviet_roadside_cad_props()
+	_build_progressively_clearing_pine_forest()
 	_build_roadside_landmarks()
 	_build_forest_mist_banks()
 
@@ -319,13 +480,20 @@ func _init_materials() -> void:
 		_mat_road.set_shader_parameter("snow_arm_tex", sn2_a)
 
 	_mat_road.set_shader_parameter("tile_size_m", 4.4)
-	_mat_road.set_shader_parameter("gravel_tint", Color(0.28, 0.26, 0.23, 1.0))
-	_mat_road.set_shader_parameter("mud_rut_tint", Color(0.105, 0.092, 0.080, 1.0))
-	_mat_road.set_shader_parameter("snow_tint", Color(0.68, 0.75, 0.83, 1.0))
-	_mat_road.set_shader_parameter("normal_strength", 1.12)
-	_mat_road.set_shader_parameter("puddle_wetness", 0.78)
+	_mat_road.set_shader_parameter("gravel_tint", Color(0.34, 0.32, 0.30, 1.0))
+	_mat_road.set_shader_parameter("mud_rut_tint", Color(0.185, 0.182, 0.178, 1.0))
+	_mat_road.set_shader_parameter("snow_tint", Color(0.78, 0.84, 0.92, 1.0))
+	_mat_road.set_shader_parameter("normal_strength", 1.10)
+	_mat_road.set_shader_parameter("puddle_wetness", 0.72)
+	_mat_road.set_shader_parameter("pad_mode", 0.0)
 	_owned_shaders.append(_mat_road)
 	_owned_materials.append(_mat_road)
+
+	_mat_road_pad = _mat_road.duplicate() as ShaderMaterial
+	_mat_road_pad.set_shader_parameter("pad_mode", 1.0)
+	_mat_road_pad.set_shader_parameter("puddle_wetness", 0.45)
+	_owned_shaders.append(_mat_road_pad)
+	_owned_materials.append(_mat_road_pad)
 
 	_mat_snow_terrain = ShaderMaterial.new()
 	if ResourceLoader.exists(PATH_SNOW_TERRAIN_SHADER):
@@ -350,63 +518,44 @@ func _init_materials() -> void:
 		_mat_snow_terrain.set_shader_parameter("dirty_arm_tex", sn3_a)
 	if noise_tex != null:
 		_mat_snow_terrain.set_shader_parameter("noise_tex", noise_tex)
-	_mat_snow_terrain.set_shader_parameter("tile_macro_m", 13.5)
-	_mat_snow_terrain.set_shader_parameter("tile_micro_m", 3.2)
-	_mat_snow_terrain.set_shader_parameter("crest_tint", Color(0.78, 0.85, 0.92, 1.0))
-	_mat_snow_terrain.set_shader_parameter("hollow_tint", Color(0.45, 0.55, 0.67, 1.0))
-	_mat_snow_terrain.set_shader_parameter("normal_strength", 1.32)
+	_mat_snow_terrain.set_shader_parameter("tile_macro_m", 15.5)
+	_mat_snow_terrain.set_shader_parameter("tile_micro_m", 3.4)
+	_mat_snow_terrain.set_shader_parameter("crest_tint", Color(0.82, 0.88, 0.95, 1.0))
+	_mat_snow_terrain.set_shader_parameter("hollow_tint", Color(0.50, 0.60, 0.72, 1.0))
+	_mat_snow_terrain.set_shader_parameter("needle_humus_tint", Color(0.20, 0.22, 0.19, 1.0))
+	_mat_snow_terrain.set_shader_parameter("normal_strength", 1.28)
 	_mat_snow_terrain.set_shader_parameter("sparkle_strength", 0.34)
 	_owned_shaders.append(_mat_snow_terrain)
 	_owned_materials.append(_mat_snow_terrain)
 
-	_mat_bark = StandardMaterial3D.new()
-	_mat_bark.albedo_color = Color("#5a4737")
-	_mat_bark.roughness = 0.92
-	_mat_bark.metallic = 0.0
-	if ResourceLoader.exists(PATH_BARK_DIFF):
-		var bd: Texture2D = load(PATH_BARK_DIFF) as Texture2D
-		_mat_bark.albedo_texture = bd
-		_owned_textures.append(bd)
-	if ResourceLoader.exists(PATH_BARK_NOR):
-		var bn: Texture2D = load(PATH_BARK_NOR) as Texture2D
-		_mat_bark.normal_enabled = true
-		_mat_bark.normal_texture = bn
-		_mat_bark.normal_scale = 1.35
-		_owned_textures.append(bn)
-	if ResourceLoader.exists(PATH_BARK_ARM):
-		var ba: Texture2D = load(PATH_BARK_ARM) as Texture2D
-		_mat_bark.ao_enabled = true
-		_mat_bark.ao_texture = ba
-		_mat_bark.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		_mat_bark.roughness_texture = ba
-		_mat_bark.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		_owned_textures.append(ba)
-	_owned_materials.append(_mat_bark)
+	_mat_pole_wood = _make_pbr_std("ForestTelegraphPoleWood", PATH_BARK_DIFF, PATH_BARK_NOR, PATH_BARK_ARM, Color("#453528"), Vector3(1.1, 1.1, 1.1), 0.0, 0.92, 1.05)
+	_mat_fence_wood = _make_pbr_std("SovietSnowFencePlanks", PATH_PLANKS_DIFF, PATH_PLANKS_NOR, PATH_PLANKS_ARM, Color("#7c6854"), Vector3(0.85, 0.85, 0.85), 0.0, 0.88, 1.12)
+	_mat_crossarm_wood = _make_pbr_std("TelegraphCrossarmWood", PATH_PLANKS_DIFF, PATH_PLANKS_NOR, PATH_PLANKS_ARM, Color("#564436"), Vector3(1.0, 1.0, 1.0), 0.0, 0.90, 1.0)
+	_mat_cad_rust = _make_pbr_std("RoadsideCadRustedIron", PATH_RUST_DIFF, PATH_RUST_NOR, PATH_RUST_ARM, Color("#704834"), Vector3(1.3, 1.3, 1.3), 0.52, 0.72, 0.95)
+	# Dimmed weathered glazed ceramic insulators (fixes bright floating white dots in forest_01!)
+	_mat_porcelain_aged = _make_std("TelegraphAgedCeramic", Color("#58554d"), 0.04, 0.42)
+	_mat_stake_white = _make_pbr_std("VeshkaStakeWhitePaint", PATH_PLANKS_DIFF, PATH_PLANKS_NOR, PATH_PLANKS_ARM, Color("#cbc6b4"), Vector3(1.4, 1.4, 1.4), 0.02, 0.68, 0.55)
+	_mat_stake_red = _make_pbr_std("VeshkaStakeRedPaint", PATH_PLANKS_DIFF, PATH_PLANKS_NOR, PATH_PLANKS_ARM, Color("#a8241d"), Vector3(1.4, 1.4, 1.4), 0.04, 0.56, 0.55)
 
-	_mat_pine_foliage = ShaderMaterial.new()
-	if ResourceLoader.exists(PATH_FOLIAGE_SHADER):
-		_mat_pine_foliage.shader = load(PATH_FOLIAGE_SHADER) as Shader
-	if ResourceLoader.exists(PATH_BOUGH_DIFF):
-		var fd: Texture2D = load(PATH_BOUGH_DIFF) as Texture2D
-		_mat_pine_foliage.set_shader_parameter("albedo_tex", fd)
-		_owned_textures.append(fd)
-	if ResourceLoader.exists(PATH_BOUGH_NOR):
-		var fn: Texture2D = load(PATH_BOUGH_NOR) as Texture2D
-		_mat_pine_foliage.set_shader_parameter("normal_tex", fn)
-		_owned_textures.append(fn)
-	if ResourceLoader.exists(PATH_BOUGH_ARM):
-		var fa: Texture2D = load(PATH_BOUGH_ARM) as Texture2D
-		_mat_pine_foliage.set_shader_parameter("arm_tex", fa)
-		_owned_textures.append(fa)
-	_mat_pine_foliage.set_shader_parameter("alpha_scissor", 0.44)
-	_mat_pine_foliage.set_shader_parameter("wind_speed", 1.15)
-	_mat_pine_foliage.set_shader_parameter("wind_strength", 0.085)
-	_mat_pine_foliage.set_shader_parameter("frost_boost", 1.0)
-	_owned_shaders.append(_mat_pine_foliage)
-	_owned_materials.append(_mat_pine_foliage)
+	# Retroreflective prism tabs on snow-guide stakes ('вешки') that glint vividly ahead in Lada high-beams!
+	_mat_stake_refl_red = _make_std("VeshkaReflectorRed", Color("#e2261c"), 0.30, 0.10)
+	_mat_stake_refl_red.metallic_specular = 1.0
+	_mat_stake_refl_red.clearcoat_enabled = true
+	_mat_stake_refl_red.clearcoat = 0.95
+	_mat_stake_refl_red.clearcoat_roughness = 0.06
+	_mat_stake_refl_red.emission_enabled = true
+	_mat_stake_refl_red.emission = Color("#ff4226")
+	_mat_stake_refl_red.emission_energy_multiplier = 0.34
 
-	_mat_pole_wood = _make_std("ForestTelegraphPoleWood", Color("#261d16"), 0.0, 0.94)
-	_mat_stump_wood = _make_std("ForestStumpHeartwood", Color("#4a3826"), 0.0, 0.90)
+	_mat_stake_refl_white = _make_std("VeshkaReflectorWhite", Color("#f2ecdc"), 0.30, 0.10)
+	_mat_stake_refl_white.metallic_specular = 1.0
+	_mat_stake_refl_white.clearcoat_enabled = true
+	_mat_stake_refl_white.clearcoat = 0.95
+	_mat_stake_refl_white.clearcoat_roughness = 0.06
+	_mat_stake_refl_white.emission_enabled = true
+	_mat_stake_refl_white.emission = Color("#ffebb8")
+	_mat_stake_refl_white.emission_energy_multiplier = 0.32
+
 	_mat_bench_wood = _make_std("ForestShelterBenchTimber", Color("#563f2c"), 0.0, 0.86)
 	if ResourceLoader.exists(PATH_BARK_NOR):
 		var bwn: Texture2D = load(PATH_BARK_NOR) as Texture2D
@@ -438,7 +587,6 @@ func _init_materials() -> void:
 		_mat_shelter_snow.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 
 	_mat_wire = _make_std("ForestOverheadCableMat", Color("#17191c"), 0.35, 0.72)
-	_mat_boulder = _make_std("ForestMossFrostBoulder", Color("#2d3336"), 0.05, 0.88)
 
 	var cone_sh: Shader = load(PATH_BEAM_CONE_SHADER) as Shader if ResourceLoader.exists(PATH_BEAM_CONE_SHADER) else null
 	_steady_cone_mat = ShaderMaterial.new()
@@ -501,11 +649,222 @@ func _build_road_curve() -> void:
 	var s_sh: Dictionary = _sample_curve_frame(330.0)
 	_shelter_xz = Vector2((s_sh["pos"] as Vector3).x + (s_sh["right"] as Vector3).x * 6.5, (s_sh["pos"] as Vector3).z + (s_sh["right"] as Vector3).z * 6.5)
 
+	_west_ext_samples = _build_spur_samples(WEST_EXT_WAYPOINTS)
+	_azs_spur_samples = _build_spur_samples(AZS_SPUR_WAYPOINTS)
+	_wh_spur_samples = _build_spur_samples(WH_SPUR_WAYPOINTS)
+	_south_poi_samples = _build_spur_samples(SOUTH_POI_WAYPOINTS)
+	_north_poi_samples = _build_spur_samples(NORTH_POI_WAYPOINTS)
+	_build_road_distance_grid()
+
+
+func _build_road_distance_grid() -> void:
+	_road_grid.clear()
+	var all_pts: Array[Vector2] = []
+	var temp_buckets: Dictionary = {}
+	for arr: Array[Dictionary] in [_samples, _west_ext_samples, _azs_spur_samples, _wh_spur_samples, _south_poi_samples, _north_poi_samples]:
+		for s_i: int in range(arr.size()):
+			var sp: Vector3 = arr[s_i]["pos"] as Vector3
+			all_pts.append(Vector2(sp.x, sp.z))
+			if s_i + 1 >= arr.size():
+				continue
+			var sp_next: Vector3 = arr[s_i + 1]["pos"] as Vector3
+			var ax: float = sp.x
+			var az: float = sp.z
+			var abx: float = sp_next.x - ax
+			var abz: float = sp_next.z - az
+			var ab2: float = abx * abx + abz * abz
+			var inv_ab2: float = 1.0 / maxf(ab2, 1.0e-5)
+			var mid_x: float = ax + abx * 0.5
+			var mid_z: float = az + abz * 0.5
+			var key: Vector2i = Vector2i(int(floor(mid_x / ROAD_GRID_CELL_M)), int(floor(mid_z / ROAD_GRID_CELL_M)))
+			if not temp_buckets.has(key):
+				var bucket_arr: Array[float] = []
+				temp_buckets[key] = bucket_arr
+			var b_arr: Array[float] = temp_buckets[key] as Array[float]
+			b_arr.append(ax)
+			b_arr.append(az)
+			b_arr.append(abx)
+			b_arr.append(abz)
+			b_arr.append(inv_ab2)
+	_all_road_pts_xz = PackedVector2Array(all_pts)
+	for k_var: Variant in temp_buckets.keys():
+		_road_grid[k_var] = PackedFloat32Array(temp_buckets[k_var] as Array[float])
+
+
+func _build_spur_samples(waypoints: Array[Vector3]) -> Array[Dictionary]:
+	var sp_curve: Curve3D = Curve3D.new()
+	sp_curve.bake_interval = 1.0
+	var n_pts: int = waypoints.size()
+	for i: int in range(n_pts):
+		var p: Vector3 = waypoints[i]
+		var prev_p: Vector3 = waypoints[maxi(i - 1, 0)]
+		var next_p: Vector3 = waypoints[mini(i + 1, n_pts - 1)]
+		var tangent: Vector3 = (next_p - prev_p).normalized()
+		var d_in: float = p.distance_to(prev_p) * 0.28 if i > 0 else 0.0
+		var d_out: float = p.distance_to(next_p) * 0.28 if i < n_pts - 1 else 0.0
+		sp_curve.add_point(p, -tangent * d_in, tangent * d_out)
+
+	var len_tot: float = sp_curve.get_baked_length()
+	var out: Array[Dictionary] = []
+	var d: float = 0.0
+	while d < len_tot:
+		out.append(_sample_given_curve_frame(sp_curve, len_tot, d))
+		d += 3.0
+	out.append(_sample_given_curve_frame(sp_curve, len_tot, len_tot))
+	return out
+
+
+func _sample_given_curve_frame(c: Curve3D, len_tot: float, dist: float) -> Dictionary:
+	var cd: float = clampf(dist, 0.0, len_tot)
+	var pos: Vector3 = c.sample_baked(cd)
+	var d0: float = maxf(cd - 0.8, 0.0)
+	var d1: float = minf(cd + 0.8, len_tot)
+	var fwd: Vector3 = c.sample_baked(d1) - c.sample_baked(d0)
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		fwd = Vector3(1.0, 0.0, 0.0)
+	else:
+		fwd = fwd.normalized()
+	var right: Vector3 = fwd.cross(Vector3.UP).normalized()
+	return {"pos": pos, "fwd": fwd, "right": right, "dist": cd}
+
+
+func _is_in_landmark_clear(pos_xz: Vector2) -> bool:
+	if absf(pos_xz.x - (-377.0)) < 27.0 and absf(pos_xz.y - AZS_CENTER.z) < 19.0:
+		return true
+	if absf(pos_xz.x - WH_CENTER.x) < 28.0 and absf(pos_xz.y - (-152.0)) < 23.0:
+		return true
+	if pos_xz.x < -1582.0 and absf(pos_xz.y - TURNAROUND_CENTER.z) < 22.0:
+		return true
+	if absf(pos_xz.x - SOUTH_POI_CENTER.x) < 24.0 and absf(pos_xz.y - SOUTH_POI_CENTER.z) < 20.0:
+		return true
+	if absf(pos_xz.x - NORTH_POI_CENTER.x) < 24.0 and absf(pos_xz.y - NORTH_POI_CENTER.z) < 20.0:
+		return true
+	return false
+
+
+func _is_in_tree_clear(pos_xz: Vector2) -> bool:
+	return _is_in_landmark_clear(pos_xz) or pos_xz.distance_to(Vector2(EASTER_EGG_CENTER.x, EASTER_EGG_CENTER.z)) < 6.8
+
+
+static func _hash2d(ix: int, iz: int) -> float:
+	var n: int = ix * 374761393 + iz * 668265263
+	n = (n ^ (n >> 13)) * 1274126177
+	n = n ^ (n >> 16)
+	return float(n & 0x7fffffff) / 2147483647.0
+
+
+static func _value_noise2d(x: float, z: float) -> float:
+	var ix: int = int(floor(x))
+	var iz: int = int(floor(z))
+	var fx: float = x - float(ix)
+	var fz: float = z - float(iz)
+	var ux: float = fx * fx * (3.0 - 2.0 * fx)
+	var uz: float = fz * fz * (3.0 - 2.0 * fz)
+	var a: float = _hash2d(ix, iz)
+	var b: float = _hash2d(ix + 1, iz)
+	var c: float = _hash2d(ix, iz + 1)
+	var d: float = _hash2d(ix + 1, iz + 1)
+	return lerpf(lerpf(a, b, ux), lerpf(c, d, ux), uz)
+
+
+static func _fbm2d(x: float, z: float) -> float:
+	# 3-octave rotated deterministic 2D fBM (zero axis-aligned grid artifacts)
+	var n0: float = _value_noise2d(x, z)
+	var x1: float = (x * 0.7986355 - z * 0.6018150) * 2.03 + 17.3
+	var z1: float = (x * 0.6018150 + z * 0.7986355) * 2.03 - 11.7
+	var n1: float = _value_noise2d(x1, z1)
+	var x2: float = (x1 * 0.3255682 - z1 * 0.9455186) * 2.07 - 23.1
+	var z2: float = (x1 * 0.9455186 + z1 * 0.3255682) * 2.07 + 9.4
+	var n2: float = _value_noise2d(x2, z2)
+	return n0 * 0.56 + n1 * 0.30 + n2 * 0.14
+
+
+func _box_signed_dist_2d(p: Vector2, center: Vector2, half_ext: Vector2) -> float:
+	var q: Vector2 = Vector2(absf(p.x - center.x), absf(p.y - center.y)) - half_ext
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+
+
+func _poi_clearing_factor(pos_xz: Vector2, allow_understory_closer: bool = false) -> float:
+	## Returns 0.0 inside hard POI aprons/pads and smoothly feathers 0->1 across noise-perturbed organic perimeters.
+	var margin_shift: float = -1.6 if allow_understory_closer else 0.0
+	var fbm_edge: float = (_fbm2d(pos_xz.x * 0.048, pos_xz.y * 0.048) - 0.5) * 14.0
+
+	# 1. AZS-84 Gas Station apron (-377, -10)
+	var sd_azs: float = _box_signed_dist_2d(pos_xz, Vector2(-377.0, AZS_CENTER.z), Vector2(25.5, 17.8))
+	if sd_azs < 1.2 + margin_shift:
+		return 0.0
+	var f_azs: float = _smoothstep_f(1.2 + margin_shift, 17.5 + fbm_edge, sd_azs)
+
+	# 2. OMTS-4 Warehouse yard (-685, -152)
+	var sd_wh: float = _box_signed_dist_2d(pos_xz, Vector2(WH_CENTER.x, -152.0), Vector2(27.2, 22.0))
+	if sd_wh < 1.2 + margin_shift:
+		return 0.0
+	var f_wh: float = _smoothstep_f(1.2 + margin_shift, 18.0 + fbm_edge, sd_wh)
+
+	# 3. South POI Clearing Pad (-840, 245)
+	var sd_sp: float = _box_signed_dist_2d(pos_xz, Vector2(SOUTH_POI_CENTER.x, SOUTH_POI_CENTER.z), Vector2(21.2, 17.8))
+	if sd_sp < 1.0 + margin_shift:
+		return 0.0
+	var f_sp: float = _smoothstep_f(1.0 + margin_shift, 16.5 + fbm_edge, sd_sp)
+
+	# 4. North POI Clearing Pad (-1040, -365)
+	var sd_np: float = _box_signed_dist_2d(pos_xz, Vector2(NORTH_POI_CENTER.x, NORTH_POI_CENTER.z), Vector2(21.2, 17.8))
+	if sd_np < 1.0 + margin_shift:
+		return 0.0
+	var f_np: float = _smoothstep_f(1.0 + margin_shift, 16.5 + fbm_edge, sd_np)
+
+	# 5. Blocked Tunnel turnaround apron (X < -1582, Z = -112 +/- 20)
+	if pos_xz.x < -1582.0 and absf(pos_xz.y - TURNAROUND_CENTER.z) < 20.5:
+		return 0.0
+
+	# 6. Secret Easter Egg Clearing ("РУБЕЖ ТАЙГИ") + NE camera sightline
+	var d_egg: float = pos_xz.distance_to(Vector2(EASTER_EGG_CENTER.x, EASTER_EGG_CENTER.z))
+	if d_egg < (5.3 if allow_understory_closer else 6.8):
+		return 0.0
+	# Keep NE approach & discovery camera line from (-1182.8, 333.8) -> (-1185.12, 339.92) clean
+	var cam_a: Vector2 = Vector2(-1182.80, 333.80)
+	var cam_b: Vector2 = Vector2(-1185.12, 339.92)
+	var ab: Vector2 = cam_b - cam_a
+	var t_seg: float = clampf((pos_xz - cam_a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+	if pos_xz.distance_to(cam_a + ab * t_seg) < (2.2 if allow_understory_closer else 3.0):
+		return 0.0
+
+	return minf(minf(f_azs, f_wh), minf(f_sp, f_np))
+
+
+func _distance_to_nearest_drivable_or_apron(pos_xz: Vector2) -> float:
+	var d: float = _get_distance_to_road_fast(pos_xz)
+	d = minf(d, maxf(0.0, _box_signed_dist_2d(pos_xz, Vector2(-377.0, AZS_CENTER.z), Vector2(25.5, 17.8))))
+	d = minf(d, maxf(0.0, _box_signed_dist_2d(pos_xz, Vector2(WH_CENTER.x, -152.0), Vector2(27.2, 22.0))))
+	d = minf(d, maxf(0.0, _box_signed_dist_2d(pos_xz, Vector2(SOUTH_POI_CENTER.x, SOUTH_POI_CENTER.z), Vector2(21.2, 17.8))))
+	d = minf(d, maxf(0.0, _box_signed_dist_2d(pos_xz, Vector2(NORTH_POI_CENTER.x, NORTH_POI_CENTER.z), Vector2(21.2, 17.8))))
+	d = minf(d, maxf(0.0, pos_xz.distance_to(Vector2(TURNAROUND_CENTER.x, TURNAROUND_CENTER.z)) - 15.5))
+	return d
+
+
+func _poi_apron_signed_dist(pos_xz: Vector2) -> float:
+	var sd: float = _box_signed_dist_2d(pos_xz, Vector2(-377.0, AZS_CENTER.z), Vector2(27.0, 19.0))
+	sd = minf(sd, _box_signed_dist_2d(pos_xz, Vector2(WH_CENTER.x, -152.0), Vector2(28.0, 23.0)))
+	sd = minf(sd, _box_signed_dist_2d(pos_xz, Vector2(SOUTH_POI_CENTER.x, SOUTH_POI_CENTER.z), Vector2(24.0, 20.0)))
+	sd = minf(sd, _box_signed_dist_2d(pos_xz, Vector2(NORTH_POI_CENTER.x, NORTH_POI_CENTER.z), Vector2(24.0, 20.0)))
+	sd = minf(sd, pos_xz.distance_to(Vector2(TURNAROUND_CENTER.x, TURNAROUND_CENTER.z)) - 20.5)
+	if pos_xz.x < -1582.0 and absf(pos_xz.y - TURNAROUND_CENTER.z) < 22.0:
+		sd = minf(sd, -1.0)
+	return sd
+
 
 func sample_terrain_y(x: float, z: float) -> float:
-	var outer_fade: float = _smoothstep_f(-908.0, -882.0, x) * _smoothstep_f(-272.0, -250.0, z) * (1.0 - _smoothstep_f(158.0, 180.0, z))
+	var outer_fade: float = _smoothstep_f(-1716.0, -1680.0, x) * _smoothstep_f(-876.0, -840.0, z) * (1.0 - _smoothstep_f(620.0, 656.0, z))
 	var east_fade: float = 1.0 - _smoothstep_f(-212.0, -184.0, x)
-	var base_y: float = lerpf(GRADE_Y - 0.046, GRADE_Y - 0.016, outer_fade)
+	var mtn_sd: float = SiberianMountainRing3D.signed_valley_dist(x, z)
+	var mtn_taper: float = 1.0 - _smoothstep_f(-18.0, 6.0, mtn_sd)
+	var base_y: float = lerpf(GRADE_Y - 0.16, GRADE_Y - 0.016, outer_fade)
+
+	var pos_xz: Vector2 = Vector2(x, z)
+	# Keep outer gas station, warehouse yards, POI pads & west tunnel turnaround flat under aprons
+	if _is_in_landmark_clear(pos_xz):
+		return GRADE_Y - 0.025
 
 	# Depress strictly under WestApproachHighway pavement (X > -203, Z = -40 +/- 5.15m) so zero snow clips into asphalt/curbs
 	var d_hwy_z: float = absf(z - ROAD_JOIN_Z)
@@ -514,30 +873,53 @@ func sample_terrain_y(x: float, z: float) -> float:
 		var hwy_z_t: float = 1.0 - _smoothstep_f(4.80, 5.60, d_hwy_z)
 		return lerpf(GRADE_Y - 0.020, GRADE_Y - 0.16, hwy_x_t * hwy_z_t)
 
-	var d_road: float = get_distance_to_road(Vector2(x, z))
+	var d_road: float = _get_distance_to_road_fast(pos_xz)
 	if x > ROAD_JOIN_X:
 		d_road = minf(d_road, d_hwy_z)
 
-	# Keep terrain flat at GRADE_Y - 0.020 (4.380m: 2.5cm ABOVE OuterGround_W 4.355m, 3.6-5.6cm BELOW gravel crown!)
-	if d_road < 6.40:
-		return lerpf(base_y, GRADE_Y - 0.020, outer_fade)
+	# Keep drivable gravel bed strictly flat at GRADE_Y - 0.022 (below gravel crown!)
+	if d_road < 4.20:
+		return lerpf(base_y, GRADE_Y - 0.022, outer_fade * mtn_taper)
 
-	if outer_fade <= 0.001:
+	if outer_fade * mtn_taper <= 0.001:
 		return base_y
 
-	var d_shelter: float = Vector2(x, z).distance_to(_shelter_xz)
+	var d_shelter: float = pos_xz.distance_to(_shelter_xz)
 
-	# Sculpted undulating winter drifts in deep forest + gentle plowed snowbank berms (tapered before KPP-1 asphalt)
-	var bank_taper: float = 1.0 - _smoothstep_f(ROAD_JOIN_X - 8.0, ROAD_JOIN_X + 2.0, x)
-	var bank_bump: float = exp(-pow((d_road - 9.2) / 2.4, 2.0)) * _smoothstep_f(6.40, 9.20, d_road) * (0.40 + 0.14 * sin(x * 0.09 + z * 0.11)) * bank_taper
-	var macro_wave: float = 0.5 + 0.5 * sin(x * 0.024 + cos(z * 0.031) * 1.4)
-	var mid_drift: float = 0.5 + 0.5 * cos(x * 0.075 - z * 0.068)
-	var forest_mask: float = _smoothstep_f(9.2, 17.5, d_road)
+	# Tighter plowed road-shoulder snowbank berms peaking smoothly at 4.8-6.2m from road centerline
+	var bank_taper: float = 1.0 - _smoothstep_f(ROAD_JOIN_X - 44.0, ROAD_JOIN_X - 8.0, x)
+	var bank_center: float = 5.45 + 0.48 * sin(x * 0.024 + z * 0.019) * cos(x * 0.015 - z * 0.022)
+	var bank_height_mod: float = 0.40 + 0.11 * sin(x * 0.032 - z * 0.027 + cos(z * 0.018) * 1.1)
+	var bank_bump: float = exp(-pow((d_road - bank_center) / 1.50, 2.0)) * _smoothstep_f(4.15, 5.00, d_road) * bank_height_mod * bank_taper
+
+	# Multi-angle non-orthogonal Siberian winter snow drift waves (zero axis-aligned grid waves!)
+	var u1: float = x * 0.9205 + z * 0.3907
+	var v1: float = -x * 0.3907 + z * 0.9205
+	var u2: float = x * 0.1908 + z * 0.9816
+	var v2: float = -x * 0.9816 + z * 0.1908
+	var u3: float = x * 0.7547 - z * 0.6561
+	var macro_wave: float = 0.5 + 0.5 * sin(u1 * 0.021 + cos(v1 * 0.027) * 1.35)
+	var mid_drift: float = 0.5 + 0.5 * cos(u2 * 0.049 + sin(v2 * 0.043) * 0.95)
+	var fine_sastrugi: float = 0.5 + 0.5 * sin(u3 * 0.091 + v1 * 0.058)
+	var forest_mask: float = _smoothstep_f(6.2, 14.5, d_road)
 	var plant_clear_atten: float = 1.0 - 0.72 * _smoothstep_f(-340.0, -205.0, x)
-	var terrain_drifts: float = (macro_wave * 1.25 + mid_drift * 0.48) * forest_mask * plant_clear_atten
+	var terrain_drifts: float = (macro_wave * 1.12 + mid_drift * 0.44 + fine_sastrugi * 0.18) * forest_mask * plant_clear_atten
 
-	var shelter_flat: float = 1.0 - _smoothstep_f(3.2, 6.2, d_shelter)
-	var total_lift: float = (bank_bump * (1.0 - shelter_flat) + terrain_drifts) * outer_fade * east_fade
+	var shelter_flat: float = 1.0 - _smoothstep_f(3.4, 6.4, d_shelter)
+	var d_egg: float = pos_xz.distance_to(Vector2(EASTER_EGG_CENTER.x, EASTER_EGG_CENTER.z))
+	var egg_fade: float = _smoothstep_f(5.5, 20.0, d_egg)
+	# Feather terrain lift softly away from POI apron edges so snowbanks never drop off as vertical cliffs
+	var poi_feather: float = 1.0
+	for p_spec: Array in [
+		[Vector2(-377.0, AZS_CENTER.z), Vector2(27.0, 19.0)],
+		[Vector2(WH_CENTER.x, -152.0), Vector2(28.0, 23.0)],
+		[Vector2(SOUTH_POI_CENTER.x, SOUTH_POI_CENTER.z), Vector2(24.0, 20.0)],
+		[Vector2(NORTH_POI_CENTER.x, NORTH_POI_CENTER.z), Vector2(24.0, 20.0)],
+	]:
+		var sd_p: float = _box_signed_dist_2d(pos_xz, p_spec[0] as Vector2, p_spec[1] as Vector2)
+		poi_feather = minf(poi_feather, _smoothstep_f(0.0, 7.5, sd_p))
+
+	var total_lift: float = (bank_bump * (1.0 - shelter_flat) + terrain_drifts) * outer_fade * east_fade * mtn_taper * egg_fade * poi_feather
 	return base_y + total_lift
 
 
@@ -546,12 +928,12 @@ func _build_sculpted_snow_terrain() -> void:
 	t_root.name = "SculptedSnowTerrain"
 	add_child(t_root)
 
-	var x_min: float = -910.0
+	var x_min: float = -1720.0
 	var x_max: float = -174.0
-	var z_min: float = -275.0
-	var z_max: float = 182.0
-	var cols: int = 196
-	var rows: int = 124
+	var z_min: float = -880.0
+	var z_max: float = 660.0
+	var cols: int = 310
+	var rows: int = 270
 
 	var grid_v: Array[Array] = []
 	for ri: int in range(rows + 1):
@@ -560,6 +942,16 @@ func _build_sculpted_snow_terrain() -> void:
 		for ci: int in range(cols + 1):
 			var tx: float = lerpf(x_min, x_max, float(ci) / float(cols))
 			var ty: float = sample_terrain_y(tx, tz)
+			# Keep coarse ~5.5m terrain grid cleanly depressed beneath road + spline snowbank strip (d_road < 9.5m)
+			# so diagonal coarse grid triangles NEVER bridge across a road curve and poke zigzags through gravel!
+			var p_xz: Vector2 = Vector2(tx, tz)
+			var d_r: float = _get_distance_to_road_fast(p_xz)
+			var sd_poi: float = _poi_apron_signed_dist(p_xz)
+			if d_r < 9.5 and sd_poi > 0.0:
+				var trench_t: float = _smoothstep_f(7.4, 9.5, d_r)
+				ty = lerpf(GRADE_Y - 0.14, ty, trench_t)
+			elif sd_poi <= 0.0:
+				ty = GRADE_Y - 0.045
 			row_pts.append(Vector3(tx, ty, tz))
 		grid_v.append(row_pts)
 
@@ -592,6 +984,95 @@ func _build_sculpted_snow_terrain() -> void:
 	t_root.add_child(mi)
 
 
+func _build_plowed_snowbank_berms() -> void:
+	## High-resolution spline-aligned plowed snowbank berms (4.8-6.2m from centerline) along all 6 roads.
+	## Automatically depresses cleanly at T-junctions, POI aprons, Forestry Shelter, and KPP-1 highway join!
+	var b_root: Node3D = Node3D.new()
+	b_root.name = "PlowedSnowbankBerms"
+	add_child(b_root)
+
+	var road_sets: Array[Array] = [
+		[_samples, "MainRoadSnowbanks"],
+		[_west_ext_samples, "WestExtSnowbanks"],
+		[_azs_spur_samples, "AZSSpurSnowbanks"],
+		[_wh_spur_samples, "WHSpurSnowbanks"],
+		[_south_poi_samples, "SouthPOISnowbanks"],
+		[_north_poi_samples, "NorthPOISnowbanks"],
+	]
+	var offsets: PackedFloat32Array = PackedFloat32Array([3.55, 4.15, 4.75, 5.35, 6.05, 6.95, 8.10, 9.35, 10.40])
+	var n_off: int = offsets.size()
+
+	for rs: Array in road_sets:
+		var samples: Array[Dictionary] = rs[0] as Array[Dictionary]
+		var mesh_name: String = str(rs[1])
+		if samples.size() < 2:
+			continue
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+		for side: float in [-1.0, 1.0]:
+			var rings: Array[Array] = []
+			for si: int in range(samples.size()):
+				var samp: Dictionary = samples[si]
+				var sp: Vector3 = samp["pos"] as Vector3
+				var sr: Vector3 = samp["right"] as Vector3
+				var row: Array[Vector3] = []
+				for oi: int in range(n_off):
+					var off_d: float = offsets[oi]
+					var wp: Vector3 = sp + sr * (side * off_d)
+					var wp_xz: Vector2 = Vector2(wp.x, wp.z)
+					var ty: float = sample_terrain_y(wp.x, wp.z)
+					# Smooth continuous attenuation across T-junctions, POI aprons & KPP-1 highway (zero notches/cliffs!)
+					var d_any: float = _get_distance_to_road_fast(wp_xz)
+					var junc_fade: float = _smoothstep_f(4.05, 5.05, d_any)
+					var poi_fade: float = _smoothstep_f(0.2, 5.8, _poi_apron_signed_dist(wp_xz))
+					var kpp_fade: float = 1.0 - _smoothstep_f(ROAD_JOIN_X - 24.0, ROAD_JOIN_X - 5.0, wp.x)
+					var berm_env: float = junc_fade * poi_fade * kpp_fade
+					var inner_tuck: float = _smoothstep_f(3.55, 4.35, off_d)
+					var outer_tuck: float = -0.055 if oi == n_off - 1 else (-0.015 if oi == n_off - 2 else 0.008)
+					var smooth_y: float = lerpf(GRADE_Y - 0.038, ty + outer_tuck, berm_env * inner_tuck)
+					if oi == 0:
+						smooth_y = minf(smooth_y, GRADE_Y - 0.032)
+					row.append(Vector3(wp.x, smooth_y, wp.z))
+				rings.append(row)
+
+			for si: int in range(rings.size() - 1):
+				var r0: Array[Vector3] = rings[si] as Array[Vector3]
+				var r1: Array[Vector3] = rings[si + 1] as Array[Vector3]
+				for oi: int in range(n_off - 1):
+					var p00: Vector3 = r0[oi]
+					var p10: Vector3 = r0[oi + 1]
+					var p11: Vector3 = r1[oi + 1]
+					var p01: Vector3 = r1[oi]
+					if side > 0.0:
+						# +Y upward winding for +right side
+						st.set_uv(Vector2(p00.x, p00.z)); st.add_vertex(p00)
+						st.set_uv(Vector2(p11.x, p11.z)); st.add_vertex(p11)
+						st.set_uv(Vector2(p10.x, p10.z)); st.add_vertex(p10)
+
+						st.set_uv(Vector2(p00.x, p00.z)); st.add_vertex(p00)
+						st.set_uv(Vector2(p01.x, p01.z)); st.add_vertex(p01)
+						st.set_uv(Vector2(p11.x, p11.z)); st.add_vertex(p11)
+					else:
+						# +Y upward winding for -right side
+						st.set_uv(Vector2(p00.x, p00.z)); st.add_vertex(p00)
+						st.set_uv(Vector2(p10.x, p10.z)); st.add_vertex(p10)
+						st.set_uv(Vector2(p11.x, p11.z)); st.add_vertex(p11)
+
+						st.set_uv(Vector2(p00.x, p00.z)); st.add_vertex(p00)
+						st.set_uv(Vector2(p11.x, p11.z)); st.add_vertex(p11)
+						st.set_uv(Vector2(p01.x, p01.z)); st.add_vertex(p01)
+
+		st.generate_normals()
+		st.generate_tangents()
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = mesh_name
+		mi.mesh = st.commit()
+		mi.material_override = _mat_snow_terrain
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b_root.add_child(mi)
+
+
 func _sample_curve_frame(dist: float) -> Dictionary:
 	var cd: float = clampf(dist, 0.0, _total_length)
 	var pos: Vector3 = _curve.sample_baked(cd)
@@ -608,12 +1089,72 @@ func _sample_curve_frame(dist: float) -> Dictionary:
 
 
 func _build_sculpted_gravel_ribbon() -> void:
+	_build_gravel_ribbon_from_samples(_samples, "ForestGravelRoadRibbon", "RoadSegmentProxy", true, false)
+	_build_gravel_ribbon_from_samples(_west_ext_samples, "WestExtGravelRibbon", "WestExtProxy", false, false)
+	_build_gravel_ribbon_from_samples(_azs_spur_samples, "AZSSpurGravelRibbon", "AZSSpurProxy", false, true)
+	_build_gravel_ribbon_from_samples(_wh_spur_samples, "WHSpurGravelRibbon", "WHSpurProxy", false, false)
+	_build_gravel_ribbon_from_samples(_south_poi_samples, "SouthPOILoopRibbon", "SouthPOILoopProxy", false, false)
+	_build_gravel_ribbon_from_samples(_north_poi_samples, "NorthPOILoopRibbon", "NorthPOILoopProxy", false, false)
+
+	# Wide gravel turnaround pad at Blocked Tunnel Mouth (X=-1604, Z=-112) with centered radial UVs for feathered pad shader
+	var tp_st: SurfaceTool = SurfaceTool.new()
+	tp_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tp_segs: int = 28
+	var tp_rad: float = 15.8
+	for ti: int in range(tp_segs):
+		var a0: float = (float(ti) / float(tp_segs)) * TAU
+		var a1: float = (float(ti + 1) / float(tp_segs)) * TAU
+		var p1: Vector3 = Vector3(cos(a0) * tp_rad, 0.0, sin(a0) * tp_rad)
+		var p2: Vector3 = Vector3(cos(a1) * tp_rad, 0.0, sin(a1) * tp_rad)
+		tp_st.set_uv(Vector2(0.5, 0.5)); tp_st.add_vertex(Vector3.ZERO)
+		tp_st.set_uv(Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5)); tp_st.add_vertex(p1)
+		tp_st.set_uv(Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5)); tp_st.add_vertex(p2)
+	tp_st.generate_normals()
+	tp_st.generate_tangents()
+	var tp_mi: MeshInstance3D = MeshInstance3D.new()
+	tp_mi.name = "WestTurnaroundGravelPad"
+	tp_mi.mesh = tp_st.commit()
+	tp_mi.material_override = _mat_road_pad
+	tp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tp_mi.position = Vector3(TURNAROUND_CENTER.x, GRADE_Y + 0.024, TURNAROUND_CENTER.z)
+	add_child(tp_mi)
+	_add_box_proxy("WestTurnaroundProxy", Vector3(30.0, 0.28, 30.0), Vector3(TURNAROUND_CENTER.x, GRADE_Y - 0.125, TURNAROUND_CENTER.z))
+
+	# Cleared Gravel Pads for Future Outer POIs (South Taiga Clearing & North Ridge Clearing)
+	for pad_spec: Array in [
+		["SouthPOIGravelPad", SOUTH_POI_CENTER],
+		["NorthPOIGravelPad", NORTH_POI_CENTER],
+	]:
+		var pad_name: String = str(pad_spec[0])
+		var pad_c: Vector3 = pad_spec[1] as Vector3
+		var pad_pm: PlaneMesh = PlaneMesh.new()
+		pad_pm.size = Vector2(40.0, 32.0)
+		var pad_mi: MeshInstance3D = MeshInstance3D.new()
+		pad_mi.name = pad_name
+		pad_mi.mesh = pad_pm
+		pad_mi.material_override = _mat_road_pad
+		pad_mi.position = Vector3(pad_c.x, GRADE_Y + 0.024, pad_c.z)
+		pad_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(pad_mi)
+		_add_box_proxy(pad_name + "Proxy", Vector3(38.0, 0.28, 30.0), Vector3(pad_c.x, GRADE_Y - 0.125, pad_c.z))
+
+	_add_box_proxy("WoodlandOuterGroundProxy", Vector3(1560.0, 0.36, 1540.0), Vector3(-940.0, GRADE_Y - 0.21, -110.0))
+
+
+func _build_gravel_ribbon_from_samples(
+	samples: Array[Dictionary],
+	ribbon_name: String,
+	proxy_prefix: String,
+	flatten_end: bool,
+	azs_apron_cut: bool
+) -> void:
+	if samples.size() < 2:
+		return
 	var r_root: Node3D = Node3D.new()
-	r_root.name = "WindingGravelRoadbed"
+	r_root.name = ribbon_name + "_Root"
 	add_child(r_root)
 
-	# 11-point sculpted cross-section per station (from North/Left -6.20m to South/Right +6.20m)
-	# Outer gravel shoulders lift cleanly clear of terrain triangles and dissolve via noise alpha onto real snow terrain
+	var total_len_local: float = float(samples[samples.size() - 1]["dist"])
 	var prof_x: PackedFloat32Array = PackedFloat32Array([-6.20, -5.20, -4.20, -3.40, -1.80, 0.00, 1.80, 3.40, 4.20, 5.20, 6.20])
 	var prof_y: PackedFloat32Array = PackedFloat32Array([0.00, 0.00, 0.012, 0.024, 0.014, 0.036, 0.014, 0.024, 0.012, 0.00, 0.00])
 	var prof_u: PackedFloat32Array = PackedFloat32Array([0.00, 0.08, 0.16, 0.23, 0.35, 0.50, 0.65, 0.77, 0.84, 0.92, 1.00])
@@ -623,14 +1164,14 @@ func _build_sculpted_gravel_ribbon() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var ring_verts: Array[Array] = []
-	for si: int in range(_samples.size()):
-		var samp: Dictionary = _samples[si]
+	for si: int in range(samples.size()):
+		var samp: Dictionary = samples[si]
 		var sp: Vector3 = samp["pos"] as Vector3
 		var sr: Vector3 = samp["right"] as Vector3
 		var dist: float = float(samp["dist"])
 		var row: Array[Vector3] = []
 		var row_uv: Array[Vector2] = []
-		var end_flatten: float = clampf((dist - (_total_length - 10.0)) / 10.0, 0.0, 1.0)
+		var end_flatten: float = clampf((dist - (total_len_local - 10.0)) / 10.0, 0.0, 1.0) if flatten_end else 0.0
 		for ci: int in range(cols):
 			var px: float = prof_x[ci]
 			var abs_x: float = absf(px)
@@ -642,6 +1183,8 @@ func _build_sculpted_gravel_ribbon() -> void:
 				var conform_y: float = maxf(ty + 0.025, sp.y + 0.005)
 				var skirt_t: float = _smoothstep_f(3.40, 5.00, abs_x)
 				final_y = lerpf(lerpf(road_y, conform_y, skirt_t), sp.y + 0.016, end_flatten * skirt_t)
+			if azs_apron_cut and absf(wp.x - AZS_CENTER.x) < 21.6 and absf(wp.z - AZS_CENTER.z) < 14.6:
+				final_y = sp.y - 0.012
 			row.append(Vector3(wp.x, final_y, wp.z))
 			row_uv.append(Vector2(prof_u[ci], dist))
 		ring_verts.append([row, row_uv])
@@ -652,7 +1195,6 @@ func _build_sculpted_gravel_ribbon() -> void:
 		var r1: Array[Vector3] = ring_verts[si + 1][0] as Array[Vector3]
 		var u1: Array[Vector2] = ring_verts[si + 1][1] as Array[Vector2]
 		for ci: int in range(cols - 1):
-			# Top-facing CCW (+Y normal) winding
 			st.set_uv(u0[ci]); st.add_vertex(r0[ci])
 			st.set_uv(u1[ci + 1]); st.add_vertex(r1[ci + 1])
 			st.set_uv(u0[ci + 1]); st.add_vertex(r0[ci + 1])
@@ -664,28 +1206,101 @@ func _build_sculpted_gravel_ribbon() -> void:
 	st.generate_normals()
 	st.generate_tangents()
 	var road_mi: MeshInstance3D = MeshInstance3D.new()
-	road_mi.name = "ForestGravelRoadRibbon"
+	road_mi.name = ribbon_name
 	road_mi.mesh = st.commit()
 	road_mi.material_override = _mat_road
 	road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r_root.add_child(road_mi)
 
-	# Analytical Jolt Proxies along spline (~15m slabs) + continuous off-road woodland floor proxy (trimesh=0!)
-	var step_idx: int = 6
+	var step_idx: int = 5
 	var idx: int = 0
-	while idx < _samples.size() - 1:
-		var next_idx: int = mini(idx + step_idx, _samples.size() - 1)
-		var p0: Vector3 = _samples[idx]["pos"] as Vector3
-		var p1: Vector3 = _samples[next_idx]["pos"] as Vector3
+	while idx < samples.size() - 1:
+		var next_idx: int = mini(idx + step_idx, samples.size() - 1)
+		var p0: Vector3 = samples[idx]["pos"] as Vector3
+		var p1: Vector3 = samples[next_idx]["pos"] as Vector3
 		var mid: Vector3 = (p0 + p1) * 0.5
 		var seg_v: Vector3 = p1 - p0
 		var seg_len: float = seg_v.length()
 		if seg_len > 0.2:
 			var yaw: float = atan2(seg_v.x, seg_v.z)
-			_add_box_proxy("RoadSegmentProxy_%d" % idx, Vector3(11.4, 0.28, seg_len + 1.8), mid + Vector3(0.0, -0.125, 0.0), Vector3(0.0, rad_to_deg(yaw), 0.0))
+			_add_box_proxy("%s_%d" % [proxy_prefix, idx], Vector3(11.4, 0.28, seg_len + 1.8), mid + Vector3(0.0, -0.125, 0.0), Vector3(0.0, rad_to_deg(yaw), 0.0))
 		idx = next_idx
 
-	_add_box_proxy("WoodlandOuterGroundProxy", Vector3(740.0, 0.36, 460.0), Vector3(-535.0, GRADE_Y - 0.21, -45.0))
+
+func _pick_canopy_species(
+	biome_n: float,
+	grove_n: float,
+	d_road: float,
+	m_sd: float,
+	rng: RandomNumberGenerator,
+	road_margin_birch_boost: bool = false
+) -> String:
+	var r: float = rng.randf()
+	# Dead lightning-shattered snags (~5-6% accent in groves & ridges)
+	if r < 0.055:
+		return TaigaFloraV1Catalog.SPECIES_DEAD_SNAG_11M
+	# Silver winter birch accenting road margins, glade perimeters & lighter biome patches
+	var birch_prob: float = 0.09
+	if road_margin_birch_boost and d_road < 18.0:
+		birch_prob = 0.22
+	elif grove_n < 0.44 and m_sd < -12.0:
+		birch_prob = 0.20
+	if r < 0.055 + birch_prob:
+		return TaigaFloraV1Catalog.SPECIES_BIRCH_WINTER_13M
+	# Wind-scoured Scots pine favoring exposed ridges, foothill slopes & sandy patches
+	var pine_prob: float = 0.34 if (m_sd > -25.0 or biome_n > 0.58) else 0.18
+	if r < 0.055 + birch_prob + pine_prob:
+		return TaigaFloraV1Catalog.SPECIES_PINE_WINDSCOURED_15M
+	# Old-growth 18m vs Medium 12m Siberian spruce forming the deep evergreen taiga wall
+	if biome_n < 0.48:
+		return TaigaFloraV1Catalog.SPECIES_SPRUCE_OLDGROWTH_18M if rng.randf() < 0.58 else TaigaFloraV1Catalog.SPECIES_SPRUCE_MEDIUM_12M
+	return TaigaFloraV1Catalog.SPECIES_SPRUCE_OLDGROWTH_18M if rng.randf() < 0.44 else TaigaFloraV1Catalog.SPECIES_SPRUCE_MEDIUM_12M
+
+
+func _is_clear_of_roadside_props(pos_xz: Vector2, min_sign_dist: float, min_pole_dist: float) -> bool:
+	if pos_xz.distance_to(_shelter_xz) < (min_sign_dist + 2.2):
+		return false
+	for pp: Vector2 in _pole_positions_xz:
+		if pos_xz.distance_to(pp) < min_pole_dist:
+			return false
+	for fp: Vector2 in _fence_positions_xz:
+		if pos_xz.distance_to(fp) < (min_pole_dist + 1.2):
+			return false
+	# Keep known roadside signposts & billboards clear of branches/trunks
+	var sign_pts: Array[Vector2] = [
+		Vector2(-784.0, -52.0),  # StartZoneSign near d=36m
+		Vector2(-282.0, -40.0),  # ClearingPropagandaSign near d=550m
+		Vector2(-314.0, -68.0),  # AZSJunctionSign
+		Vector2(-534.0, -34.0),  # WHJunctionSign
+		Vector2(-412.0, 16.0),   # SouthPOIStartSign
+		Vector2(-1395.0, -108.0), # TunnelAdvanceSign
+	]
+	for sp: Vector2 in sign_pts:
+		if pos_xz.distance_to(sp) < min_sign_dist:
+			return false
+	return true
+
+
+func _trunk_grid_try_insert(grid: Dictionary, pos_xz: Vector2, min_sep: float) -> bool:
+	var cell: float = maxf(min_sep, 2.5)
+	var cx: int = int(floor(pos_xz.x / cell))
+	var cz: int = int(floor(pos_xz.y / cell))
+	var min_d2: float = min_sep * min_sep
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var k: Vector2i = Vector2i(cx + dx, cz + dz)
+			if not grid.has(k):
+				continue
+			var pts: Array[Vector2] = grid[k] as Array[Vector2]
+			for p: Vector2 in pts:
+				if pos_xz.distance_squared_to(p) < min_d2:
+					return false
+	var home: Vector2i = Vector2i(cx, cz)
+	if not grid.has(home):
+		var arr: Array[Vector2] = []
+		grid[home] = arr
+	(grid[home] as Array[Vector2]).append(pos_xz)
+	return true
 
 
 func _build_progressively_clearing_pine_forest() -> void:
@@ -693,146 +1308,461 @@ func _build_progressively_clearing_pine_forest() -> void:
 	f_root.name = "TaigaProgressivePineForest"
 	add_child(f_root)
 
+	if _flora_catalog != null:
+		_flora_catalog.dispose()
+	_flora_catalog = TaigaFloraV1Catalog.new()
+	_flora_catalog.ensure_initialized()
+	_flora_catalog.set_snow_amount(0.68)
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 19841984
 
-	var tree_tall_xfs: Array[Transform3D] = []
-	var tree_dense_xfs: Array[Transform3D] = []
-	var sapling_xfs: Array[Transform3D] = []
-	var stump_xfs: Array[Transform3D] = []
-	var log_xfs: Array[Transform3D] = []
-	var boulder_xfs: Array[Transform3D] = []
+	var all_placements: Array[Dictionary] = []
+	var collider_placements: Array[Dictionary] = []
+	var trunk_grid: Dictionary = {}
 
-	# Landmark exclusion points so pine trunks never clip into Forestry Shelter or roadside signs
 	var s_warn_ex: Dictionary = _sample_curve_frame(36.0)
 	var warn_xz: Vector2 = Vector2((s_warn_ex["pos"] as Vector3).x + (s_warn_ex["right"] as Vector3).x * 5.2, (s_warn_ex["pos"] as Vector3).z + (s_warn_ex["right"] as Vector3).z * 5.2)
-	var bus_xz: Vector2 = _shelter_xz
+	var s_prop_ex: Dictionary = _sample_curve_frame(550.0)
+	var prop_xz: Vector2 = Vector2((s_prop_ex["pos"] as Vector3).x + (s_prop_ex["right"] as Vector3).x * 6.8, (s_prop_ex["pos"] as Vector3).z + (s_prop_ex["right"] as Vector3).z * 6.8)
 
-	# 1. Dedicated Hero Roadside Pine Corridor hugging deep forest bends (ensures thick enclosing pine walls)
-	for si: int in range(0, _samples.size() - 5, 3):
+	var register_entry: Callable = func(species_id: String, xf: Transform3D, d_road: float, collidable: bool) -> void:
+		var is_near: bool = d_road <= 16.0
+		var entry: Dictionary = {
+			"species": species_id,
+			"transform": xf,
+			"near_road": is_near,
+		}
+		all_placements.append(entry)
+		if collidable:
+			var pos_xz: Vector2 = Vector2(xf.origin.x, xf.origin.z)
+			if d_road <= 30.0 or _distance_to_nearest_drivable_or_apron(pos_xz) <= 30.0 or pos_xz.distance_to(Vector2(EASTER_EGG_CENTER.x, EASTER_EGG_CENTER.z)) <= 22.0:
+				collider_placements.append(entry)
+
+	# =========================================================================
+	# 1. HERO ROADSIDE CORRIDOR (4 Vertical Strata hugging main road + outer loops)
+	#    Stacks Canopy + Sub-Canopy Saplings + Low Understory Brush + Ground Boulders/Logs
+	# =========================================================================
+	for si: int in range(0, _samples.size() - 4, 2):
 		var samp: Dictionary = _samples[si]
 		var sp: Vector3 = samp["pos"] as Vector3
 		var sr: Vector3 = samp["right"] as Vector3
-		var clear_t: float = clampf((sp.x - (-470.0)) / 265.0, 0.0, 1.0)
-		if clear_t > 0.62:
+		var clear_t: float = clampf((sp.x - (-455.0)) / 255.0, 0.0, 1.0)
+		if clear_t > 0.72:
 			continue
 		for side: float in [-1.0, 1.0]:
-			var count_side: int = 2 if clear_t < 0.35 else 1
+			# 1a. Mature Canopy Flanking (Birch-accented margins + Spruce/Pine wall)
+			var count_side: int = 2 if clear_t < 0.38 else 1
 			for _k: int in range(count_side):
-				var off_d: float = rng.randf_range(6.6, lerpf(15.5, 29.0, clear_t))
-				var cand: Vector3 = sp + sr * (side * off_d) + Vector3(rng.randf_range(-2.2, 2.2), 0.0, rng.randf_range(-2.2, 2.2))
+				var off_d: float = rng.randf_range(6.4, lerpf(18.5, 34.0, clear_t))
+				var cand: Vector3 = sp + sr * (side * off_d) + Vector3(rng.randf_range(-2.4, 2.4), 0.0, rng.randf_range(-2.4, 2.4))
 				var cand_xz: Vector2 = Vector2(cand.x, cand.z)
-				if get_distance_to_road(cand_xz) < lerpf(6.2, 14.5, clear_t):
+				var d_r: float = _get_distance_to_road_fast(cand_xz)
+				if d_r < lerpf(6.2, 16.0, clear_t):
 					continue
-				if cand_xz.distance_to(bus_xz) < 6.8 or cand_xz.distance_to(warn_xz) < 4.8:
+				if cand_xz.distance_to(warn_xz) < 4.8 or cand_xz.distance_to(prop_xz) < 5.5:
+					continue
+				if not _is_clear_of_roadside_props(cand_xz, 4.6, 2.7):
+					continue
+				var poi_f: float = _poi_clearing_factor(cand_xz, false)
+				if poi_f <= 0.01 or rng.randf() > poi_f:
+					continue
+				if not _trunk_grid_try_insert(trunk_grid, cand_xz, 3.1):
 					continue
 				var ty: float = sample_terrain_y(cand.x, cand.z)
-				var sc: float = rng.randf_range(0.84, 1.24)
+				var grove_n: float = _fbm2d(cand.x * 0.011, cand.z * 0.011)
+				var biome_n: float = _fbm2d(cand.x * 0.015 + 47.3, cand.z * 0.015 - 29.1)
+				var sp_id: String = _pick_canopy_species(biome_n, grove_n, d_r, -50.0, rng, true)
+				var sc: float = rng.randf_range(0.84, 1.26)
 				var yaw: float = rng.randf_range(0.0, TAU)
-				var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.025, 0.025), yaw, rng.randf_range(-0.025, 0.025))).scaled(Vector3(sc, sc * rng.randf_range(0.95, 1.18), sc)), Vector3(cand.x, ty - 0.14, cand.z))
-				if rng.randf() < 0.50:
-					tree_tall_xfs.append(xf)
-				else:
-					tree_dense_xfs.append(xf)
-				if rng.randf() < 0.45 and clear_t < 0.45:
-					var s_x: float = cand.x + rng.randf_range(-2.0, 2.0)
-					var s_z: float = cand.z + rng.randf_range(-2.0, 2.0)
-					if get_distance_to_road(Vector2(s_x, s_z)) >= 6.4 and Vector2(s_x, s_z).distance_to(bus_xz) >= 6.5:
-						var bsc: float = rng.randf_range(0.75, 1.25)
-						sapling_xfs.append(Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(bsc, bsc * 0.95, bsc)), Vector3(s_x, sample_terrain_y(s_x, s_z) - 0.08, s_z)))
+				var xf: Transform3D = Transform3D(
+					Basis.from_euler(Vector3(rng.randf_range(-0.025, 0.025), yaw, rng.randf_range(-0.025, 0.025))).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.18), sc)),
+					Vector3(cand.x, ty - 0.16, cand.z)
+				)
+				register_entry.call(sp_id, xf, d_r, true)
 
-	# 2. Broad Siberian Taiga Density Field (X = -895..-188, Z = -265..+170) with Progressive Clearing toward KPP-1
-	for _ti: int in range(1100):
-		var tx: float = rng.randf_range(-895.0, -188.0)
-		var tz: float = rng.randf_range(-265.0, 170.0)
-		var clear_t: float = clampf((tx - (-465.0)) / 270.0, 0.0, 1.0)
+				# 1b. Sub-Canopy Sapling Cluster tucked right beside mature stand to seal sightlines
+				if rng.randf() < lerpf(0.72, 0.25, clear_t):
+					var sap_x: float = cand.x + rng.randf_range(-3.0, 3.0)
+					var sap_z: float = cand.z + rng.randf_range(-3.0, 3.0)
+					var sap_xz: Vector2 = Vector2(sap_x, sap_z)
+					var d_rs: float = _get_distance_to_road_fast(sap_xz)
+					if d_rs >= 5.9 and sap_xz.distance_to(warn_xz) >= 4.2 and _is_clear_of_roadside_props(sap_xz, 4.0, 2.2) and _poi_clearing_factor(sap_xz, true) > 0.12:
+						var bsc: float = rng.randf_range(0.76, 1.32)
+						var sxf: Transform3D = Transform3D(
+							Basis.from_euler(Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(0.0, TAU), rng.randf_range(-0.03, 0.03))).scaled(Vector3(bsc, bsc * rng.randf_range(0.88, 1.18), bsc)),
+							Vector3(sap_x, sample_terrain_y(sap_x, sap_z) - 0.08, sap_z)
+						)
+						register_entry.call(TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M, sxf, d_rs, false)
+
+			# 1c. Dense Low Understory Brush (0.6-1.8m) hugging snowbank outer toes & sweeping bends
+			if clear_t < 0.58 and rng.randf() < 0.82:
+				var br_d: float = rng.randf_range(5.45, 11.8)
+				var br_p: Vector3 = sp + sr * (side * br_d) + Vector3(rng.randf_range(-2.0, 2.0), 0.0, rng.randf_range(-2.0, 2.0))
+				var br_xz: Vector2 = Vector2(br_p.x, br_p.z)
+				var d_rb: float = _get_distance_to_road_fast(br_xz)
+				if d_rb >= 5.35 and br_xz.distance_to(warn_xz) >= 3.8 and br_xz.distance_to(prop_xz) >= 4.5 and _is_clear_of_roadside_props(br_xz, 3.6, 1.8) and _poi_clearing_factor(br_xz, true) > 0.08:
+					var br_sc: float = rng.randf_range(0.75, 1.35)
+					var br_id: String = TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_A if rng.randf() < 0.52 else TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_B
+					var br_xf: Transform3D = Transform3D(
+						Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, TAU), rng.randf_range(-0.05, 0.05))).scaled(Vector3(br_sc, br_sc * rng.randf_range(0.85, 1.18), br_sc)),
+						Vector3(br_p.x, sample_terrain_y(br_p.x, br_p.z) - 0.06, br_p.z)
+					)
+					register_entry.call(br_id, br_xf, d_rb, false)
+
+	# 2. Outer Highway & POI Loop 4-Strata Roadside Flanking (West Ext, AZS Spur, WH Spur, South & North POI Loops)
+	for loop_arr: Array[Dictionary] in [_west_ext_samples, _azs_spur_samples, _wh_spur_samples, _south_poi_samples, _north_poi_samples]:
+		for lsi: int in range(0, loop_arr.size(), 3):
+			var lsamp: Dictionary = loop_arr[lsi]
+			var lsp: Vector3 = lsamp["pos"] as Vector3
+			var lsr: Vector3 = lsamp["right"] as Vector3
+			for lside: float in [-1.0, 1.0]:
+				for _lk: int in range(2):
+					var loff_d: float = rng.randf_range(6.4, 24.0)
+					var lcand: Vector3 = lsp + lsr * (lside * loff_d) + Vector3(rng.randf_range(-2.6, 2.6), 0.0, rng.randf_range(-2.6, 2.6))
+					var lcand_xz: Vector2 = Vector2(lcand.x, lcand.z)
+					var d_lr: float = _get_distance_to_road_fast(lcand_xz)
+					if d_lr < 6.2:
+						continue
+					var lm_sd: float = SiberianMountainRing3D.signed_valley_dist(lcand.x, lcand.z)
+					if lm_sd > 14.0:
+						continue
+					var l_poi: float = _poi_clearing_factor(lcand_xz, false)
+					if l_poi <= 0.01 or rng.randf() > l_poi:
+						continue
+					if not _is_clear_of_roadside_props(lcand_xz, 4.4, 2.5):
+						continue
+					if not _trunk_grid_try_insert(trunk_grid, lcand_xz, 3.2):
+						continue
+					var lty: float = maxf(sample_terrain_y(lcand.x, lcand.z), SiberianMountainRing3D.sample_mountain_y(lcand.x, lcand.z)) if lm_sd > -6.0 else sample_terrain_y(lcand.x, lcand.z)
+					var l_grove: float = _fbm2d(lcand.x * 0.011, lcand.z * 0.011)
+					var l_biome: float = _fbm2d(lcand.x * 0.015 + 47.3, lcand.z * 0.015 - 29.1)
+					var lsp_id: String = _pick_canopy_species(l_biome, l_grove, d_lr, lm_sd, rng, true)
+					var lsc: float = rng.randf_range(0.86, 1.36)
+					var lxf: Transform3D = Transform3D(
+						Basis.from_euler(Vector3(rng.randf_range(-0.025, 0.025), rng.randf_range(0.0, TAU), rng.randf_range(-0.025, 0.025))).scaled(Vector3(lsc, lsc * rng.randf_range(0.95, 1.24), lsc)),
+						Vector3(lcand.x, lty - 0.16, lcand.z)
+					)
+					register_entry.call(lsp_id, lxf, d_lr, true)
+
+				# Outer loop roadside understory brush & saplings
+				if rng.randf() < 0.65:
+					var lb_p: Vector3 = lsp + lsr * (lside * rng.randf_range(5.6, 13.5)) + Vector3(rng.randf_range(-2.2, 2.2), 0.0, rng.randf_range(-2.2, 2.2))
+					var lb_xz: Vector2 = Vector2(lb_p.x, lb_p.z)
+					var d_lb: float = _get_distance_to_road_fast(lb_xz)
+					if d_lb >= 5.5 and SiberianMountainRing3D.signed_valley_dist(lb_p.x, lb_p.z) < 8.0 and _poi_clearing_factor(lb_xz, true) > 0.08 and _is_clear_of_roadside_props(lb_xz, 3.6, 1.8):
+						var lby: float = sample_terrain_y(lb_p.x, lb_p.z)
+						var is_sap: bool = rng.randf() < 0.45
+						var u_id: String = TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M if is_sap else (TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_A if rng.randf() < 0.5 else TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_B)
+						var u_sc: float = rng.randf_range(0.75, 1.30)
+						var u_xf: Transform3D = Transform3D(
+							Basis.from_euler(Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(0.0, TAU), rng.randf_range(-0.04, 0.04))).scaled(Vector3(u_sc, u_sc * rng.randf_range(0.88, 1.16), u_sc)),
+							Vector3(lb_p.x, lby - 0.07, lb_p.z)
+						)
+						register_entry.call(u_id, u_xf, d_lb, false)
+
+	# 2b. Dense Pine & Granite Stands Flanking Blocked Tunnel Wing-Walls & Rock Cut
+	for _twi: int in range(84):
+		var side_t: float = -1.0 if (_twi % 2 == 0) else 1.0
+		var twx: float = rng.randf_range(-1633.0, -1586.0)
+		var twz: float = TURNAROUND_CENTER.z + side_t * rng.randf_range(14.5, 48.0)
+		var tw_xz: Vector2 = Vector2(twx, twz)
+		var d_tw: float = _get_distance_to_road_fast(tw_xz)
+		if d_tw < 6.8 or _poi_clearing_factor(tw_xz, false) <= 0.01:
+			continue
+		var twy: float = maxf(sample_terrain_y(twx, twz), SiberianMountainRing3D.sample_mountain_y(twx, twz))
+		if twy > GRADE_Y + 24.0:
+			continue
+		if not _trunk_grid_try_insert(trunk_grid, tw_xz, 3.0):
+			continue
+		var twsc: float = rng.randf_range(0.90, 1.40)
+		var tw_sp: String = _pick_canopy_species(_fbm2d(twx * 0.015, twz * 0.015), 0.65, d_tw, 5.0, rng, false)
+		var twxf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(twsc, twsc * rng.randf_range(0.96, 1.24), twsc)),
+			Vector3(twx, twy - 0.20, twz)
+		)
+		register_entry.call(tw_sp, twxf, d_tw, true)
+
+	# 2c. Enchanted 4-Strata Taiga Grove tightly framing Secret Easter Egg Clearing ("РУБЕЖ ТАЙГИ")
+	#     Blocks ALL bare snow horizon sightlines behind the soldier & toller while keeping NE camera corridor crisp!
+	for _egi: int in range(72):
+		var eg_ang: float = (float(_egi) / 72.0) * TAU + rng.randf_range(-0.08, 0.08)
+		var tier: int = _egi % 3
+		var eg_r: float = rng.randf_range(7.4, 15.5) if tier == 0 else (rng.randf_range(13.0, 26.0) if tier == 1 else rng.randf_range(6.0, 14.5))
+		var eg_x: float = EASTER_EGG_CENTER.x + cos(eg_ang) * eg_r
+		var eg_z: float = EASTER_EGG_CENTER.z + sin(eg_ang) * eg_r
+		var eg_xz: Vector2 = Vector2(eg_x, eg_z)
+		if _poi_clearing_factor(eg_xz, tier == 2) <= 0.01:
+			continue
+		var eg_y: float = sample_terrain_y(eg_x, eg_z)
+		if tier == 2:
+			# Sub-canopy saplings & brush sealing the trunk-level horizon around the clearing!
+			var is_eg_sap: bool = rng.randf() < 0.56
+			var eg_u: String = TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M if is_eg_sap else (TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_A if rng.randf() < 0.5 else TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_B)
+			var u_sc2: float = rng.randf_range(0.85, 1.38)
+			var u_xf2: Transform3D = Transform3D(
+				Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(u_sc2, u_sc2 * rng.randf_range(0.92, 1.20), u_sc2)),
+				Vector3(eg_x, eg_y - 0.08, eg_z)
+			)
+			register_entry.call(eg_u, u_xf2, 40.0, false)
+		else:
+			if not _trunk_grid_try_insert(trunk_grid, eg_xz, 2.8):
+				continue
+			var eg_sc: float = rng.randf_range(0.92, 1.36)
+			var eg_sp: String = _pick_canopy_species(_fbm2d(eg_x * 0.02, eg_z * 0.02), 0.55, 14.0, -40.0, rng, true)
+			var eg_xf: Transform3D = Transform3D(
+				Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(eg_sc, eg_sc * rng.randf_range(0.96, 1.24), eg_sc)),
+				Vector3(eg_x, eg_y - 0.16, eg_z)
+			)
+			register_entry.call(eg_sp, eg_xf, 40.0, true)
+
+	# 2d. Feathered Organic POI Perimeter Rim (Saplings + Birch + Brush softening AZS, WH, South & North POI aprons)
+	for poi_spec: Array in [
+		[Vector2(-377.0, AZS_CENTER.z), Vector2(27.0, 19.5), 34],
+		[Vector2(WH_CENTER.x, -152.0), Vector2(28.5, 23.5), 38],
+		[Vector2(SOUTH_POI_CENTER.x, SOUTH_POI_CENTER.z), Vector2(22.5, 19.0), 34],
+		[Vector2(NORTH_POI_CENTER.x, NORTH_POI_CENTER.z), Vector2(22.5, 19.0), 34],
+	]:
+		var pc: Vector2 = poi_spec[0] as Vector2
+		var phe: Vector2 = poi_spec[1] as Vector2
+		var p_cnt: int = int(poi_spec[2])
+		for pi_r: int in range(p_cnt):
+			var ang_p: float = (float(pi_r) / float(p_cnt)) * TAU + rng.randf_range(-0.12, 0.12)
+			var fbm_r: float = _fbm2d(cos(ang_p) * 3.1 + pc.x * 0.01, sin(ang_p) * 3.1 + pc.y * 0.01)
+			var rad_out: float = lerpf(2.2, 15.0, fbm_r)
+			var px_p: float = pc.x + cos(ang_p) * (phe.x + rad_out)
+			var pz_p: float = pc.y + sin(ang_p) * (phe.y + rad_out)
+			var p_xz: Vector2 = Vector2(px_p, pz_p)
+			var d_pr: float = _get_distance_to_road_fast(p_xz)
+			if d_pr < 6.0 or _poi_clearing_factor(p_xz, true) <= 0.02 or not _is_clear_of_roadside_props(p_xz, 4.0, 2.0):
+				continue
+			var py_p: float = sample_terrain_y(px_p, pz_p)
+			var roll_p: float = rng.randf()
+			if roll_p < 0.44:
+				var br_id_p: String = TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_A if rng.randf() < 0.5 else TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_B
+				var bsc_p: float = rng.randf_range(0.80, 1.35)
+				register_entry.call(br_id_p, Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(bsc_p, bsc_p, bsc_p)), Vector3(px_p, py_p - 0.06, pz_p)), d_pr, false)
+			elif roll_p < 0.80:
+				var ssc_p: float = rng.randf_range(0.75, 1.28)
+				register_entry.call(TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M, Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(ssc_p, ssc_p * 1.05, ssc_p)), Vector3(px_p, py_p - 0.08, pz_p)), d_pr, false)
+			else:
+				if _trunk_grid_try_insert(trunk_grid, p_xz, 3.2):
+					var tsc_p: float = rng.randf_range(0.84, 1.18)
+					var t_id_p: String = TaigaFloraV1Catalog.SPECIES_BIRCH_WINTER_13M if rng.randf() < 0.42 else TaigaFloraV1Catalog.SPECIES_SPRUCE_MEDIUM_12M
+					register_entry.call(t_id_p, Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(tsc_p, tsc_p * 1.08, tsc_p)), Vector3(px_p, py_p - 0.14, pz_p)), d_pr, true)
+
+	# =========================================================================
+	# 3. COHERENT 2D fBM VALLEY TAIGA GROVE & GLADE FIELD (X = -1634..-188, Z = -818..+598)
+	#    Dense old-growth spruce/pine groves alternating with snowy birch-rimmed glades
+	# =========================================================================
+	var valley_canopy_spawned: int = 0
+	for _ti: int in range(11500):
+		if valley_canopy_spawned >= 3400:
+			break
+		var tx: float = rng.randf_range(-1634.0, -188.0)
+		var tz: float = rng.randf_range(-818.0, 598.0)
+		var m_sd: float = SiberianMountainRing3D.signed_valley_dist(tx, tz)
+		if m_sd > -3.0:
+			continue
+		var clear_t: float = clampf((tx - (-460.0)) / 270.0, 0.0, 1.0)
+		var t_xz: Vector2 = Vector2(tx, tz)
+		var poi_f: float = _poi_clearing_factor(t_xz, false)
+		if poi_f <= 0.01:
+			continue
+		var d_road: float = _get_distance_to_road_fast(t_xz)
 		var min_road_dist: float = lerpf(6.3, 44.0, pow(clear_t, 1.25))
-		var d_road: float = get_distance_to_road(Vector2(tx, tz))
 		if d_road < min_road_dist:
 			continue
-		var t_xz: Vector2 = Vector2(tx, tz)
-		if t_xz.distance_to(bus_xz) < 6.8 or t_xz.distance_to(warn_xz) < 4.8:
+		if not _is_clear_of_roadside_props(t_xz, 4.6, 2.6):
 			continue
-		var keep_prob: float = lerpf(1.0, 0.14, _smoothstep_f(0.08, 0.92, clear_t))
-		if rng.randf() > keep_prob:
+
+		# Coherent 2D fBM grove density field: thick boreal groves vs open moonlit snow glades
+		var grove_n: float = _fbm2d(tx * 0.011, tz * 0.011)
+		var glade_n: float = _fbm2d(tx * 0.0055 - 19.4, tz * 0.0055 + 31.2)
+		var fbm_prob: float = _smoothstep_f(0.24, 0.64, grove_n * 0.72 + glade_n * 0.28)
+		var plant_prob: float = lerpf(1.0, 0.14, _smoothstep_f(0.08, 0.92, clear_t))
+		if rng.randf() > (fbm_prob * plant_prob * poi_f):
 			continue
+		if not _trunk_grid_try_insert(trunk_grid, t_xz, 3.2):
+			continue
+
 		var ty2: float = sample_terrain_y(tx, tz)
-		var sc: float = rng.randf_range(0.76, 1.22) * lerpf(1.06, 0.84, clear_t)
+		var biome_n: float = _fbm2d(tx * 0.015 + 47.3, tz * 0.015 - 29.1)
+		var sp_id2: String = _pick_canopy_species(biome_n, grove_n, d_road, m_sd, rng, false)
+		var sc: float = rng.randf_range(0.84, 1.38) * lerpf(1.08, 0.84, clear_t)
 		var yaw: float = rng.randf_range(0.0, TAU)
-		var xf2: Transform3D = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.02, 0.02), yaw, rng.randf_range(-0.02, 0.02))).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.20), sc)), Vector3(tx, ty2 - 0.14, tz))
-		if rng.randf() < 0.55:
-			tree_tall_xfs.append(xf2)
-		else:
-			tree_dense_xfs.append(xf2)
+		var xf2: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.022, 0.022), yaw, rng.randf_range(-0.022, 0.022))).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.26), sc)),
+			Vector3(tx, ty2 - 0.16, tz)
+		)
+		register_entry.call(sp_id2, xf2, d_road, true)
+		valley_canopy_spawned += 1
 
-	# 3. Young Spruce Saplings (replacing geometric pyramid bushes!), Cut Clearing Stumps, Deadfall Logs & Frost Boulders
-	for _bi: int in range(110):
-		var bx: float = rng.randf_range(-860.0, -335.0)
-		var bz: float = rng.randf_range(-200.0, 110.0)
-		var dr: float = get_distance_to_road(Vector2(bx, bz))
-		if dr < 7.2 or dr > 42.0 or Vector2(bx, bz).distance_to(bus_xz) < 6.5:
+		# Pair mature grove stands with sub-canopy saplings & understory brush (4-strata occlusion!)
+		if grove_n > 0.36 and rng.randf() < 0.34:
+			var sx_c: float = tx + rng.randf_range(-3.8, 3.8)
+			var sz_c: float = tz + rng.randf_range(-3.8, 3.8)
+			var s_xz_c: Vector2 = Vector2(sx_c, sz_c)
+			var d_rsc: float = _get_distance_to_road_fast(s_xz_c)
+			if d_rsc >= 6.0 and _poi_clearing_factor(s_xz_c, true) > 0.10:
+				var s_sc: float = rng.randf_range(0.70, 1.32)
+				var s_xf: Transform3D = Transform3D(
+					Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(s_sc, s_sc * rng.randf_range(0.86, 1.18), s_sc)),
+					Vector3(sx_c, sample_terrain_y(sx_c, sz_c) - 0.08, sz_c)
+				)
+				register_entry.call(TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M, s_xf, d_rsc, false)
+
+	# =========================================================================
+	# 4. ALPINE MOUNTAIN FOOTHILL CONIFER BELT (Climbing up N/S/W ridges via LOD2 impostors!)
+	# =========================================================================
+	var border_spawned: int = 0
+	for _bi_m: int in range(11000):
+		if border_spawned >= 2100:
+			break
+		var mx: float = rng.randf_range(-1740.0, -195.0)
+		var mz: float = rng.randf_range(-920.0, 695.0)
+		var m_sd: float = SiberianMountainRing3D.signed_valley_dist(mx, mz)
+		if m_sd < -72.0 or m_sd > 110.0:
 			continue
-		var bsc: float = rng.randf_range(0.65, 1.30)
-		sapling_xfs.append(Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(bsc, bsc * rng.randf_range(0.8, 1.15), bsc)), Vector3(bx, sample_terrain_y(bx, bz) - 0.08, bz)))
-
-	# Clear-cut stumps in the thinning firebreak zone approaching KPP-1
-	for _sti: int in range(52):
-		var sx: float = rng.randf_range(-330.0, -196.0)
-		var sz: float = rng.randf_range(-115.0, 35.0)
-		var dr_s: float = get_distance_to_road(Vector2(sx, sz))
-		if dr_s < 8.5 or dr_s > 44.0:
+		if mx < -1575.0 and absf(mz - TURNAROUND_CENTER.z) < 22.0:
 			continue
-		var ssc: float = rng.randf_range(0.75, 1.35)
-		stump_xfs.append(Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(ssc, ssc * rng.randf_range(0.7, 1.3), ssc)), Vector3(sx, sample_terrain_y(sx, sz) - 0.06, sz)))
-
-	# Fallen deadfall logs & ditch frost boulders in deep forest
-	for _li: int in range(64):
-		var lx: float = rng.randf_range(-840.0, -340.0)
-		var lz: float = rng.randf_range(-175.0, 85.0)
-		var dr_l: float = get_distance_to_road(Vector2(lx, lz))
-		if dr_l < 6.8 or dr_l > 30.0:
+		var m_xz: Vector2 = Vector2(mx, mz)
+		var d_mr: float = _get_distance_to_road_fast(m_xz)
+		if d_mr < 7.2 or _poi_clearing_factor(m_xz, false) <= 0.01:
 			continue
-		var lsc: float = rng.randf_range(0.85, 1.45)
-		log_xfs.append(Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), deg_to_rad(88.0))).scaled(Vector3(lsc, lsc, lsc)), Vector3(lx, sample_terrain_y(lx, lz) + 0.10, lz)))
-
-	for _ri: int in range(75):
-		var rx: float = rng.randf_range(-840.0, -240.0)
-		var rz: float = rng.randf_range(-165.0, 75.0)
-		var dr_r: float = get_distance_to_road(Vector2(rx, rz))
-		if dr_r < 6.7 or dr_r > 22.0 or Vector2(rx, rz).distance_to(bus_xz) < 6.0:
+		var m_y: float = maxf(sample_terrain_y(mx, mz), SiberianMountainRing3D.sample_mountain_y(mx, mz))
+		var alt_above: float = m_y - GRADE_Y
+		if alt_above > 46.0:
 			continue
-		var rsc: float = rng.randf_range(0.45, 1.15)
-		boulder_xfs.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))).scaled(Vector3(rsc * 1.3, rsc * 0.72, rsc)), Vector3(rx, sample_terrain_y(rx, rz) - 0.04, rz)))
+		# Feather alpine timberline organically with fBM noise so forest climbs ridges in tongues, not a flat contour!
+		var timber_n: float = _fbm2d(mx * 0.014, mz * 0.014)
+		var alt_keep: float = 1.0 - _smoothstep_f(18.0 + timber_n * 18.0, 44.0 + timber_n * 6.0, alt_above)
+		if rng.randf() > alt_keep:
+			continue
+		if not _trunk_grid_try_insert(trunk_grid, m_xz, 3.6):
+			continue
+		var alt_scale: float = lerpf(1.12, 0.72, clampf(alt_above / 44.0, 0.0, 1.0))
+		var msc: float = rng.randf_range(0.88, 1.38) * alt_scale
+		var m_biome: float = _fbm2d(mx * 0.015 + 47.3, mz * 0.015 - 29.1)
+		var m_sp: String = _pick_canopy_species(m_biome, timber_n, d_mr, m_sd, rng, false)
+		var mxf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.02, 0.02), rng.randf_range(0.0, TAU), rng.randf_range(-0.02, 0.02))).scaled(Vector3(msc, msc * rng.randf_range(0.98, 1.26), msc)),
+			Vector3(mx, m_y - 0.28, mz)
+		)
+		register_entry.call(m_sp, mxf, d_mr, true)
+		border_spawned += 1
 
-	# Batched MultiMeshInstance3D Botanical GLB Pine Models (5 X-chunks for frustum + distance culling!)
-	var pine_slots: Dictionary = {
-		"pine_bark": _mat_bark,
-		"pine_needles": _mat_pine_foliage,
-	}
-	_spawn_chunked_glb_multimesh(f_root, "ForestPineTallMM", PATH_PINE_TALL_GLB, tree_tall_xfs, pine_slots, 285.0)
-	_spawn_chunked_glb_multimesh(f_root, "ForestPineDenseMM", PATH_PINE_DENSE_GLB, tree_dense_xfs, pine_slots, 285.0)
-	_spawn_chunked_glb_multimesh(f_root, "ForestPineSaplingMM", PATH_PINE_SAPLING_GLB, sapling_xfs, pine_slots, 175.0)
+	# =========================================================================
+	# 5. DEDICATED UNDERSTORY BRUSH, SAPLINGS & GROUND HARDWARE (Strata 1, 2 & 3)
+	#    Real TaigaFloraV1Catalog granite boulders, cut stumps, and 8m fallen nurse-logs
+	# =========================================================================
+	# 5a. Broad valley sub-canopy saplings & understory brush clusters (sealing grove/glade edges)
+	var extra_understory: int = 0
+	for _ui: int in range(3800):
+		if extra_understory >= 1350:
+			break
+		var ux: float = rng.randf_range(-1610.0, -300.0)
+		var uz: float = rng.randf_range(-780.0, 560.0)
+		if SiberianMountainRing3D.signed_valley_dist(ux, uz) > 6.0:
+			continue
+		var u_xz: Vector2 = Vector2(ux, uz)
+		var dr_u: float = _get_distance_to_road_fast(u_xz)
+		if dr_u < 5.6 or _poi_clearing_factor(u_xz, true) <= 0.05 or not _is_clear_of_roadside_props(u_xz, 3.8, 1.9):
+			continue
+		var u_grove: float = _fbm2d(ux * 0.011, uz * 0.011)
+		# Concentrate understory near roads, grove fringes & mid-density stands
+		var u_prob: float = 0.85 if dr_u < 22.0 else _smoothstep_f(0.26, 0.65, u_grove)
+		if rng.randf() > u_prob:
+			continue
+		var uy: float = sample_terrain_y(ux, uz)
+		var u_roll: float = rng.randf()
+		var u_sp: String = TaigaFloraV1Catalog.SPECIES_SPRUCE_SAPLING_4M if u_roll < 0.42 else (TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_A if u_roll < 0.72 else TaigaFloraV1Catalog.SPECIES_ROADSIDE_BRUSH_B)
+		var usc: float = rng.randf_range(0.72, 1.35)
+		var uxf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(0.0, TAU), rng.randf_range(-0.04, 0.04))).scaled(Vector3(usc, usc * rng.randf_range(0.86, 1.18), usc)),
+			Vector3(ux, uy - 0.07, uz)
+		)
+		register_entry.call(u_sp, uxf, dr_u, false)
+		extra_understory += 1
 
-	if not stump_xfs.is_empty():
-		var stm: CylinderMesh = CylinderMesh.new()
-		stm.bottom_radius = 0.38
-		stm.top_radius = 0.30
-		stm.height = 0.72
-		stm.radial_segments = 8
-		_spawn_multimesh_transforms(f_root, "ForestClearingStumpsMM", stm, _mat_stump_wood, stump_xfs, Vector3(0.0, 0.36, 0.0), false)
+	# 5b. Ground Stratum: Clear-Cut Logging Stumps (KPP-1 firebreak + glade margins)
+	var stumps_spawned: int = 0
+	for _sti: int in range(620):
+		if stumps_spawned >= 195:
+			break
+		var in_firebreak: bool = _sti < 340
+		var sx: float = rng.randf_range(-375.0, -196.0) if in_firebreak else rng.randf_range(-1560.0, -340.0)
+		var sz: float = rng.randf_range(-135.0, 55.0) if in_firebreak else rng.randf_range(-620.0, 440.0)
+		if SiberianMountainRing3D.signed_valley_dist(sx, sz) > -4.0:
+			continue
+		var s_xz: Vector2 = Vector2(sx, sz)
+		var dr_s: float = _get_distance_to_road_fast(s_xz)
+		if dr_s < 6.4 or (in_firebreak and dr_s > 48.0) or _poi_clearing_factor(s_xz, false) <= 0.05 or not _is_clear_of_roadside_props(s_xz, 4.0, 2.2):
+			continue
+		var ssc: float = rng.randf_range(0.78, 1.32)
+		var st_id: String = TaigaFloraV1Catalog.SPECIES_CUT_STUMP_A if rng.randf() < 0.5 else TaigaFloraV1Catalog.SPECIES_CUT_STUMP_B
+		var st_xf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(0.0, TAU), rng.randf_range(-0.04, 0.04))).scaled(Vector3(ssc, ssc * rng.randf_range(0.82, 1.24), ssc)),
+			Vector3(sx, sample_terrain_y(sx, sz) - 0.06, sz)
+		)
+		register_entry.call(st_id, st_xf, dr_s, true)
+		stumps_spawned += 1
 
-	if not log_xfs.is_empty():
-		var lm: CylinderMesh = CylinderMesh.new()
-		lm.bottom_radius = 0.24
-		lm.top_radius = 0.17
-		lm.height = 5.4
-		lm.radial_segments = 7
-		_spawn_multimesh_transforms(f_root, "ForestDeadfallLogsMM", lm, _mat_bark, log_xfs, Vector3.ZERO, false)
+	# 5c. Ground Stratum: Sculpted 8m Fallen Nurse-Logs (safe clearance from road so ends never protrude)
+	var logs_spawned: int = 0
+	for _li: int in range(560):
+		if logs_spawned >= 175:
+			break
+		var lx: float = rng.randf_range(-1580.0, -350.0)
+		var lz: float = rng.randf_range(-720.0, 500.0)
+		if SiberianMountainRing3D.signed_valley_dist(lx, lz) > -6.0:
+			continue
+		var l_xz: Vector2 = Vector2(lx, lz)
+		var dr_l: float = _get_distance_to_road_fast(l_xz)
+		if dr_l < 11.2 or _poi_clearing_factor(l_xz, false) <= 0.25 or not _is_clear_of_roadside_props(l_xz, 6.5, 4.5):
+			continue
+		var lsc: float = rng.randf_range(0.84, 1.22)
+		var log_xf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, TAU), rng.randf_range(-0.04, 0.04))).scaled(Vector3(lsc, lsc, lsc)),
+			Vector3(lx, sample_terrain_y(lx, lz) - 0.05, lz)
+		)
+		register_entry.call(TaigaFloraV1Catalog.SPECIES_FALLEN_NURSELOG_8M, log_xf, dr_l, true)
+		logs_spawned += 1
 
-	if not boulder_xfs.is_empty():
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = Vector3(1.1, 0.75, 0.95)
-		_spawn_multimesh_transforms(f_root, "ForestShoulderBouldersMM", bm, _mat_boulder, boulder_xfs, Vector3.ZERO, false)
+	# 5d. Ground Stratum: Sculpted Poly Haven tiger_rock Siberian Granite Boulders
+	var boulders_spawned: int = 0
+	for _ri: int in range(880):
+		if boulders_spawned >= 285:
+			break
+		var rx: float = rng.randf_range(-1625.0, -230.0)
+		var rz: float = rng.randf_range(-800.0, 580.0)
+		var rm_sd: float = SiberianMountainRing3D.signed_valley_dist(rx, rz)
+		if rm_sd > 14.0:
+			continue
+		var r_xz: Vector2 = Vector2(rx, rz)
+		var dr_r: float = _get_distance_to_road_fast(r_xz)
+		if dr_r < 6.4 or _poi_clearing_factor(r_xz, false) <= 0.08 or not _is_clear_of_roadside_props(r_xz, 4.2, 2.4):
+			continue
+		# Favor roadside ditches, foothill toes & occasional glade outcrops
+		if dr_r > 28.0 and rm_sd < -38.0 and rng.randf() > 0.32:
+			continue
+		var ry: float = maxf(sample_terrain_y(rx, rz), SiberianMountainRing3D.sample_mountain_y(rx, rz)) if rm_sd > -6.0 else sample_terrain_y(rx, rz)
+		var rsc: float = rng.randf_range(0.65, 1.38)
+		var rk_id: String = TaigaFloraV1Catalog.SPECIES_GRANITE_BOULDER_A if rng.randf() < 0.52 else TaigaFloraV1Catalog.SPECIES_GRANITE_BOULDER_B
+		var rk_xf: Transform3D = Transform3D(
+			Basis.from_euler(Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(0.0, TAU), rng.randf_range(-0.14, 0.14))).scaled(Vector3(rsc, rsc, rsc)),
+			Vector3(rx, ry - 0.12, rz)
+		)
+		register_entry.call(rk_id, rk_xf, dr_r, true)
+		boulders_spawned += 1
+
+	# Spawn 64m spatial MultiMeshInstance3D chunks with dithered LOD0/LOD1/LOD2 + near-road LOD0 trunk shadows
+	_flora_stats = _flora_catalog.spawn_chunked_forest(f_root, all_placements, true)
+
+	# Attach shared analytical Jolt CylinderShape3D / SphereShape3D / BoxShape3D proxies to _static_body (0 runtime trimeshes!)
+	_flora_catalog.spawn_analytical_colliders(self, collider_placements, 1, _static_body)
+	_flora_collider_count = int(_static_body.get_meta("collider_count", 0))
+	_proxy_count += _flora_collider_count
 
 
 func _build_telegraph_poles_and_lamps() -> void:
@@ -841,8 +1771,7 @@ func _build_telegraph_poles_and_lamps() -> void:
 	add_child(p_root)
 
 	var mat_steel: Material = _shared_mats.get("forged_steel", _mat_wire) as Material
-	var mat_rust: Material = _shared_mats.get("rusted_iron", _mat_pole_wood) as Material
-	var mat_porcelain: Material = _shared_mats.get("porcelain_white", _mat_boulder) as Material
+	var mat_conc: Material = _shared_mats.get("concrete_dark", _mat_wire) as Material
 	var mat_lens_steady: StandardMaterial3D = StandardMaterial3D.new()
 	mat_lens_steady.albedo_color = Color("#ffbc62")
 	mat_lens_steady.emission_enabled = true
@@ -855,7 +1784,7 @@ func _build_telegraph_poles_and_lamps() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 41984
 
-	# 18 Leaning Soviet timber poles every ~35m along North shoulder (-5.5m)
+	# 18 Leaning 1984 Soviet CAD timber poles ('столб с пасынком') every ~35m along North shoulder
 	var pole_dists: Array[float] = []
 	var d_cur: float = 18.0
 	while d_cur < _total_length - 20.0:
@@ -867,9 +1796,9 @@ func _build_telegraph_poles_and_lamps() -> void:
 	var failing_pole_idx: int = 7
 
 	var pole_xfs: Array[Transform3D] = []
-	var arm_xfs: Array[Transform3D] = []
-	var brace_xfs: Array[Transform3D] = []
-	var ins_xfs: Array[Transform3D] = []
+	var steady_arm_xfs: Array[Transform3D] = []
+	var failing_arm_xfs: Array[Transform3D] = []
+	var dead_arm_xfs: Array[Transform3D] = []
 	var wire_xfs: Array[Transform3D] = []
 	var ins_tips_a: Array[Vector3] = []
 	var ins_tips_b: Array[Vector3] = []
@@ -883,47 +1812,36 @@ func _build_telegraph_poles_and_lamps() -> void:
 		var sf: Vector3 = samp["fwd"] as Vector3
 
 		var raw_p: Vector3 = sp - sr * 6.35
+		_pole_positions_xz.append(Vector2(raw_p.x, raw_p.z))
 		var pole_y: float = sample_terrain_y(raw_p.x, raw_p.z) - 0.12
 		var base_p: Vector3 = Vector3(raw_p.x, pole_y, raw_p.z)
-		var lean_x: float = deg_to_rad(rng.randf_range(-2.2, 2.2))
-		var lean_z: float = deg_to_rad(rng.randf_range(-2.2, 2.2))
+		var lean_x: float = deg_to_rad(rng.randf_range(-2.0, 2.0))
+		var lean_z: float = deg_to_rad(rng.randf_range(-2.0, 2.0))
 		var pole_yaw: float = atan2(sr.x, sr.z)
 		var pole_b: Basis = Basis.from_euler(Vector3(lean_x, pole_yaw, lean_z))
 		var pole_xf: Transform3D = Transform3D(pole_b, base_p)
 		pole_xfs.append(pole_xf)
 
-		# Crossarm near top (Y = 6.2m) oriented perpendicular to wire span (across road)
-		var arm_xf: Transform3D = pole_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 6.15, 0.0))
-		arm_xfs.append(arm_xf)
+		# Insulator tie-groove tips match soviet_telegraph_pole_cad.glb exact geometry (Y=6.35, Z=+/-0.70)
+		ins_tips_a.append(pole_xf * Vector3(0.0, 6.35, -0.70))
+		ins_tips_b.append(pole_xf * Vector3(0.0, 6.35, 0.70))
 
-		# Diagonal support strut tucked neatly on outer forest side (never protruding onto road!)
-		brace_xfs.append(pole_xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-22.0), 0.0, 0.0)), Vector3(0.0, 1.35, -0.58)))
-
-		# Twin ceramic insulators on outer ends of crossarm (across road along local Z)
-		var ia: Vector3 = arm_xf * Vector3(0.0, 0.14, -0.70)
-		var ib: Vector3 = arm_xf * Vector3(0.0, 0.14, 0.70)
-		ins_xfs.append(Transform3D(Basis.IDENTITY, ia))
-		ins_xfs.append(Transform3D(Basis.IDENTITY, ib))
-		ins_tips_a.append(ia + Vector3(0.0, 0.06, 0.0))
-		ins_tips_b.append(ib + Vector3(0.0, 0.06, 0.0))
-
-		# Gooseneck lamp arm protruding over road (+Z in pole local, wait: sr = forward x up, -sr points North; wait pole_yaw = atan2(sr.x, sr.z)!)
-		var toward_road: Vector3 = sr.normalized()
-		var arm_yaw: float = atan2(toward_road.x, toward_road.z)
-		var head_pos: Vector3 = base_p + pole_b * Vector3(0.0, 5.85, 0.0) + toward_road * 2.15
+		# Gooseneck lamp arm mounted at pole local Y = 5.65m protruding +2.27m toward road (+Z in pole local!)
+		var arm_mount_xf: Transform3D = pole_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 5.65, 0.0))
+		var lamp_emit_pos: Vector3 = arm_mount_xf * Vector3(0.0, 0.14, 2.27)
 
 		var is_lit: bool = lit_indices.has(pi)
 		var is_fail: bool = (pi == failing_pole_idx)
 
 		if is_lit:
-			_add_box(p_root, "PoleLampNeck_%d" % pi, Vector3(0.10, 0.08, 2.25), base_p + pole_b * Vector3(0.0, 5.75, 0.0) + toward_road * 1.08, mat_rust, Vector3(-12.0, rad_to_deg(arm_yaw), 0.0))
-			_add_box(p_root, "PoleLampHood_%d" % pi, Vector3(0.32, 0.12, 0.56), head_pos + Vector3(0.0, 0.08, 0.0), mat_steel, Vector3(-8.0, rad_to_deg(arm_yaw), 0.0))
-			var lens_mat: Material = _failing_bulb_mat if is_fail else mat_lens_steady
-			_add_box(p_root, "PoleLampLens_%d" % pi, Vector3(0.24, 0.05, 0.42), head_pos + Vector3(0.0, 0.01, 0.0), lens_mat, Vector3(-8.0, rad_to_deg(arm_yaw), 0.0))
+			if is_fail:
+				failing_arm_xfs.append(arm_mount_xf)
+			else:
+				steady_arm_xfs.append(arm_mount_xf)
 
 			var sl: SpotLight3D = SpotLight3D.new()
 			sl.name = "ForestRoadLampSpot_%d" % pi
-			sl.position = head_pos + Vector3(0.0, -0.05, 0.0)
+			sl.position = lamp_emit_pos
 			sl.light_color = Color("#e89038")
 			sl.light_energy = 16.5
 			sl.light_volumetric_fog_energy = 2.8
@@ -953,13 +1871,9 @@ func _build_telegraph_poles_and_lamps() -> void:
 				_steady_cone_meshes.append(cone_mi)
 				_facility_lights.append({"light": sl, "base": 16.5})
 		elif (pi % 3) == 0:
-			# Dead unlit lamp hood flush at tip of short gooseneck
-			var dead_tip: Vector3 = base_p + pole_b * Vector3(0.0, 5.87, 0.0) + toward_road * 1.32
-			_add_box(p_root, "DeadLampNeck_%d" % pi, Vector3(0.09, 0.07, 1.35), base_p + pole_b * Vector3(0.0, 5.75, 0.0) + toward_road * 0.65, mat_rust, Vector3(-10.0, rad_to_deg(arm_yaw), 0.0))
-			_add_box(p_root, "DeadLampHood_%d" % pi, Vector3(0.28, 0.10, 0.46), dead_tip + Vector3(0.0, 0.05, 0.0), mat_steel, Vector3(-8.0, rad_to_deg(arm_yaw), 0.0))
-			_add_box(p_root, "DeadLampLens_%d" % pi, Vector3(0.22, 0.05, 0.36), dead_tip, mat_lens_dead, Vector3(-8.0, rad_to_deg(arm_yaw), 0.0))
+			dead_arm_xfs.append(arm_mount_xf)
 
-	# Sagging catenary power wire segments between consecutive poles
+	# Sagging catenary power wire segments between consecutive CAD pole insulators
 	for wi: int in range(ins_tips_a.size() - 1):
 		for wire_pair: Array in [[ins_tips_a[wi], ins_tips_a[wi + 1]], [ins_tips_b[wi], ins_tips_b[wi + 1]]]:
 			var p_start: Vector3 = wire_pair[0] as Vector3
@@ -979,30 +1893,41 @@ func _build_telegraph_poles_and_lamps() -> void:
 				var f_w: Vector3 = r_w.cross(up_w).normalized()
 				wire_xfs.append(Transform3D(Basis(r_w, up_w * len_w, f_w), wmid))
 
-	var pole_m: CylinderMesh = CylinderMesh.new()
-	pole_m.bottom_radius = 0.16
-	pole_m.top_radius = 0.11
-	pole_m.height = 6.6
-	pole_m.radial_segments = 8
-	_spawn_multimesh_transforms(p_root, "TelegraphPolesMM", pole_m, _mat_pole_wood, pole_xfs, Vector3(0.0, 3.25, 0.0), false)
+	# Batch 73-part Soviet CAD Telegraph Poles & 32-part Gooseneck Sodium Lamp Arms via MultiMeshInstance3D
+	var pole_slots: Dictionary = {
+		"pole_wood": _mat_pole_wood,
+		"crossarm_wood": _mat_crossarm_wood,
+		"concrete_dark": mat_conc,
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"porcelain_aged": _mat_porcelain_aged,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(p_root, "TelegraphPolesCAD_MM", PATH_TELEGRAPH_POLE_GLB, pole_xfs, pole_slots, false, 360.0)
 
-	var arm_m: BoxMesh = BoxMesh.new()
-	arm_m.size = Vector3(0.11, 0.11, 1.65)
-	_spawn_multimesh_transforms(p_root, "TelegraphCrossarmsMM", arm_m, mat_steel, arm_xfs, Vector3.ZERO, false)
+	var arm_slots_steady: Dictionary = {
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"lamp_lens": mat_lens_steady,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(p_root, "SteadyLampArmsCAD_MM", PATH_LAMP_ARM_GLB, steady_arm_xfs, arm_slots_steady, false, 320.0)
 
-	var brace_m: CylinderMesh = CylinderMesh.new()
-	brace_m.bottom_radius = 0.11
-	brace_m.top_radius = 0.09
-	brace_m.height = 3.0
-	brace_m.radial_segments = 7
-	_spawn_multimesh_transforms(p_root, "TelegraphBracesMM", brace_m, _mat_pole_wood, brace_xfs, Vector3.ZERO, false)
+	var arm_slots_fail: Dictionary = {
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"lamp_lens": _failing_bulb_mat,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(p_root, "FailingLampArmCAD_MM", PATH_LAMP_ARM_GLB, failing_arm_xfs, arm_slots_fail, false, 320.0)
 
-	var ins_m: CylinderMesh = CylinderMesh.new()
-	ins_m.bottom_radius = 0.055
-	ins_m.top_radius = 0.042
-	ins_m.height = 0.16
-	ins_m.radial_segments = 8
-	_spawn_multimesh_transforms(p_root, "TelegraphInsulatorsMM", ins_m, mat_porcelain, ins_xfs, Vector3.ZERO, false)
+	var arm_slots_dead: Dictionary = {
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"lamp_lens": mat_lens_dead,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(p_root, "DeadLampArmsCAD_MM", PATH_LAMP_ARM_GLB, dead_arm_xfs, arm_slots_dead, false, 300.0)
 
 	var wire_m: CylinderMesh = CylinderMesh.new()
 	wire_m.bottom_radius = 0.018
@@ -1010,6 +1935,144 @@ func _build_telegraph_poles_and_lamps() -> void:
 	wire_m.height = 1.0
 	wire_m.radial_segments = 5
 	_spawn_multimesh_transforms(p_root, "TelegraphWiresMM", wire_m, _mat_wire, wire_xfs, Vector3.ZERO, false)
+
+	# Reserve clearings around the 5 outer highway & POI CAD sodium lamp poles before forest generation
+	for ext_p: Vector2 in [
+		Vector2(-1040.0, -106.0),
+		Vector2(-1350.0, -114.0),
+		Vector2(-1560.0, -105.0),
+		Vector2(SOUTH_POI_CENTER.x + 14.0, SOUTH_POI_CENTER.z + 12.0),
+		Vector2(NORTH_POI_CENTER.x - 14.0, NORTH_POI_CENTER.z - 12.0),
+	]:
+		_pole_positions_xz.append(ext_p)
+
+
+func _build_soviet_roadside_cad_props() -> void:
+	## Places MultiMesh-batched 1984 Soviet Roadside CAD Props:
+	##   1. Reflective Soviet Snow-Guide Stakes ('вешки') lining tight S-bends & curves
+	##   2. Slatted Wooden Soviet Snow Fences ('снегозадерживающие щиты') lining wind-exposed clearings & KPP-1 approach
+	var rp_root: Node3D = Node3D.new()
+	rp_root.name = "SovietRoadsideCadProps"
+	add_child(rp_root)
+
+	var mat_steel: Material = _shared_mats.get("forged_steel", _mat_wire) as Material
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 841984
+
+	# 1. Reflective Snow-Guide Stakes ('вешки') along main road bends + western approach S-curves
+	var stake_xfs: Array[Transform3D] = []
+	var d_st: float = 24.0
+	while d_st < _total_length - 26.0:
+		var s_prev: Dictionary = _sample_curve_frame(maxf(d_st - 12.0, 0.0))
+		var s_cur: Dictionary = _sample_curve_frame(d_st)
+		var s_next: Dictionary = _sample_curve_frame(minf(d_st + 12.0, _total_length))
+		var f_prev: Vector3 = s_prev["fwd"] as Vector3
+		var f_cur: Vector3 = s_cur["fwd"] as Vector3
+		var f_next: Vector3 = s_next["fwd"] as Vector3
+		var sp: Vector3 = s_cur["pos"] as Vector3
+		var sr: Vector3 = s_cur["right"] as Vector3
+		var curve_bend: float = (f_next - f_prev).length()
+		# Place tighter stakes (~16m) through S-bends and spaced markers (~32m) on gentler stretches
+		var is_bend: bool = curve_bend > 0.085 or (d_st >= 310.0 and d_st <= 540.0)
+		var step_st: float = 16.0 if is_bend else 28.0
+		var yaw_road: float = atan2(f_cur.x, f_cur.z)
+		for side: float in [-1.0, 1.0]:
+			var cand_p: Vector3 = sp + sr * (side * 4.42)
+			var cand_xz: Vector2 = Vector2(cand_p.x, cand_p.z)
+			# Strictly clear of gravel driving bed, POI aprons, shelter, and side-road T-junctions!
+			if _get_distance_to_road_fast(cand_xz) < 4.10:
+				continue
+			if _poi_apron_signed_dist(cand_xz) < 1.8:
+				continue
+			if cand_xz.distance_to(_shelter_xz) < 5.5:
+				continue
+			var sy: float = sample_terrain_y(cand_p.x, cand_p.z)
+			# Align stake X-axis along road forward so its twin red/white reflector prisms face oncoming headlights!
+			var stake_yaw: float = yaw_road - PI * 0.5
+			var tilt_x: float = deg_to_rad(rng.randf_range(-2.6, 2.6))
+			var tilt_z: float = deg_to_rad(rng.randf_range(-2.6, 2.6))
+			var b_st: Basis = Basis.from_euler(Vector3(tilt_x, stake_yaw, tilt_z))
+			stake_xfs.append(Transform3D(b_st, Vector3(cand_p.x, sy - 0.03, cand_p.z)))
+		d_st += step_st
+
+	# Also line the Western Highway S-curves (towards Tunnel No. 4) with snow-guide stakes
+	for wsi: int in range(6, _west_ext_samples.size() - 8, 9):
+		var wsamp: Dictionary = _west_ext_samples[wsi]
+		var wsp: Vector3 = wsamp["pos"] as Vector3
+		var wsr: Vector3 = wsamp["right"] as Vector3
+		var wsf: Vector3 = wsamp["fwd"] as Vector3
+		var wyaw: float = atan2(wsf.x, wsf.z) - PI * 0.5
+		for wside: float in [-1.0, 1.0]:
+			var wp: Vector3 = wsp + wsr * (wside * 4.45)
+			var wxz: Vector2 = Vector2(wp.x, wp.z)
+			if _get_distance_to_road_fast(wxz) < 4.10 or _poi_apron_signed_dist(wxz) < 2.0:
+				continue
+			var wsy: float = sample_terrain_y(wp.x, wp.z)
+			var wb: Basis = Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-2.2, 2.2)), wyaw, deg_to_rad(rng.randf_range(-2.2, 2.2))))
+			stake_xfs.append(Transform3D(wb, Vector3(wp.x, wsy - 0.03, wp.z)))
+
+	var stake_slots: Dictionary = {
+		"pole_wood": _mat_pole_wood,
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"stake_white": _mat_stake_white,
+		"stake_red": _mat_stake_red,
+		"stake_reflector_red": _mat_stake_refl_red,
+		"stake_reflector_white": _mat_stake_refl_white,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(rp_root, "SovietSnowGuideStakes_MM", PATH_SNOW_STAKE_GLB, stake_xfs, stake_slots, false, 185.0)
+
+	# 2. Slatted Wooden Soviet Snow Fences ('снегозадерживающие щиты') lining wind-exposed clearings & KPP-1 transition
+	# Each panel is 2.40m wide along local X, front facing local +Z (toward road).
+	var fence_xfs: Array[Transform3D] = []
+	var fence_runs: Array[Array] = [
+		# [d_start, d_end, side (+1=South, -1=North), offset_m]
+		[448.0, 526.0, -1.0, 10.6],  # North wind-exposed clearing approaching KPP-1 (visible in forest_04 & lada_p2_05!)
+		[538.0, 586.0, -1.0, 10.2],  # North snow-fence run flanking KPP-1 clearing transition (forest_05)
+		[482.0, 536.0, 1.0, 11.4],   # South windbreak run near thinning treeline clearing
+		[222.0, 258.0, -1.0, 11.2],  # Short wind-drift snow fence along open northern bend shoulder
+		[56.0, 82.0, -1.0, 10.8],    # Deep start clearing wind-drift fence tucked behind snowbank
+	]
+	for fr_spec: Array in fence_runs:
+		var d0: float = float(fr_spec[0])
+		var d1: float = float(fr_spec[1])
+		var side_f: float = float(fr_spec[2])
+		var off_f: float = float(fr_spec[3])
+		var df: float = d0
+		while df <= d1:
+			var sf_d: Dictionary = _sample_curve_frame(df)
+			var fsp: Vector3 = sf_d["pos"] as Vector3
+			var fsr: Vector3 = sf_d["right"] as Vector3
+			var fsf: Vector3 = sf_d["fwd"] as Vector3
+			var fp_raw: Vector3 = fsp + fsr * (side_f * off_f)
+			var fp_xz: Vector2 = Vector2(fp_raw.x, fp_raw.z)
+			# Ensure zero overlap with side roads, junctions, POI aprons, shelter, or telegraph poles!
+			if _get_distance_to_road_fast(fp_xz) >= 8.2 and _poi_apron_signed_dist(fp_xz) > 3.2 and fp_xz.distance_to(_shelter_xz) > 8.0:
+				var clear_poles: bool = true
+				for pp: Vector2 in _pole_positions_xz:
+					if fp_xz.distance_to(pp) < 2.6:
+						clear_poles = false
+						break
+				if clear_poles:
+					var fy: float = sample_terrain_y(fp_raw.x, fp_raw.z)
+					# Face front (+Z) toward road centerline (-side_f * fsr)
+					var toward_rd: Vector3 = (-fsr * side_f).normalized()
+					var fyaw: float = atan2(toward_rd.x, toward_rd.z) + deg_to_rad(rng.randf_range(-3.2, 3.2))
+					var ftilt: float = deg_to_rad(rng.randf_range(-2.2, 2.2))
+					var fb: Basis = Basis.from_euler(Vector3(ftilt, fyaw, deg_to_rad(rng.randf_range(-1.8, 1.8))))
+					fence_xfs.append(Transform3D(fb, Vector3(fp_raw.x, fy - 0.04, fp_raw.z)))
+					_fence_positions_xz.append(fp_xz)
+			df += 2.58
+
+	var fence_slots: Dictionary = {
+		"fence_wood": _mat_fence_wood,
+		"pole_wood": _mat_pole_wood,
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(rp_root, "SovietSnowFences_MM", PATH_SNOW_FENCE_GLB, fence_xfs, fence_slots, false, 240.0)
 
 
 func _build_roadside_landmarks() -> void:
@@ -1019,10 +2082,10 @@ func _build_roadside_landmarks() -> void:
 
 	var mat_steel: Material = _shared_mats.get("forged_steel", _mat_wire) as Material
 	var mat_rust: Material = _shared_mats.get("rusted_iron", _mat_pole_wood) as Material
-	var mat_conc: Material = _shared_mats.get("concrete_dark", _mat_boulder) as Material
+	var mat_conc: Material = _shared_mats.get("concrete_dark", _mat_wire) as Material
 	var mat_chevron: Material = _shared_mats.get("hazard_yellow", mat_steel) as Material
 	var mat_red: Material = _shared_mats.get("alarm_red", mat_rust) as Material
-	var mat_porcelain: Material = _shared_mats.get("porcelain_white", _mat_boulder) as Material
+	var mat_porcelain: Material = _shared_mats.get("porcelain_white", _mat_wire) as Material
 	var mat_bulb: Material = _shared_mats.get("lamp_lens", mat_chevron) as Material
 
 	# 1. Start Radiation Warning & Kilometer Marker (~36m from start, South shoulder facing West driver)
@@ -1155,13 +2218,15 @@ func _build_roadside_landmarks() -> void:
 		for gi: int in range(11):
 			var dg: float = 556.0 + float(gi) * 6.0
 			var sg: Dictionary = _sample_curve_frame(dg)
-			var gp: Vector3 = (sg["pos"] as Vector3) + (sg["right"] as Vector3) * (side_g * 4.95)
+			var gp_raw: Vector3 = (sg["pos"] as Vector3) + (sg["right"] as Vector3) * (side_g * 4.95)
+			var gp: Vector3 = Vector3(gp_raw.x, maxf(GRADE_Y, sample_terrain_y(gp_raw.x, gp_raw.z)), gp_raw.z)
 			var gf: Vector3 = sg["fwd"] as Vector3
 			var gyaw: float = rad_to_deg(atan2(gf.x, gf.z))
 			_add_box(l_root, "GuardPost_%d_%d" % [int(side_g), gi], Vector3(0.12, 0.92, 0.12), gp + Vector3(0.0, 0.45, 0.0), mat_steel, Vector3(0.0, gyaw, 0.0))
 			if gi < 10:
 				var sg_n: Dictionary = _sample_curve_frame(dg + 6.0)
-				var gp_n: Vector3 = (sg_n["pos"] as Vector3) + (sg_n["right"] as Vector3) * (side_g * 4.95)
+				var gp_n_raw: Vector3 = (sg_n["pos"] as Vector3) + (sg_n["right"] as Vector3) * (side_g * 4.95)
+				var gp_n: Vector3 = Vector3(gp_n_raw.x, maxf(GRADE_Y, sample_terrain_y(gp_n_raw.x, gp_n_raw.z)), gp_n_raw.z)
 				var gmid: Vector3 = (gp + gp_n) * 0.5
 				var gdir: Vector3 = gp_n - gp
 				_add_box(l_root, "GuardRail_%d_%d" % [int(side_g), gi], Vector3(0.09, 0.28, gdir.length() + 0.15), gmid + Vector3(0.0, 0.70, 0.0), mat_rust, Vector3(0.0, rad_to_deg(atan2(gdir.x, gdir.z)), 0.0))
@@ -1191,114 +2256,193 @@ func _build_roadside_landmarks() -> void:
 	l_root.add_child(cs_lt)
 	_facility_lights.append({"light": cs_lt, "base": 3.2})
 
+	# 4. Outer District Highway Junction Signposts (AZS-84, OMTS-4, POI Loops & Blocked Tunnel advance warning)
+	var signs: Array[Array] = [
+		["AZSJunctionSign", Vector3(-314.0, GRADE_Y, -68.0), Vector3(0.0, 38.0, 0.0), "AZS-84  (60M)  ->", "АЗС №84 • БЕНЗИН АИ-76 • ДТ"],
+		["WHJunctionSign", Vector3(-534.0, GRADE_Y, -34.0), Vector3(0.0, -45.0, 0.0), "<-  OMTS DEPOT 4", "СКЛАД ОМТС №4 • РЕМОНТ 140 М"],
+		["SouthPOIStartSign", Vector3(-412.0, GRADE_Y, 16.0), Vector3(0.0, 125.0, 0.0), "SOUTH TAIGA LOOP", "ЮЖНАЯ ПЕТЛЯ ТАЙГИ • ОБЪЕЗД 1.1 КМ"],
+		["SouthPOIPadSign", SOUTH_POI_CENTER + Vector3(0.0, 0.0, 16.5), Vector3(0.0, 180.0, 0.0), "SECTOR 84 SOUTH POST", "ПЛОЩАДКА №2 • ОЖИДАНИЕ СТРОЙКИ"],
+		["NorthPOIPadSign", NORTH_POI_CENTER + Vector3(0.0, 0.0, -16.5), Vector3.ZERO, "NORTH RIDGE OUTPOST", "СЕВЕРНЫЙ ХРЕБЕТ • ГЕОРАЗВЕДКА"],
+		["TunnelAdvanceSign", Vector3(-1395.0, GRADE_Y, -108.0), Vector3(0.0, 88.0, 0.0), "TUNNEL No. 4  250M ->", "ТОННЕЛЬ №4 • 250 М • ДВИЖЕНИЕ ЗАПРЕЩЕНО"],
+	]
+	for sg_spec: Array in signs:
+		var sname: String = str(sg_spec[0])
+		var spos: Vector3 = sg_spec[1] as Vector3
+		var srot: Vector3 = sg_spec[2] as Vector3
+		_add_box(l_root, sname + "_Post", Vector3(0.14, 2.35, 0.14), spos + Vector3(0.0, 1.15, 0.0), mat_rust, srot)
+		_add_plaque(l_root, sname, spos + Vector3(0.0, 2.15, 0.0), srot, 2.45, 0.96, str(sg_spec[3]), str(sg_spec[4]), Color("#ffb000"))
+		if sname == "SouthPOIPadSign" or sname == "NorthPOIPadSign":
+			var fwd_s: Vector3 = Basis.from_euler(Vector3(0.0, deg_to_rad(srot.y), 0.0)) * Vector3(0.0, 0.0, 1.0)
+			var p_lt: OmniLight3D = OmniLight3D.new()
+			p_lt.name = sname + "_Glow"
+			p_lt.position = spos + fwd_s * 1.15 + Vector3(0.0, 2.55, 0.0)
+			p_lt.light_color = Color("#ffbe72")
+			p_lt.light_energy = 2.8
+			p_lt.omni_range = 6.5
+			p_lt.shadow_enabled = false
+			p_lt.distance_fade_enabled = true
+			p_lt.distance_fade_begin = 220.0
+			p_lt.distance_fade_length = 45.0
+			l_root.add_child(p_lt)
+			_facility_lights.append({"light": p_lt, "base": 2.8})
+
+	# 5. Sparse Dim Highway CAD Sodium Lamps along Western Mountain Approach & POI Clearings
+	#    Uses the exact same 73-part CAD telegraph pole + 32-part arched RKU-01 sodium lamp arm GLBs (zero BoxMesh sticks!)
+	var ext_lamp_pts: Array[Array] = [
+		[Vector3(-1040.0, GRADE_Y, -106.0), Vector3(-1040.0, GRADE_Y, -118.0)],
+		[Vector3(-1350.0, GRADE_Y, -114.0), Vector3(-1350.0, GRADE_Y, -124.0)],
+		[Vector3(-1560.0, GRADE_Y, -105.0), Vector3(-1560.0, GRADE_Y, -114.0)],
+		[SOUTH_POI_CENTER + Vector3(14.0, 0.0, 12.0), SOUTH_POI_CENTER],
+		[NORTH_POI_CENTER + Vector3(-14.0, 0.0, -12.0), NORTH_POI_CENTER],
+	]
+	var ext_pole_xfs: Array[Transform3D] = []
+	var ext_arm_xfs: Array[Transform3D] = []
+	var ext_cone_mesh: ArrayMesh = _build_beam_frustum_mesh(0.24, 4.5, 8.2, 18)
+	for eli: int in range(ext_lamp_pts.size()):
+		var lp_base: Vector3 = ext_lamp_pts[eli][0] as Vector3
+		var lp_aim: Vector3 = ext_lamp_pts[eli][1] as Vector3
+		var to_aim: Vector3 = lp_aim - lp_base
+		to_aim.y = 0.0
+		var aim_dir: Vector3 = to_aim.normalized() if to_aim.length_squared() > 0.001 else Vector3(0.0, 0.0, 1.0)
+		var ext_yaw: float = atan2(aim_dir.x, aim_dir.z)
+		var ext_y: float = sample_terrain_y(lp_base.x, lp_base.z) - 0.12
+		var ext_pole_xf: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, ext_yaw, 0.0)), Vector3(lp_base.x, ext_y, lp_base.z))
+		var ext_arm_xf: Transform3D = ext_pole_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 5.65, 0.0))
+		var ext_emit_pos: Vector3 = ext_arm_xf * Vector3(0.0, 0.14, 2.27)
+		ext_pole_xfs.append(ext_pole_xf)
+		ext_arm_xfs.append(ext_arm_xf)
+
+		var el_spot: SpotLight3D = SpotLight3D.new()
+		el_spot.name = "ExtHighwaySpot_%d" % eli
+		el_spot.light_color = Color("#e89038")
+		el_spot.light_energy = 16.5
+		el_spot.light_volumetric_fog_energy = 2.6
+		el_spot.spot_range = 32.0
+		el_spot.spot_angle = 66.0
+		el_spot.spot_attenuation = 1.15
+		el_spot.shadow_enabled = false
+		el_spot.distance_fade_enabled = true
+		el_spot.distance_fade_begin = 260.0
+		el_spot.distance_fade_length = 60.0
+		l_root.add_child(el_spot)
+		el_spot.look_at_from_position(ext_emit_pos, lp_aim, Vector3.UP)
+		_facility_lights.append({"light": el_spot, "base": 16.5})
+
+		var ext_cone: MeshInstance3D = MeshInstance3D.new()
+		ext_cone.name = "ExtHighwayBeamCone_%d" % eli
+		ext_cone.mesh = ext_cone_mesh
+		ext_cone.material_override = _steady_cone_mat
+		ext_cone.transform = el_spot.transform
+		ext_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l_root.add_child(ext_cone)
+		_steady_cone_meshes.append(ext_cone)
+
+	var ext_pole_slots: Dictionary = {
+		"pole_wood": _mat_pole_wood,
+		"crossarm_wood": _mat_crossarm_wood,
+		"concrete_dark": mat_conc,
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"porcelain_aged": _mat_porcelain_aged,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(l_root, "ExtHighwayPolesCAD_MM", PATH_TELEGRAPH_POLE_GLB, ext_pole_xfs, ext_pole_slots, false, 340.0)
+
+	var mat_ext_lens: StandardMaterial3D = StandardMaterial3D.new()
+	mat_ext_lens.albedo_color = Color("#ffbc62")
+	mat_ext_lens.emission_enabled = true
+	mat_ext_lens.emission = Color("#ff9e3b")
+	mat_ext_lens.emission_energy_multiplier = 2.0
+	_owned_materials.append(mat_ext_lens)
+
+	var ext_arm_slots: Dictionary = {
+		"forged_steel": mat_steel,
+		"rusted_iron": _mat_cad_rust,
+		"lamp_lens": mat_ext_lens,
+		"snow_cap": _mat_shelter_snow,
+	}
+	_spawn_batched_glb_multimesh(l_root, "ExtHighwayLampArmsCAD_MM", PATH_LAMP_ARM_GLB, ext_arm_xfs, ext_arm_slots, false, 320.0)
+
 
 func _build_forest_mist_banks() -> void:
+	## Ground-hugging Godot 4.7 FogVolume drift banks (Y = GRADE_Y + 0.1..2.6m) replacing floating
+	## particle billboards so Lada headlights and sodium streetlamps carve real volumetric shafts!
 	if DisplayServer.get_name() == "headless":
 		return
-	var st_sh: Shader = load(PATH_STEAM_SHADER) as Shader if ResourceLoader.exists(PATH_STEAM_SHADER) else null
-	var b_tex: Texture2D = Sector84Volumetrics.load_steam_billow_tex() if st_sh != null else null
-	if st_sh == null or b_tex == null:
-		return
 
-	_mat_mist_shader = ShaderMaterial.new()
-	_mat_mist_shader.shader = st_sh
-	_mat_mist_shader.set_shader_parameter("billow_tex", b_tex)
-	_mat_mist_shader.set_shader_parameter("steam_color_core", Color("#8aa8c4"))
-	_mat_mist_shader.set_shader_parameter("steam_color_edge", Color("#3b4f66"))
-	_mat_mist_shader.set_shader_parameter("ambient_floor_color", Color("#172330"))
-	_mat_mist_shader.set_shader_parameter("density_multiplier", 0.28)
-	_mat_mist_shader.set_shader_parameter("max_alpha", 0.18)
-	_mat_mist_shader.set_shader_parameter("near_fade_start", 2.0)
-	_mat_mist_shader.set_shader_parameter("near_fade_end", 6.5)
-	_mat_mist_shader.set_shader_parameter("tex_scale", 0.62)
-	_owned_shaders.append(_mat_mist_shader)
-	_owned_materials.append(_mat_mist_shader)
+	_fog_volume_noise_3d = _build_procedural_3d_drift_noise()
 
-	var grad: Gradient = Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.72, 1.0])
-	grad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.52), Color(1, 1, 1, 0)])
-	var ramp: GradientTexture1D = GradientTexture1D.new()
-	ramp.gradient = grad
-
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	quad.material = _mat_mist_shader
+	_fog_volume_mat = FogMaterial.new()
+	_fog_volume_mat.density = 0.092
+	_fog_volume_mat.albedo = Color("#587696")
+	_fog_volume_mat.emission = Color.BLACK
+	_fog_volume_mat.height_falloff = 0.58
+	_fog_volume_mat.edge_fade = 0.44
+	_fog_volume_mat.density_texture = _fog_volume_noise_3d
+	_owned_materials.append(_fog_volume_mat)
 
 	var mist_root: Node3D = Node3D.new()
-	mist_root.name = "ForestMistBanks"
+	mist_root.name = "ForestGroundFogVolumes"
 	add_child(mist_root)
 
-	var bank_dists: Array[float] = [85.0, 195.0, 295.0, 415.0, 505.0, 580.0]
-	for bi: int in range(bank_dists.size()):
-		var sb: Dictionary = _sample_curve_frame(bank_dists[bi])
+	# Low, wide elliptical ground-hugging drift banks along road hollows, S-bends, Forestry Post & Lada corridor
+	var bank_specs: Array[Array] = [
+		[62.0, Vector3(46.0, 2.55, 42.0)],
+		[155.0, Vector3(48.0, 2.50, 44.0)],
+		[242.0, Vector3(50.0, 2.55, 46.0)],
+		[328.0, Vector3(52.0, 2.60, 48.0)], # Forestry Post hollow
+		[418.0, Vector3(52.0, 2.55, 46.0)], # S-bend hollow ahead of lada_p2_05 high-beams
+		[476.0, Vector3(54.0, 2.50, 48.0)], # Lada high-beam shaft corridor
+		[535.0, Vector3(48.0, 2.45, 44.0)], # Thinning clearing hollow
+	]
+	for bi: int in range(bank_specs.size()):
+		var sb: Dictionary = _sample_curve_frame(float(bank_specs[bi][0]))
 		var bp: Vector3 = sb["pos"] as Vector3
-		var gp: GPUParticles3D = GPUParticles3D.new()
-		gp.name = "ForestMistBank_%d" % bi
-		gp.position = bp + Vector3(0.0, 1.25, 0.0)
-		gp.amount = 11
-		gp.lifetime = 8.5
-		gp.preprocess = 7.0
-		gp.visibility_aabb = AABB(Vector3(-28.0, -4.0, -28.0), Vector3(56.0, 14.0, 56.0))
-
-		var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = Vector3(14.0, 0.7, 14.0)
-		pm.direction = Vector3(-0.6, 0.05, 0.25)
-		pm.spread = 28.0
-		pm.initial_velocity_min = 0.45
-		pm.initial_velocity_max = 1.1
-		pm.gravity = Vector3(0.0, 0.02, 0.0)
-		pm.scale_min = 10.5
-		pm.scale_max = 14.5
-		pm.color_ramp = ramp
-		pm.anim_offset_min = 0.0
-		pm.anim_offset_max = 1.0
-		gp.process_material = pm
-		gp.draw_pass_1 = quad
-		mist_root.add_child(gp)
-		_mist_particles.append(gp)
+		var fsz: Vector3 = bank_specs[bi][1] as Vector3
+		var fv: FogVolume = FogVolume.new()
+		fv.name = "ForestDriftFogVolume_%d" % bi
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		fv.size = fsz
+		# Centered at GRADE_Y + 1.28 so ellipsoid hugs GRADE_Y + 0.0..2.58m cleanly over snowbanks & road!
+		fv.position = Vector3(bp.x, GRADE_Y + 1.28, bp.z)
+		fv.material = _fog_volume_mat
+		mist_root.add_child(fv)
+		_fog_volumes.append(fv)
 
 
-func _spawn_chunked_glb_multimesh(
+static func _build_procedural_3d_drift_noise() -> ImageTexture3D:
+	## Deterministic synchronous 32x16x32 seamless 3D wispy ground-drift noise for FogMaterial.density_texture.
+	var sx: int = 32
+	var sy: int = 16
+	var sz: int = 32
+	var slices: Array[Image] = []
+	for iz: int in range(sz):
+		var img: Image = Image.create(sx, sy, false, Image.FORMAT_L8)
+		var fz: float = (float(iz) / float(sz)) * TAU
+		for iy: int in range(sy):
+			var vy: float = float(iy) / float(sy - 1)
+			# Denser low hugging snow surface (vy = 0..0.45), softly feathering out toward top (vy = 1.0)
+			var h_prof: float = clampf(1.0 - pow(vy, 1.35) * 0.82, 0.12, 1.0)
+			for ix: int in range(sx):
+				var fx: float = (float(ix) / float(sx)) * TAU
+				var w1: float = 0.5 + 0.5 * sin(fx * 2.0 + cos(fz * 2.0 + vy * 2.4) * 1.3)
+				var w2: float = 0.5 + 0.5 * cos(fz * 3.0 - sin(fx * 2.0 - fz) * 1.1 + vy * 3.1)
+				var w3: float = 0.5 + 0.5 * sin(fx * 4.0 + fz * 3.0 + 1.2)
+				var d: float = clampf((w1 * 0.52 + w2 * 0.33 + w3 * 0.15) * h_prof, 0.05, 1.0)
+				img.set_pixel(ix, iy, Color(d, d, d, 1.0))
+		slices.append(img)
+	var tex3d: ImageTexture3D = ImageTexture3D.new()
+	tex3d.create(Image.FORMAT_L8, sx, sy, sz, false, slices)
+	return tex3d
+
+
+func _spawn_batched_glb_multimesh(
 	parent: Node3D,
 	batch_name: String,
 	glb_path: String,
 	transforms: Array[Transform3D],
 	slot_map: Dictionary,
-	vis_range_end: float = 0.0
-) -> void:
-	if transforms.is_empty():
-		return
-	var b_0: Array[Transform3D] = []
-	var b_1: Array[Transform3D] = []
-	var b_2: Array[Transform3D] = []
-	var b_3: Array[Transform3D] = []
-	var b_4: Array[Transform3D] = []
-	for xf: Transform3D in transforms:
-		var tx: float = xf.origin.x
-		if tx < -740.0:
-			b_0.append(xf)
-		elif tx < -620.0:
-			b_1.append(xf)
-		elif tx < -490.0:
-			b_2.append(xf)
-		elif tx < -350.0:
-			b_3.append(xf)
-		else:
-			b_4.append(xf)
-	_spawn_glb_multimesh(parent, "%s_0" % batch_name, glb_path, b_0, slot_map, vis_range_end)
-	_spawn_glb_multimesh(parent, "%s_1" % batch_name, glb_path, b_1, slot_map, vis_range_end)
-	_spawn_glb_multimesh(parent, "%s_2" % batch_name, glb_path, b_2, slot_map, vis_range_end)
-	_spawn_glb_multimesh(parent, "%s_3" % batch_name, glb_path, b_3, slot_map, vis_range_end)
-	_spawn_glb_multimesh(parent, "%s_4" % batch_name, glb_path, b_4, slot_map, vis_range_end)
-
-
-func _spawn_glb_multimesh(
-	parent: Node3D,
-	batch_name: String,
-	glb_path: String,
-	transforms: Array[Transform3D],
-	slot_map: Dictionary,
+	cast_shadow_on: bool = false,
 	vis_range_end: float = 0.0
 ) -> void:
 	if transforms.is_empty() or not ResourceLoader.exists(glb_path):
@@ -1326,10 +2470,10 @@ func _spawn_glb_multimesh(
 			mat_ovr = entry["orig_mat"] as Material
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "%s_%d" % [batch_name, ei]
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if vis_range_end > 0.0:
 			mmi.visibility_range_end = vis_range_end
-			mmi.visibility_range_end_margin = 25.0
+			mmi.visibility_range_end_margin = 22.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1356,6 +2500,43 @@ func _collect_glb_mesh_entries(node: Node, acc_xf: Transform3D, out: Array[Dicti
 			out.append({"mesh": mi.mesh, "xf": cur_xf, "mat_name": mname, "orig_mat": orig_m})
 	for ch: Node in node.get_children():
 		_collect_glb_mesh_entries(ch, cur_xf, out)
+
+
+func _make_pbr_std(
+	m_name: String,
+	diff_p: String,
+	nor_p: String,
+	arm_p: String,
+	tint: Color,
+	uv_sc: Vector3,
+	met: float,
+	rgh: float,
+	nor_scale: float = 1.0
+) -> StandardMaterial3D:
+	var m: StandardMaterial3D = _make_std(m_name, tint, met, rgh)
+	m.uv1_scale = uv_sc
+	if not diff_p.is_empty() and ResourceLoader.exists(diff_p):
+		var td: Texture2D = load(diff_p) as Texture2D
+		if td != null:
+			m.albedo_texture = td
+			_owned_textures.append(td)
+	if not nor_p.is_empty() and ResourceLoader.exists(nor_p):
+		var tn: Texture2D = load(nor_p) as Texture2D
+		if tn != null:
+			m.normal_enabled = true
+			m.normal_texture = tn
+			m.normal_scale = nor_scale
+			_owned_textures.append(tn)
+	if not arm_p.is_empty() and ResourceLoader.exists(arm_p):
+		var ta: Texture2D = load(arm_p) as Texture2D
+		if ta != null:
+			m.ao_enabled = true
+			m.ao_texture = ta
+			m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.roughness_texture = ta
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			_owned_textures.append(ta)
+	return m
 
 
 func _spawn_multimesh_transforms(parent: Node3D, mm_name: String, mesh: Mesh, mat: Material, xfs: Array[Transform3D], local_off: Vector3, cast_sh: bool) -> void:
@@ -1473,7 +2654,7 @@ func _add_plaque(parent: Node3D, p_name: String, pos: Vector3, rot_deg: Vector3,
 	root.rotation_degrees = rot_deg
 	parent.add_child(root)
 
-	var mat_pad: Material = _shared_mats.get("plaque_pad", _mat_boulder) as Material
+	var mat_pad: Material = _shared_mats.get("plaque_pad", _mat_wire) as Material
 	var mat_steel: Material = _shared_mats.get("forged_steel", _mat_wire) as Material
 	_add_box(root, "BackingPlate", Vector3(pw, ph, 0.05), Vector3.ZERO, mat_pad)
 	_add_box(root, "FrameTop", Vector3(pw + 0.06, 0.04, 0.06), Vector3(0.0, ph * 0.5, 0.0), mat_steel)
