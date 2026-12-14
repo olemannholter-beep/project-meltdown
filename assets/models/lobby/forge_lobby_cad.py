@@ -197,6 +197,55 @@ class CADBuilder:
         obj.parent = parent if parent else self.root
         return self.finalize_obj(obj, mat, bevel_width=0.0)
 
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
     def add_swept_tube(self, name, pts, radii, mat, sides=12, closed=False, parent=None, cap_ends=True):
         mesh = bpy.data.meshes.new(name)
         bm = bmesh.new()
@@ -252,6 +301,478 @@ class CADBuilder:
         bm.free()
         obj = bpy.data.objects.new(name, mesh)
         self.col.objects.link(obj)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_turned_lathe(self, name, profile_rz_y, loc, mat, rot=(0.0, 0.0, 0.0), segs=32, parent=None):
+        """Revolve a 2D (radius, godot_y) profile 360 deg into a smooth closed manifold."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        rings = []
+        pts = [(max(r, 0.0), y) for (r, y) in profile_rz_y]
+        for r, y in pts:
+            if r < 1e-5:
+                v = bm.verts.new(Vector((0.0, 0.0, y)))
+                rings.append([v])
+            else:
+                ring = []
+                for si in range(segs):
+                    ang = 2.0 * math.pi * si / segs
+                    ring.append(bm.verts.new(Vector((r * math.cos(ang), r * math.sin(ang), y))))
+                rings.append(ring)
+        for i in range(len(rings) - 1):
+            r0 = rings[i]
+            r1 = rings[i + 1]
+            if len(r0) == 1 and len(r1) > 1:
+                c = r0[0]
+                for si in range(segs):
+                    ns = (si + 1) % segs
+                    bm.faces.new((c, r1[si], r1[ns]))
+            elif len(r0) > 1 and len(r1) == 1:
+                c = r1[0]
+                for si in range(segs):
+                    ns = (si + 1) % segs
+                    bm.faces.new((r0[si], c, r0[ns]))
+            elif len(r0) > 1 and len(r1) > 1:
+                for si in range(segs):
+                    ns = (si + 1) % segs
+                    bm.faces.new((r0[si], r1[si], r1[ns], r0[ns]))
+        if len(rings[0]) > 1:
+            bm.faces.new(list(reversed(rings[0])))
+        if len(rings[-1]) > 1:
+            bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.rotation_euler = Euler(rot, "XYZ")
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_pillow_cushion(self, name, size, loc, mat, rot=(0.0, 0.0, 0.0), bulge=0.022, pinch_pts=(), parent=None):
+        """Create a soft, crowned, rounded upholstered cushion with optional tuft dimples."""
+        sx, sy, sz = size[0], size[1], size[2]  # Godot (W, H, D) -> Blender (sx, sz, sy)
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=4, use_grid_fill=True)
+        hx, hy, hz = sx * 0.5, sz * 0.5, sy * 0.5
+        for v in bm.verts:
+            ux, uy, uz = v.co.x * 2.0, v.co.y * 2.0, v.co.z * 2.0  # [-1..1]
+            # Smooth super-ellipsoid rounding at corners & edges
+            r2 = ux * ux * 0.12 + uy * uy * 0.12 + uz * uz * 0.12
+            round_fac = 1.0 - min(0.24, r2 * 0.42)
+            vx = ux * hx * round_fac
+            vy = uy * hy * round_fac
+            vz = uz * hz * round_fac
+            # Soft crown bulge on top/bottom (+Z in Blender = +Y in Godot)
+            crown = max(0.0, (1.0 - ux * ux) * (1.0 - uy * uy))
+            if uz > 0.1:
+                vz += bulge * crown * (uz * 0.5 + 0.5)
+            elif uz < -0.1:
+                vz -= bulge * 0.35 * crown
+            # Tuft button dimples (pinch_pts in local Godot (x, z) offsets)
+            if uz > 0.2 and pinch_pts:
+                for px, pz in pinch_pts:
+                    dx = vx - px
+                    dy = vy - (-pz)
+                    d2 = dx * dx + dy * dy
+                    dimple = math.exp(-d2 / (0.048 * 0.048))
+                    vz -= bulge * 1.15 * dimple
+            v.co = Vector((vx, vy, vz))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.rotation_euler = Euler(rot, "XYZ")
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_draped_cloth(self, name, width, height, thickness, loc, mat, rot=(0.0, 0.0, 0.0), folds=5.0, wave_amp=0.022, nx=28, nz=14, parent=None):
+        """Create a closed double-sided smooth draped fabric mesh with natural gravity folds."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        front = []
+        back = []
+        ht = thickness * 0.5
+        for iz in range(nz + 1):
+            v_frac = iz / float(nz)  # 0 at top, 1 at bottom
+            y_pos = (0.5 - v_frac) * height
+            # Folds amplify smoothly below header bar
+            fold_env = math.sin(min(1.0, v_frac * 1.15) * math.pi * 0.5)
+            sag_in = -0.014 * math.sin(v_frac * math.pi)
+            row_f = []
+            row_b = []
+            for ix in range(nx + 1):
+                u_frac = ix / float(nx)
+                x_pos = (u_frac - 0.5) * width
+                wave = (
+                    math.sin(u_frac * math.pi * folds) * 0.72
+                    + math.sin(u_frac * math.pi * (folds * 1.9) + 0.6) * 0.28
+                ) * wave_amp * fold_env
+                # Slight inward taper at waist
+                x_pinch = x_pos * (1.0 - 0.025 * math.sin(v_frac * math.pi))
+                yf = wave + sag_in
+                row_f.append(bm.verts.new(Vector((x_pinch, yf - ht, y_pos))))
+                row_b.append(bm.verts.new(Vector((x_pinch, yf + ht, y_pos))))
+            front.append(row_f)
+            back.append(row_b)
+        for iz in range(nz):
+            for ix in range(nx):
+                bm.faces.new((front[iz][ix], front[iz + 1][ix], front[iz + 1][ix + 1], front[iz][ix + 1]))
+                bm.faces.new((back[iz][ix], back[iz][ix + 1], back[iz + 1][ix + 1], back[iz + 1][ix]))
+        for ix in range(nx):
+            bm.faces.new((front[0][ix], front[0][ix + 1], back[0][ix + 1], back[0][ix]))
+            bm.faces.new((front[nz][ix], back[nz][ix], back[nz][ix + 1], front[nz][ix + 1]))
+        for iz in range(nz):
+            bm.faces.new((front[iz][0], back[iz][0], back[iz + 1][0], front[iz + 1][0]))
+            bm.faces.new((front[iz][nx], front[iz + 1][nx], back[iz + 1][nx], back[iz][nx]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.rotation_euler = Euler(rot, "XYZ")
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_curved_leaf(self, name, length, width, arch_drop, cup_depth, twist_deg, loc, mat, rot=(0.0, 0.0, 0.0), parent=None):
+        """Create a closed curved botanical leaf blade along +Y(Bl -Z / Gd +Z) with midrib & droop."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        nu = 10
+        nw = 4
+        top_g = []
+        bot_g = []
+        twist_rad = math.radians(twist_deg)
+        for iu in range(nu + 1):
+            t = iu / float(nu)  # 0=petiole base, 1=pointed tip
+            # Organic teardrop/lanceolate width profile
+            w_env = math.sin(math.pow(t, 0.65) * math.pi) * (1.0 - 0.15 * t)
+            if t < 0.06:
+                w_env = max(w_env, 0.10)
+            half_w = 0.5 * width * w_env
+            z_arch = (t * 0.35 - (t * t) * 1.15) * arch_drop
+            y_dist = t * length
+            tw = t * twist_rad
+            ct, st = math.cos(tw), math.sin(tw)
+            row_t = []
+            row_b = []
+            for iw in range(nw + 1):
+                s = (iw / float(nw)) * 2.0 - 1.0  # -1..1
+                x_local = s * half_w
+                # Cupping + midrib V-channel
+                cup = (s * s) * cup_depth * w_env - (1.0 - min(1.0, abs(s) * 3.0)) * 0.004
+                thick = 0.0032 * (1.0 - 0.65 * abs(s)) * (1.0 - 0.55 * t)
+                thick = max(thick, 0.0012)
+                rx = x_local * ct - cup * st
+                rz = x_local * st + cup * ct + z_arch
+                row_t.append(bm.verts.new(Vector((rx, -y_dist, rz + thick * 0.5))))
+                row_b.append(bm.verts.new(Vector((rx, -y_dist, rz - thick * 0.5))))
+            top_g.append(row_t)
+            bot_g.append(row_b)
+        for iu in range(nu):
+            for iw in range(nw):
+                bm.faces.new((top_g[iu][iw], top_g[iu][iw + 1], top_g[iu + 1][iw + 1], top_g[iu + 1][iw]))
+                bm.faces.new((bot_g[iu][iw], bot_g[iu + 1][iw], bot_g[iu + 1][iw + 1], bot_g[iu][iw + 1]))
+        for iw in range(nw):
+            bm.faces.new((top_g[0][iw], bot_g[0][iw], bot_g[0][iw + 1], top_g[0][iw + 1]))
+            bm.faces.new((top_g[nu][iw], top_g[nu][iw + 1], bot_g[nu][iw + 1], bot_g[nu][iw]))
+        for iu in range(nu):
+            bm.faces.new((top_g[iu][0], top_g[iu + 1][0], bot_g[iu + 1][0], bot_g[iu][0]))
+            bm.faces.new((top_g[iu][nw], bot_g[iu][nw], bot_g[iu + 1][nw], top_g[iu + 1][nw]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.rotation_euler = Euler(rot, "XYZ")
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_curved_banker_shade(self, name, length, radius, loc, mat, rot=(0.0, 0.0, 0.0), parent=None):
+        """Create a curved half-cylinder emerald banker's lamp shade with closed walls."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        arc_segs = 14
+        thick = 0.007
+        hx = length * 0.5
+        rings = []
+        for x in (-hx, hx):
+            outer = []
+            inner = []
+            for ai in range(arc_segs + 1):
+                ang = math.pi * (0.08 + 0.84 * (ai / float(arc_segs)))
+                ca, sa = math.cos(ang), math.sin(ang)
+                outer.append(bm.verts.new(Vector((x, -ca * radius, sa * radius))))
+                inner.append(bm.verts.new(Vector((x, -ca * (radius - thick), sa * (radius - thick)))))
+            rings.append((outer, inner))
+        (o0, i0), (o1, i1) = rings[0], rings[1]
+        for ai in range(arc_segs):
+            bm.faces.new((o0[ai], o0[ai + 1], o1[ai + 1], o1[ai]))
+            bm.faces.new((i0[ai], i1[ai], i1[ai + 1], i0[ai + 1]))
+            bm.faces.new((o0[ai], i0[ai], i0[ai + 1], o0[ai + 1]))
+            bm.faces.new((o1[ai], o1[ai + 1], i1[ai + 1], i1[ai]))
+        bm.faces.new((o0[0], o1[0], i1[0], i0[0]))
+        bm.faces.new((o0[arc_segs], i0[arc_segs], i1[arc_segs], o1[arc_segs]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
+        obj.rotation_euler = Euler(rot, "XYZ")
+        obj.parent = parent if parent else self.root
+        return self.finalize_obj(obj, mat, bevel_width=0.0)
+
+    def add_fluted_column_shaft(self, name, r_bot, r_top, height, loc, mat, flutes=16, flute_depth=0.013, v_segs=8, parent=None):
+        """Create a closed circular fluted column shaft with subtle classical entasis."""
+        mesh = bpy.data.meshes.new(name)
+        bm = bmesh.new()
+        radial_segs = flutes * 4
+        rings = []
+        for iv in range(v_segs + 1):
+            t = iv / float(v_segs)
+            y_pos = t * height
+            # Classical entasis curve (gentle swell at 1/3 height, tapering toward capital)
+            entasis = math.sin(t * math.pi) * 0.007
+            r_base = r_bot + (r_top - r_bot) * (t * 0.72 + (t * t) * 0.28) + entasis
+            # Smoothly fade flutes out over the bottom/top 5% collars
+            flute_env = 1.0
+            if t < 0.07:
+                flute_env = math.sin((t / 0.07) * math.pi * 0.5)
+            elif t > 0.93:
+                flute_env = math.sin(((1.0 - t) / 0.07) * math.pi * 0.5)
+            ring = []
+            for ir in range(radial_segs):
+                ang = 2.0 * math.pi * ir / float(radial_segs)
+                phase = (ir % 4) / 4.0  # 0=fillet, 1..3=concave flute trough
+                if phase == 0.0:
+                    scoop = 0.0
+                elif phase == 0.25 or phase == 0.75:
+                    scoop = 0.65 * flute_depth * flute_env
+                else:
+                    scoop = flute_depth * flute_env
+                rr = r_base - scoop
+                ring.append(bm.verts.new(Vector((rr * math.cos(ang), rr * math.sin(ang), y_pos))))
+            rings.append(ring)
+        for iv in range(v_segs):
+            for ir in range(radial_segs):
+                nir = (ir + 1) % radial_segs
+                bm.faces.new((rings[iv][ir], rings[iv + 1][ir], rings[iv + 1][nir], rings[iv][nir]))
+        cap_b = bm.faces.new(list(reversed(rings[0])))
+        cap_t = bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Split cap perimeter edges so end-cap normals never bleed into vertical fluted wall normals
+        cap_edges = [e for f in (cap_b, cap_t) for e in f.edges]
+        bmesh.ops.split_edges(bm, edges=cap_edges)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        self.col.objects.link(obj)
+        obj.location = Vector(loc)
         obj.parent = parent if parent else self.root
         return self.finalize_obj(obj, mat, bevel_width=0.0)
 
@@ -461,7 +982,12 @@ def lobby_mats(b):
         "bakelite": b.make_mat("bakelite", (0.07, 0.07, 0.07, 1.0), metallic=0.05, roughness=0.30),
         "alarm_red": b.make_mat("alarm_red", (0.68, 0.10, 0.09, 1.0), metallic=0.14, roughness=0.36),
         "aged_paper": b.make_mat("aged_paper", (0.86, 0.82, 0.70, 1.0), metallic=0.0, roughness=0.85),
-        "plant_foliage": b.make_mat("plant_foliage", (0.14, 0.28, 0.16, 1.0), metallic=0.02, roughness=0.56),
+        "plant_foliage": b.make_mat("plant_foliage", (0.14, 0.28, 0.16, 1.0), metallic=0.02, roughness=0.40),
+        "soil_dirt": b.make_mat("soil_dirt", (0.20, 0.15, 0.11, 1.0), metallic=0.0, roughness=0.92),
+        "velvet_crimson": b.make_mat("velvet_crimson", (0.52, 0.08, 0.08, 1.0), metallic=0.02, roughness=0.82),
+        "cork_board": b.make_mat("cork_board", (0.56, 0.41, 0.25, 1.0), metallic=0.0, roughness=0.88),
+        "ceramic_white": b.make_mat("ceramic_white", (0.88, 0.86, 0.80, 1.0), metallic=0.02, roughness=0.22),
+        "wood_worn": b.make_mat("wood_worn", (0.38, 0.25, 0.16, 1.0), metallic=0.04, roughness=0.48),
         "enamel_green_shade": b.make_mat("enamel_green_shade", (0.10, 0.32, 0.19, 1.0), metallic=0.12, roughness=0.26),
         "glass_window": b.make_mat("glass_window", (0.76, 0.88, 0.84, 1.0), metallic=0.05, roughness=0.08, alpha=0.18),
         "glass_block_glow": b.make_mat("glass_block_glow", (0.56, 0.69, 0.77, 1.0), metallic=0.04, roughness=0.22, emission=(0.52, 0.70, 0.84, 1.0), emission_strength=1.2),
@@ -496,79 +1022,148 @@ def add_open_crt_shroud(b, prefix, w, h, d, m, parent, brass_bolts=True):
 
 # ==============================================================================
 # 1. lobby_security_booth.glb
-#    Clean Retro-Soviet Security Reception Kiosk (3.10W x 2.58H x 2.10D, front +Z)
+#    Curved-Corner 1984 Soviet Security Reception Kiosk (3.10W x 2.58H x 2.10D, front +Z)
 # ==============================================================================
 def build_security_booth():
     b = CADBuilder("LobbySecurityBooth")
     m = lobby_mats(b)
 
-    # Brushed brass floor plinth + walnut wainscot lower booth wrap (back open internally with interior desk)
-    b.add_box("FrontPlinth", (3.12, 0.12, 0.14), g2b(0.0, 0.06, 0.96), m["brass"], bevel=0.003)
-    b.add_box("SidePlinthL", (0.14, 0.12, 2.08), g2b(-1.49, 0.06, 0.0), m["brass"], bevel=0.003)
-    b.add_box("SidePlinthR", (0.14, 0.12, 2.08), g2b(1.49, 0.06, 0.0), m["brass"], bevel=0.003)
+    # Brushed brass floor plinth + curved corner bullnose pilasters + walnut counter walls
+    b.add_box("FrontPlinth", (2.92, 0.12, 0.14), g2b(0.0, 0.06, 0.96), m["brass"], bevel=0.003)
+    b.add_box("SidePlinthL", (0.14, 0.12, 1.88), g2b(-1.49, 0.06, 0.0), m["brass"], bevel=0.003)
+    b.add_box("SidePlinthR", (0.14, 0.12, 1.88), g2b(1.49, 0.06, 0.0), m["brass"], bevel=0.003)
 
-    # Lower walnut & cream counter walls (front Z=+0.95, left X=-1.48, right X=+1.48, rear back wall Z=-0.95)
-    b.add_box("FrontCounterWalnut", (3.08, 0.90, 0.16), g2b(0.0, 0.56, 0.95), m["wood_walnut"], bevel=0.004)
-    b.add_box("FrontCounterTrim", (3.14, 0.06, 0.28), g2b(0.0, 1.02, 0.96), m["enamel_cream"], bevel=0.004)
-    b.add_box("SideWallL", (0.16, 0.90, 2.04), g2b(-1.48, 0.56, 0.0), m["wood_walnut"], bevel=0.004)
-    b.add_box("SideWallR", (0.16, 0.90, 2.04), g2b(1.48, 0.56, 0.0), m["wood_walnut"], bevel=0.004)
-    b.add_box("SideCounterTrimL", (0.24, 0.06, 2.08), g2b(-1.48, 1.02, 0.0), m["enamel_cream"], bevel=0.004)
-    b.add_box("SideCounterTrimR", (0.24, 0.06, 2.08), g2b(1.48, 1.02, 0.0), m["enamel_cream"], bevel=0.004)
-    b.add_box("RearWallBase", (3.08, 2.24, 0.16), g2b(0.0, 1.12, -0.98), m["enamel_cream"], bevel=0.004)
+    # Lower walnut & curved bullnose counter walls (front Z=+0.95, left X=-1.48, right X=+1.48, rear Z=-0.95)
+    b.add_box("FrontCounterWalnut", (2.86, 0.90, 0.16), g2b(0.0, 0.56, 0.95), m["wood_walnut"], bevel=0.005)
+    b.add_box("FrontCounterTrim", (2.96, 0.06, 0.30), g2b(0.0, 1.02, 0.96), m["wood_worn"], bevel=0.012)
+    b.add_box("SideWallL", (0.16, 0.90, 1.84), g2b(-1.48, 0.56, 0.0), m["wood_walnut"], bevel=0.005)
+    b.add_box("SideWallR", (0.16, 0.90, 1.84), g2b(1.48, 0.56, 0.0), m["wood_walnut"], bevel=0.005)
+    b.add_box("SideCounterTrimL", (0.26, 0.06, 1.92), g2b(-1.48, 1.02, 0.0), m["wood_worn"], bevel=0.012)
+    b.add_box("SideCounterTrimR", (0.26, 0.06, 1.92), g2b(1.48, 1.02, 0.0), m["wood_worn"], bevel=0.012)
+    b.add_box("RearWallBase", (2.92, 2.22, 0.16), g2b(0.0, 1.11, -0.98), m["enamel_cream"], bevel=0.004)
 
-    # Decorative front fluted walnut slats & brass sill strip + pass-through tray
-    for fi in range(11):
-        fx = -1.30 + fi * 0.26
-        b.add_box(f"FrontFlute_{fi}", (0.045, 0.72, 0.025), g2b(fx, 0.56, 1.035), m["brass"] if fi % 5 == 0 else m["cast_iron"], bevel=0.002)
-    b.add_box("PassThroughRecess", (0.58, 0.045, 0.34), g2b(0.0, 1.06, 0.95), m["chrome_bezel"], bevel=0.003)
-    b.add_box("PassThroughSlotL", (0.03, 0.06, 0.30), g2b(-0.28, 1.08, 0.95), m["brass"], bevel=0.002)
-    b.add_box("PassThroughSlotR", (0.03, 0.06, 0.30), g2b(0.28, 1.08, 0.95), m["brass"], bevel=0.002)
+    # Rounded Bullnose Corner Pilasters (replaces sharp box corners on all 4 kiosk corners!)
+    for cx_b in (-1.45, 1.45):
+        for cz_b in (-0.95, 0.95):
+            b.add_cyl(f"BoothCornerDrum_{int(cx_b*100)}_{int(cz_b*100)}", 0.125, 1.00, g2b(cx_b, 0.50, cz_b), m["wood_walnut"], verts=24, bevel=0.003)
+            b.add_cyl(f"BoothCornerPlinth_{int(cx_b*100)}_{int(cz_b*100)}", 0.138, 0.12, g2b(cx_b, 0.06, cz_b), m["brass"], verts=24, bevel=0.002)
+            b.add_cyl(f"BoothCornerSillCap_{int(cx_b*100)}_{int(cz_b*100)}", 0.145, 0.06, g2b(cx_b, 1.02, cz_b), m["wood_worn"], verts=24, bevel=0.004)
+            b.add_cyl(f"BoothCornerBrassPost_{int(cx_b*100)}_{int(cz_b*100)}", 0.048, 1.24, g2b(cx_b, 1.64, cz_b), m["brass"], verts=20)
+            b.add_torus(f"BoothCornerCollarB_{int(cx_b*100)}_{int(cz_b*100)}", 0.056, 0.012, g2b(cx_b, 1.08, cz_b), m["brass"], major_segs=18, minor_segs=6)
+            b.add_torus(f"BoothCornerCollarT_{int(cx_b*100)}_{int(cz_b*100)}", 0.056, 0.012, g2b(cx_b, 2.20, cz_b), m["brass"], major_segs=18, minor_segs=6)
 
-    # Vertical brass-and-steel window mullions (Y = 1.05..2.22m) framing clear booth glass panes
-    for mx in (-1.48, -0.62, 0.62, 1.48):
-        b.add_box(f"FrontMullion_{int(mx*100)}", (0.065, 1.18, 0.065), g2b(mx, 1.64, 0.95), m["brass"], bevel=0.003)
-        b.add_hex_bolt(f"MullionBotBolt_{int(mx*100)}", 0.008, 0.014, g2b(mx, 1.10, 0.988), m["cast_iron"])
-        b.add_hex_bolt(f"MullionTopBolt_{int(mx*100)}", 0.008, 0.014, g2b(mx, 2.18, 0.988), m["cast_iron"])
+    # Decorative front rounded walnut/brass flutes + curved brass pass-through tray
+    for fi in range(9):
+        fx = -1.08 + fi * 0.27
+        b.add_cyl(f"FrontFlute_{fi}", 0.020, 0.74, g2b(fx, 0.56, 1.032), m["brass"] if fi % 4 == 0 else m["wood_worn"], verts=14)
+    b.add_box("PassThroughRecess", (0.58, 0.045, 0.34), g2b(0.0, 1.055, 0.96), m["chrome_bezel"], bevel=0.004)
+    b.add_box("PassThroughSlotL", (0.03, 0.06, 0.30), g2b(-0.28, 1.08, 0.96), m["brass"], bevel=0.002)
+    b.add_box("PassThroughSlotR", (0.03, 0.06, 0.30), g2b(0.28, 1.08, 0.96), m["brass"], bevel=0.002)
+
+    # Vertical turned-collar brass window mullions (Y = 1.05..2.22m) framing clear booth glass panes
+    for mx in (-0.64, 0.64):
+        b.add_cyl(f"FrontMullion_{int(mx*100)}", 0.032, 1.18, g2b(mx, 1.64, 0.95), m["brass"], verts=18)
+        b.add_torus(f"MullionBaseRing_{int(mx*100)}", 0.040, 0.009, g2b(mx, 1.08, 0.95), m["brass"], major_segs=16, minor_segs=6)
+        b.add_torus(f"MullionTopRing_{int(mx*100)}", 0.040, 0.009, g2b(mx, 2.20, 0.95), m["brass"], major_segs=16, minor_segs=6)
     for mz in (-0.92, 0.0):
-        b.add_box(f"SideMullionL_{int(mz*100)}", (0.065, 1.18, 0.065), g2b(-1.48, 1.64, mz), m["brass"], bevel=0.003)
-        b.add_box(f"SideMullionR_{int(mz*100)}", (0.065, 1.18, 0.065), g2b(1.48, 1.64, mz), m["brass"], bevel=0.003)
+        b.add_cyl(f"SideMullionL_{int(mz*100)}", 0.028, 1.18, g2b(-1.46, 1.64, mz), m["brass"], verts=16)
+        b.add_cyl(f"SideMullionR_{int(mz*100)}", 0.028, 1.18, g2b(1.46, 1.64, mz), m["brass"], verts=16)
 
     # Clear front & side security glass panes (no overlapping glass in pass-through opening)
-    b.add_box("GlassFrontL", (0.78, 1.12, 0.012), g2b(-1.05, 1.64, 0.95), m["glass_window"], bevel=0.001)
-    b.add_box("GlassFrontR", (0.78, 1.12, 0.012), g2b(1.05, 1.64, 0.95), m["glass_window"], bevel=0.001)
-    b.add_box("GlassFrontCenterUpper", (1.16, 0.94, 0.012), g2b(0.0, 1.73, 0.95), m["glass_window"], bevel=0.001)
-    b.add_box("GlassSideL", (0.012, 1.12, 1.80), g2b(-1.48, 1.64, 0.02), m["glass_window"], bevel=0.001)
-    b.add_box("GlassSideR", (0.012, 1.12, 1.80), g2b(1.48, 1.64, 0.02), m["glass_window"], bevel=0.001)
+    b.add_box("GlassFrontL", (0.76, 1.12, 0.010), g2b(-1.05, 1.64, 0.95), m["glass_window"], bevel=0.001)
+    b.add_box("GlassFrontR", (0.76, 1.12, 0.010), g2b(1.05, 1.64, 0.95), m["glass_window"], bevel=0.001)
+    b.add_box("GlassFrontCenterUpper", (1.20, 0.94, 0.010), g2b(0.0, 1.73, 0.95), m["glass_window"], bevel=0.001)
+    b.add_box("GlassSideL", (0.010, 1.12, 1.80), g2b(-1.46, 1.64, 0.02), m["glass_window"], bevel=0.001)
+    b.add_box("GlassSideR", (0.010, 1.12, 1.80), g2b(1.46, 1.64, 0.02), m["glass_window"], bevel=0.001)
 
-    # Circular Brass Speaking Grille on Center Glass (0.0, 1.56, 0.95)
-    b.add_torus("SpeakGrilleRing", 0.095, 0.012, g2b(0.0, 1.56, 0.95), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=28, minor_segs=10)
-    b.add_cyl("SpeakGrilleDisc", 0.088, 0.018, g2b(0.0, 1.56, 0.95), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), verts=24)
+    # Circular Brass Speaking Grille on Center Glass (0.0, 1.56, 0.95) - sits cleanly between cork board & key box!
+    b.add_torus("SpeakGrilleRing", 0.088, 0.012, g2b(0.0, 1.56, 0.95), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=28, minor_segs=10)
+    b.add_cyl("SpeakGrilleDisc", 0.080, 0.016, g2b(0.0, 1.56, 0.95), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), verts=24)
     for si in range(6):
         ang = 2.0 * math.pi * si / 6.0
-        b.add_hex_bolt(f"SpeakStud_{si}", 0.006, 0.022, g2b(math.cos(ang) * 0.056, 1.56 + math.sin(ang) * 0.056, 0.95), m["cast_iron"])
+        b.add_hex_bolt(f"SpeakStud_{si}", 0.006, 0.020, g2b(math.cos(ang) * 0.052, 1.56 + math.sin(ang) * 0.052, 0.95), m["cast_iron"])
 
-    # Overhead Canopy Fascia (Y=2.22..2.58m) w/ louvered vents, indicator lamps, plaque pad
-    b.add_box("CanopyRoof", (3.24, 0.34, 2.18), g2b(0.0, 2.40, -0.02), m["enamel_cream"], bevel=0.005)
-    b.add_box("CanopyBrassTrim", (3.26, 0.045, 2.20), g2b(0.0, 2.25, -0.02), m["brass"], bevel=0.002)
-    b.add_box("CanopySignPad", (1.60, 0.22, 0.03), g2b(0.0, 2.41, 1.075), m["plaque_pad"], bevel=0.002)
-    b.add_cyl("CanopyLampL", 0.032, 0.035, g2b(-1.12, 2.41, 1.075), m["led_green"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
-    b.add_cyl("CanopyLampR", 0.032, 0.035, g2b(1.12, 2.41, 1.075), m["led_amber"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
+    # Stepped Walnut & Brass Cornice Canopy (replaces giant flat white fridge-top slab!)
+    b.add_box("CanopySoffitCream", (3.08, 0.07, 2.04), g2b(0.0, 2.24, -0.02), m["enamel_cream"], bevel=0.005)
+    b.add_box("CanopyWalnutFrieze", (3.16, 0.22, 2.12), g2b(0.0, 2.38, -0.02), m["wood_walnut"], bevel=0.008)
+    b.add_box("CanopyBrassCrown", (3.24, 0.06, 2.20), g2b(0.0, 2.52, -0.02), m["brass"], bevel=0.004)
+    b.add_box("CanopyBrassSoffitTrim", (3.14, 0.036, 2.10), g2b(0.0, 2.26, -0.02), m["brass"], bevel=0.002)
+    for cx_c in (-1.54, 1.54):
+        for cz_c in (-1.04, 1.02):
+            b.add_cyl(f"CanopyCornerCap_{int(cx_c*100)}_{int(cz_c*100)}", 0.10, 0.34, g2b(cx_c, 2.38, cz_c), m["wood_walnut"], verts=20, bevel=0.004)
+            b.add_cyl(f"CanopyCornerCrown_{int(cx_c*100)}_{int(cz_c*100)}", 0.115, 0.06, g2b(cx_c, 2.52, cz_c), m["brass"], verts=20, bevel=0.002)
+    b.add_box("CanopySignPad", (1.60, 0.21, 0.03), g2b(0.0, 2.39, 1.055), m["plaque_pad"], bevel=0.002)
+    b.add_cyl("CanopyLampL", 0.030, 0.032, g2b(-1.08, 2.39, 1.055), m["led_green"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
+    b.add_cyl("CanopyLampR", 0.030, 0.032, g2b(1.08, 2.39, 1.055), m["led_amber"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
     for bi in range(8):
-        bx = -1.36 + bi * 0.388
-        b.add_hex_bolt(f"CanopyRivet_{bi}", 0.009, 0.012, g2b(bx, 2.52, 1.075), m["brass"])
+        bx = -1.32 + bi * 0.377
+        b.add_hex_bolt(f"CanopyRivet_{bi}", 0.009, 0.012, g2b(bx, 2.52, 1.085), m["brass"])
 
-    # Vertical brass corner trim flutes on exterior booth piers
-    for cx_b in (-1.54, 1.54):
-        for cz_b in (-0.98, 0.98):
-            b.add_box(f"ExtCornerFlute_{int(cx_b*100)}_{int(cz_b*100)}", (0.045, 2.22, 0.045), g2b(cx_b, 1.12, cz_b), m["brass"], bevel=0.002)
+    # Interior Guard Desk Worktop (Y=0.82m) + Curved-Corner Blotter + Thermos + Banker Lamp + Phone + CRT
+    b.add_box("InteriorDeskTop", (2.78, 0.05, 0.66), g2b(0.0, 0.80, 0.44), m["wood_walnut"], bevel=0.005)
+    b.add_box("DeskBlotterPad", (0.64, 0.008, 0.42), g2b(-0.14, 0.828, 0.48), m["vinyl_burgundy"], bevel=0.002)
+    # Soviet Thermos Flask & Folders on Desk
+    b.add_turned_lathe("GuardThermosBody", [(0.0, 0.0), (0.044, 0.0), (0.044, 0.21), (0.036, 0.24), (0.038, 0.275), (0.0, 0.278)], g2b(0.96, 0.825, 0.58), m["chrome_bezel"], segs=20)
+    b.add_cyl("GuardThermosRedBand", 0.045, 0.055, g2b(0.96, 0.92, 0.58), m["alarm_red"], verts=20)
+    b.add_box("DeskFolderA", (0.24, 0.016, 0.32), g2b(0.38, 0.833, 0.56), m["wood_worn"], rot=rot_g2b(0.0, 14.0, 0.0), bevel=0.002)
+    b.add_box("DeskFolderB", (0.23, 0.014, 0.31), g2b(0.39, 0.848, 0.55), m["aged_paper"], rot=rot_g2b(0.0, 8.0, 0.0), bevel=0.001)
+    # Banker's lamp on right desk (+0.78, 0.82, 0.42) w/ curved emerald cowl shade
+    b.add_turned_lathe(
+        "BankerBaseLathe",
+        [(0.0, 0.0), (0.092, 0.0), (0.088, 0.018), (0.068, 0.030), (0.026, 0.042), (0.016, 0.055), (0.0, 0.055)],
+        g2b(0.78, 0.825, 0.42),
+        m["brass"],
+        segs=24,
+    )
+    b.add_swept_tube("BankerGooseNeck", [g2b(0.78, 0.87, 0.42), g2b(0.78, 1.03, 0.40), g2b(0.78, 1.13, 0.44)], 0.011, m["brass"], sides=12)
+    b.add_curved_banker_shade("BankerShadeCurved", 0.25, 0.072, g2b(0.78, 1.09, 0.44), m["enamel_green_shade"], rot=rot_g2b(16.0, 0.0, 0.0))
+    for bsx in (-0.128, 0.128):
+        b.add_cyl(f"BankerShadeCap_{int(bsx*1000)}", 0.018, 0.012, g2b(0.78 + bsx, 1.12, 0.44), m["brass"], rot=(0.0, math.pi * 0.5, 0.0), verts=14)
+    b.add_cyl("BankerBulb", 0.020, 0.16, g2b(0.78, 1.08, 0.44), m["lamp_bulb"], rot=(0.0, math.pi * 0.5, 0.0), verts=14)
 
-    # Interior Guard Desk Worktop (Y=0.82m) + Banker Lamp + Sculpted Rotary Phone + Pass Card + Key Locker + Open CRT Shroud!
-    b.add_box("InteriorDeskTop", (2.82, 0.05, 0.66), g2b(0.0, 0.80, 0.44), m["wood_walnut"], bevel=0.003)
-    # Banker's lamp on right desk (+0.78, 0.82, 0.42)
-    b.add_cyl("BankerBase", 0.085, 0.035, g2b(0.78, 0.84, 0.42), m["brass"], verts=20)
-    b.add_cyl("BankerStem", 0.012, 0.26, g2b(0.78, 0.97, 0.42), m["brass"], verts=14)
-    b.add_box("BankerShade", (0.24, 0.09, 0.14), g2b(0.78, 1.12, 0.44), m["enamel_green_shade"], rot=rot_g2b(14.0, 0.0, 0.0), bevel=0.004)
-    b.add_cyl("BankerBulb", 0.025, 0.16, g2b(0.78, 1.08, 0.44), m["lamp_bulb"], rot=(0.0, math.pi * 0.5, 0.0), verts=14)
+    # Ceramic Coffee Mug on Saucer (+0.52, 0.825, 0.50)
+    b.add_turned_lathe(
+        "GuardSaucer",
+        [(0.0, 0.0), (0.062, 0.0), (0.074, 0.012), (0.044, 0.008), (0.0, 0.008)],
+        g2b(0.52, 0.825, 0.50),
+        m["ceramic_white"],
+        segs=20,
+    )
+    b.add_turned_lathe(
+        "GuardCoffeeMug",
+        [(0.0, 0.008), (0.036, 0.008), (0.040, 0.098), (0.033, 0.098), (0.030, 0.018), (0.0, 0.018)],
+        g2b(0.52, 0.825, 0.50),
+        m["ceramic_white"],
+        segs=20,
+    )
+    b.add_torus("GuardMugHandle", 0.024, 0.005, g2b(0.560, 0.878, 0.50), m["ceramic_white"], rot=(0.0, 0.0, 0.0), major_segs=16, minor_segs=8)
+
+    # Wire Paper Inbox Tray w/ Form Stack & Rubber Stamp at (-0.48, 0.825, 0.54)
+    b.add_box("InboxTrayBase", (0.24, 0.012, 0.31), g2b(-0.48, 0.831, 0.54), m["cast_iron"], bevel=0.002)
+    b.add_box("InboxTraySideL", (0.012, 0.058, 0.31), g2b(-0.596, 0.858, 0.54), m["cast_iron"], bevel=0.001)
+    b.add_box("InboxTraySideR", (0.012, 0.058, 0.31), g2b(-0.364, 0.858, 0.54), m["cast_iron"], bevel=0.001)
+    b.add_box("InboxFormStackA", (0.20, 0.022, 0.27), g2b(-0.48, 0.848, 0.54), m["aged_paper"], rot=rot_g2b(0.0, 4.0, 0.0), bevel=0.001)
+    b.add_box("InboxFormStackB", (0.195, 0.012, 0.265), g2b(-0.475, 0.864, 0.545), m["aged_paper"], rot=rot_g2b(0.0, -7.0, 0.0), bevel=0.001)
+    b.add_box("DeskInkPadCase", (0.10, 0.018, 0.072), g2b(-0.28, 0.834, 0.68), m["bakelite"], bevel=0.002)
+    b.add_box("DeskInkPadFoam", (0.086, 0.008, 0.058), g2b(-0.28, 0.844, 0.68), m["alarm_red"], bevel=0.001)
+    b.add_turned_lathe(
+        "DeskRubberStampHandle",
+        [(0.0, 0.0), (0.032, 0.0), (0.032, 0.018), (0.012, 0.032), (0.018, 0.082), (0.010, 0.095), (0.0, 0.095)],
+        g2b(-0.18, 0.825, 0.68),
+        m["wood_worn"],
+        segs=16,
+    )
+
+    # Oscillating Bakelite Soviet Desk Fan at (+1.16, 0.825, 0.44) facing visitor
+    b.add_turned_lathe("FanBase", [(0.0, 0.0), (0.086, 0.0), (0.072, 0.028), (0.026, 0.045), (0.0, 0.045)], g2b(1.16, 0.825, 0.44), m["bakelite"], segs=20)
+    b.add_cyl("FanNeck", 0.014, 0.14, g2b(1.16, 0.92, 0.42), m["chrome_bezel"], rot=rot_g2b(12.0, 0.0, 0.0), verts=14)
+    b.add_cyl("FanMotor", 0.042, 0.11, g2b(1.16, 1.02, 0.40), m["enamel_green_shade"], rot=(math.pi * 0.5, 0.0, 0.0), verts=18)
+    b.add_torus("FanGuardOuter", 0.13, 0.005, g2b(1.16, 1.03, 0.46), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=24, minor_segs=6)
+    b.add_torus("FanGuardMid", 0.078, 0.004, g2b(1.16, 1.03, 0.47), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=20, minor_segs=6)
+    b.add_cyl("FanSpinnerHub", 0.022, 0.032, g2b(1.16, 1.03, 0.46), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), verts=14)
+    for fbi in range(4):
+        fa = fbi * math.pi * 0.5 + 0.3
+        b.add_box(f"FanBlade_{fbi}", (0.042, 0.105, 0.005), g2b(1.16 + math.cos(fa) * 0.064, 1.03 + math.sin(fa) * 0.064, 0.455), m["bakelite"], rot=rot_g2b(16.0, 0.0, math.degrees(fa) - 90.0), bevel=0.001)
     # Sculpted 1984 Soviet Rotary Desk Phone at (+0.18, 0.825, 0.48)
     b.add_box("PhoneFootBase", (0.18, 0.024, 0.21), g2b(0.18, 0.837, 0.48), m["bakelite"], bevel=0.004)
     b.add_box("PhoneUpperShell", (0.16, 0.068, 0.17), g2b(0.18, 0.875, 0.475), m["bakelite"], rot=rot_g2b(14.0, 0.0, 0.0), bevel=0.005)
@@ -603,18 +1198,50 @@ def build_security_booth():
     b.add_cyl("BoothCRTNeck", 0.065, 0.16, g2b(-0.78, 0.91, 0.10), m["cast_iron"], verts=16)
     b.add_swept_tube("BoothCRTPowerCord", [g2b(-0.78, 1.08, -0.10), g2b(-0.78, 0.90, -0.18), g2b(-0.78, 0.82, -0.26)], 0.010, m["bakelite"], sides=10)
 
-    # Rear Wall Key Locker Cabinet (ЯЩИК ДЛЯ КЛЮЧЕЙ) w/ glass door & 8 brass key hooks + key tags + interior lamp
-    b.add_box("KeyBoxFrame", (0.86, 0.68, 0.10), g2b(0.56, 1.56, -0.84), m["wood_walnut"], bevel=0.003)
-    b.add_box("KeyBoxBack", (0.76, 0.58, 0.02), g2b(0.56, 1.56, -0.87), m["bakelite"], bevel=0.001)
-    b.add_box("KeyBoxGlass", (0.76, 0.58, 0.008), g2b(0.56, 1.56, -0.785), m["glass_window"], bevel=0.001)
-    b.add_box("KeyBoxDoorTrimT", (0.82, 0.032, 0.018), g2b(0.56, 1.85, -0.782), m["brass"], bevel=0.001)
-    b.add_box("KeyBoxDoorTrimB", (0.82, 0.032, 0.018), g2b(0.56, 1.27, -0.782), m["brass"], bevel=0.001)
+    # Warm Oak Rear Wainscot + Acoustic Walnut Slats + Cork Bulletin Board + Radio Speaker + Open Key Locker
+    b.add_box("RearWallOakWainscot", (2.90, 1.04, 0.024), g2b(0.0, 0.52, -0.89), m["wood_walnut"], bevel=0.002)
+    b.add_box("RearWallBrassRail", (2.90, 0.042, 0.034), g2b(0.0, 1.05, -0.885), m["brass"], bevel=0.002)
+    for asi in range(13):
+        asx = -0.24 + asi * 0.040
+        b.add_box(f"RearAcousticSlat_{asi}", (0.020, 1.10, 0.018), g2b(asx, 1.62, -0.892), m["wood_worn"], bevel=0.001)
+    # Cork board shifted left (X = -0.78) so SpeakGrille doesn't visually collide with it
+    b.add_box("CorkBoardFrame", (0.96, 0.68, 0.034), g2b(-0.78, 1.56, -0.89), m["wood_worn"], bevel=0.003)
+    b.add_box("CorkBoardSurface", (0.86, 0.58, 0.020), g2b(-0.78, 1.56, -0.876), m["cork_board"], bevel=0.001)
+    for mi, (mx_n, my_n, mw_n, mh_n, mrot_n, mmat_n) in enumerate((
+        (-1.02, 1.68, 0.20, 0.26, 4.0, "aged_paper"),
+        (-0.78, 1.70, 0.19, 0.23, -3.5, "aged_paper"),
+        (-0.54, 1.66, 0.21, 0.26, 2.5, "aged_paper"),
+        (-0.94, 1.39, 0.22, 0.17, -5.0, "alarm_red"),
+        (-0.62, 1.40, 0.24, 0.18, 3.0, "aged_paper"),
+    )):
+        b.add_box(f"PinnedMemo_{mi}", (mw_n, mh_n, 0.005), g2b(mx_n, my_n, -0.863), m[mmat_n], rot=rot_g2b(0.0, 0.0, mrot_n), bevel=0.001)
+        b.add_cyl(f"MemoPin_{mi}", 0.008, 0.008, g2b(mx_n, my_n + mh_n * 0.36, -0.858), m["alarm_red"] if mi % 2 == 0 else m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=10)
+    # Soviet Mayak Wall Radio Speaker (Репродуктор) at (-1.34, 1.72, -0.87)
+    b.add_box("RadioSpeakerCase", (0.22, 0.30, 0.085), g2b(-1.34, 1.72, -0.86), m["enamel_cream"], bevel=0.006)
+    b.add_box("RadioSpeakerGrille", (0.16, 0.18, 0.016), g2b(-1.34, 1.76, -0.816), m["bakelite"], bevel=0.002)
+    for rgi in range(5):
+        b.add_box(f"RadioSlot_{rgi}", (0.14, 0.010, 0.018), g2b(-1.34, 1.68 + rgi * 0.036, -0.812), m["brass"], bevel=0.001)
+    b.add_cyl("RadioTuningKnob", 0.018, 0.022, g2b(-1.34, 1.61, -0.812), m["bakelite"], rot=(math.pi * 0.5, 0.0, 0.0), verts=16)
+
+    # Rear Wall Key Locker Cabinet (ЯЩИК ДЛЯ КЛЮЧЕЙ) at X=+0.82 w/ open recessed interior & 8 visible keys!
+    b.add_box("KeyBoxBack", (0.78, 0.60, 0.024), g2b(0.82, 1.56, -0.88), m["bakelite"], bevel=0.001)
+    b.add_box("KeyBoxFrameT", (0.86, 0.055, 0.095), g2b(0.82, 1.875, -0.84), m["wood_walnut"], bevel=0.003)
+    b.add_box("KeyBoxFrameB", (0.86, 0.055, 0.095), g2b(0.82, 1.245, -0.84), m["wood_walnut"], bevel=0.003)
+    b.add_box("KeyBoxFrameL", (0.055, 0.58, 0.095), g2b(0.415, 1.56, -0.84), m["wood_walnut"], bevel=0.003)
+    b.add_box("KeyBoxFrameR", (0.055, 0.58, 0.095), g2b(1.225, 1.56, -0.84), m["wood_walnut"], bevel=0.003)
+    b.add_box("KeyBoxDoorTrimT", (0.82, 0.026, 0.018), g2b(0.82, 1.85, -0.788), m["brass"], bevel=0.001)
+    b.add_box("KeyBoxDoorTrimB", (0.82, 0.026, 0.018), g2b(0.82, 1.27, -0.788), m["brass"], bevel=0.001)
     for ki in range(8):
-        kx = 0.26 + (ki % 4) * 0.20
+        kx = 0.52 + (ki % 4) * 0.20
         ky = 1.68 if ki < 4 else 1.42
-        b.add_cyl(f"KeyHook_{ki}", 0.008, 0.032, g2b(kx, ky, -0.84), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=10)
-        b.add_box(f"KeyTag_{ki}", (0.026, 0.042, 0.006), g2b(kx, ky - 0.034, -0.825), m["brass"] if ki % 2 == 0 else m["alarm_red"], bevel=0.001)
-    b.add_box("BoothInteriorDome", (0.64, 0.08, 0.24), g2b(0.0, 2.20, 0.0), m["lamp_bulb"], bevel=0.003)
+        b.add_cyl(f"KeyHook_{ki}", 0.008, 0.036, g2b(kx, ky, -0.855), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=10)
+        b.add_box(f"KeyTag_{ki}", (0.032, 0.054, 0.008), g2b(kx, ky - 0.040, -0.836), m["brass"] if ki % 2 == 0 else m["alarm_red"], bevel=0.001)
+        b.add_cyl(f"KeyBlade_{ki}", 0.005, 0.050, g2b(kx + 0.014, ky - 0.045, -0.836), m["chrome_bezel"], verts=8)
+    # Recessed Louvered Interior Fixture (no blinding white slab)
+    b.add_box("BoothLightHousing", (0.74, 0.055, 0.26), g2b(0.0, 2.21, 0.0), m["cast_iron"], bevel=0.002)
+    b.add_box("BoothInteriorDome", (0.64, 0.025, 0.18), g2b(0.0, 2.19, 0.0), m["lamp_bulb"], bevel=0.002)
+    for lvi in range(4):
+        b.add_box(f"BoothLightLouver_{lvi}", (0.014, 0.038, 0.22), g2b(-0.24 + lvi * 0.16, 2.175, 0.0), m["cast_iron"], bevel=0.001)
     # Leather-spined Shift Logbook + Brass Pen Holder
     b.add_box("PassLogbookCover", (0.29, 0.024, 0.37), g2b(-0.24, 0.838, 0.46), m["vinyl_burgundy"], bevel=0.002)
     b.add_box("PassLogbookPages", (0.27, 0.018, 0.34), g2b(-0.235, 0.844, 0.46), m["aged_paper"], bevel=0.001)
@@ -639,12 +1266,13 @@ def build_soviet_turnstile():
         for bz in (-0.62, -0.22, 0.22, 0.62):
             b.add_hex_bolt(f"BaseAnchor_{int(bx*100)}_{int(bz*100)}", 0.012, 0.018, g2b(bx, 0.07, bz), m["brass"], rot=(0.0, 0.0, 0.0))
 
-    b.add_box("TurnstileBody", (0.30, 0.94, 1.04), g2b(0.0, 0.53, 0.0), m["enamel_cream"], bevel=0.006)
+    b.add_box("TurnstileBody", (0.30, 0.88, 1.04), g2b(0.0, 0.50, 0.0), m["enamel_cream"], bevel=0.012)
     for cz in (-0.52, 0.52):
-        b.add_cyl(f"EndBullnose_{int(cz*100)}", 0.15, 0.94, g2b(0.0, 0.53, cz), m["enamel_cream"], verts=24, bevel=0.004)
-        b.add_cyl(f"EndCap_{int(cz*100)}", 0.155, 0.055, g2b(0.0, 1.02, cz), m["chrome_bezel"], verts=24, bevel=0.003)
+        b.add_cyl(f"EndBullnose_{int(cz*100)}", 0.15, 0.88, g2b(0.0, 0.50, cz), m["enamel_cream"], verts=28, bevel=0.006)
+        b.add_turned_lathe(f"EndDomeCap_{int(cz*100)}", [(0.0, 0.065), (0.09, 0.060), (0.145, 0.032), (0.158, 0.0), (0.0, 0.0)], g2b(0.0, 0.94, cz), m["chrome_bezel"], segs=24)
 
-    b.add_box("TopStainlessDeck", (0.32, 0.055, 1.06), g2b(0.0, 1.02, 0.0), m["chrome_bezel"], bevel=0.004)
+    b.add_cyl("TopCowlBarrel", 0.158, 1.04, g2b(0.0, 0.94, 0.0), m["chrome_bezel"], rot=(math.pi * 0.5, 0.0, 0.0), verts=24)
+    b.add_box("TopStainlessDeck", (0.28, 0.045, 1.02), g2b(0.0, 0.99, 0.0), m["chrome_bezel"], bevel=0.008)
     # Recessed mechanical pass-counter window & 4 brass deck fasteners
     b.add_box("CounterBezelFrame", (0.14, 0.018, 0.22), g2b(0.0, 1.052, 0.0), m["bakelite"], bevel=0.002)
     b.add_box("CounterDialCard", (0.10, 0.012, 0.16), g2b(0.0, 1.055, 0.0), m["aged_paper"], bevel=0.001)
@@ -936,72 +1564,110 @@ def build_waiting_bench_set():
     b.add_cyl("FrontFrameBar", 0.016, 2.22, g2b(0.25, 0.35, 0.28), m["chrome_bezel"], rot=(0.0, math.pi * 0.5, 0.0), verts=14)
     b.add_cyl("RearFrameBar", 0.016, 2.22, g2b(0.25, 0.35, -0.28), m["chrome_bezel"], rot=(0.0, math.pi * 0.5, 0.0), verts=14)
 
-    # 3 Tufted Burgundy-Vinyl Bench Cushions + Backrests + Walnut End Armrests (X = -0.82..+0.82)
+    # 3 Soft Plush Tufted Burgundy-Leather Bench Cushions + Bowed Backrests + Curved Armrests
     for si, sx in enumerate((-0.56, 0.0, 0.56)):
-        b.add_box(f"SeatCushion_{si}", (0.52, 0.12, 0.58), g2b(sx, 0.44, 0.02), m["vinyl_burgundy"], bevel=0.012)
-        b.add_box(f"BackCushion_{si}", (0.52, 0.38, 0.11), g2b(sx, 0.68, -0.24), m["vinyl_burgundy"], rot=rot_g2b(-10.0, 0.0, 0.0), bevel=0.012)
-        for bx in (-0.14, 0.14):
-            b.add_sphere(f"SeatTuft_{si}_{int(bx*100)}", 0.012, g2b(sx + bx, 0.502, 0.02), m["brass"], segs=10, rings=8)
-            b.add_sphere(f"BackTuft_{si}_{int(bx*100)}", 0.012, g2b(sx + bx, 0.70, -0.18), m["brass"], segs=10, rings=8)
+        b.add_pillow_cushion(
+            f"SeatCushion_{si}",
+            (0.53, 0.135, 0.59),
+            g2b(sx, 0.445, 0.02),
+            m["vinyl_burgundy"],
+            bulge=0.026,
+            pinch_pts=((-0.13, 0.0), (0.13, 0.0)),
+        )
+        b.add_pillow_cushion(
+            f"BackCushion_{si}",
+            (0.53, 0.40, 0.125),
+            g2b(sx, 0.69, -0.24),
+            m["vinyl_burgundy"],
+            rot=rot_g2b(-11.0, 0.0, 0.0),
+            bulge=0.024,
+            pinch_pts=((-0.13, 0.0), (0.13, 0.0)),
+        )
+        for bx in (-0.13, 0.13):
+            b.add_sphere(f"SeatTuft_{si}_{int(bx*100)}", 0.011, g2b(sx + bx, 0.502, 0.02), m["brass"], segs=12, rings=8)
+            b.add_sphere(f"BackTuft_{si}_{int(bx*100)}", 0.011, g2b(sx + bx, 0.70, -0.178), m["brass"], segs=12, rings=8)
 
     for ax in (-0.84, 0.84):
-        b.add_box(f"ArmSupport_{int(ax*100)}", (0.04, 0.22, 0.50), g2b(ax, 0.52, 0.0), m["chrome_bezel"], bevel=0.002)
-        b.add_box(f"WalnutArmrest_{int(ax*100)}", (0.08, 0.045, 0.58), g2b(ax, 0.64, 0.02), m["wood_walnut"], bevel=0.006)
+        b.add_swept_tube(
+            f"ArmLoopTube_{int(ax*100)}",
+            [g2b(ax, 0.35, -0.28), g2b(ax, 0.61, -0.25), g2b(ax, 0.63, 0.02), g2b(ax, 0.60, 0.25), g2b(ax, 0.35, 0.28)],
+            0.016,
+            m["chrome_bezel"],
+            sides=12,
+        )
+        b.add_pillow_cushion(f"WalnutArmrest_{int(ax*100)}", (0.088, 0.048, 0.54), g2b(ax, 0.648, 0.01), m["wood_worn"], bulge=0.008)
     for ri in range(6):
         rx = -0.68 + ri * 0.272
-        b.add_box(f"BackSpinePost_{ri}", (0.028, 0.34, 0.022), g2b(rx, 0.54, -0.295), m["chrome_bezel"], bevel=0.002)
+        b.add_cyl(f"BackSpinePost_{ri}", 0.014, 0.36, g2b(rx, 0.54, -0.295), m["chrome_bezel"], rot=rot_g2b(-11.0, 0.0, 0.0), verts=12)
         b.add_hex_bolt(f"FrameScrew_{ri}", 0.007, 0.012, g2b(rx, 0.36, 0.295), m["brass"])
 
-    # Right Side Attached Walnut Coffee Table (X = +1.10) + Slatted Shelf + Pravda Masthead + Stepped Ashtray
-    b.add_box("SideTableTop", (0.52, 0.045, 0.62), g2b(1.10, 0.39, 0.0), m["wood_walnut"], bevel=0.004)
-    b.add_box("SideTableBrassEdge", (0.53, 0.018, 0.63), g2b(1.10, 0.365, 0.0), m["brass"], bevel=0.001)
+    # Right Side Attached Curved-Edge Walnut Coffee Table (X = +1.10) + Draped Pravda + Podstakannik Tea + Ashtray
+    b.add_pillow_cushion("SideTableTop", (0.54, 0.046, 0.64), g2b(1.10, 0.39, 0.0), m["wood_worn"], bulge=0.004)
+    b.add_box("SideTableBrassEdge", (0.51, 0.018, 0.61), g2b(1.10, 0.365, 0.0), m["brass"], bevel=0.002)
     for ms_i in range(4):
         ms_z = -0.18 + ms_i * 0.12
-        b.add_box(f"MagShelfSlat_{ms_i}", (0.46, 0.016, 0.065), g2b(1.10, 0.16, ms_z), m["wood_walnut"], bevel=0.002)
+        b.add_box(f"MagShelfSlat_{ms_i}", (0.46, 0.016, 0.065), g2b(1.10, 0.16, ms_z), m["wood_worn"], bevel=0.002)
     for mb_z in (-0.23, 0.23):
         b.add_cyl(f"MagShelfBar_{int(mb_z*100)}", 0.010, 0.48, g2b(1.10, 0.155, mb_z), m["brass"], rot=(0.0, math.pi * 0.5, 0.0), verts=10)
-    b.add_box("PravdaStackBottom", (0.28, 0.016, 0.34), g2b(1.06, 0.422, 0.06), m["aged_paper"], rot=rot_g2b(0.0, 8.0, 0.0), bevel=0.002)
-    b.add_box("PravdaStackTop", (0.27, 0.014, 0.33), g2b(1.08, 0.438, 0.04), m["aged_paper"], rot=rot_g2b(0.0, -14.0, 0.0), bevel=0.002)
-    b.add_box("PravdaMastheadRed", (0.22, 0.006, 0.042), g2b(1.06, 0.447, -0.07), m["alarm_red"], rot=rot_g2b(0.0, -14.0, 0.0), bevel=0.001)
-    b.add_box("PravdaFoldRidge", (0.012, 0.010, 0.32), g2b(1.08, 0.446, 0.04), m["aged_paper"], rot=rot_g2b(0.0, -14.0, 0.0), bevel=0.001)
-    b.add_cyl("AshtrayBase", 0.068, 0.018, g2b(1.14, 0.422, -0.18), m["bakelite"], verts=20, bevel=0.002)
-    b.add_cyl("AshtrayRim", 0.062, 0.018, g2b(1.14, 0.438, -0.18), m["bakelite"], verts=20, bevel=0.002)
-    b.add_cyl("AshtrayBrassBowl", 0.046, 0.010, g2b(1.14, 0.444, -0.18), m["brass"], verts=18)
-    for ni in range(4):
-        na = ni * math.pi * 0.5
-        b.add_box(f"AshtrayNotch_{ni}", (0.012, 0.012, 0.022), g2b(1.14 + math.cos(na) * 0.056, 0.449, -0.18 + math.sin(na) * 0.056), m["brass"], rot=rot_g2b(0.0, -math.degrees(na), 0.0), bevel=0.001)
+    b.add_draped_cloth("PravdaOpenSheet", 0.32, 0.28, 0.008, g2b(1.06, 0.422, 0.05), m["aged_paper"], rot=rot_g2b(90.0, -12.0, 0.0), folds=2.0, wave_amp=0.008, nx=14, nz=8)
+    b.add_box("PravdaMastheadRed", (0.22, 0.006, 0.038), g2b(1.05, 0.432, -0.055), m["alarm_red"], rot=rot_g2b(0.0, -12.0, 0.0), bevel=0.001)
+    # Turned Bakelite & Brass Ashtray + 2 Cigarettes
+    b.add_turned_lathe(
+        "AshtrayLathe",
+        [(0.0, 0.0), (0.070, 0.0), (0.066, 0.026), (0.054, 0.030), (0.048, 0.012), (0.0, 0.012)],
+        g2b(1.18, 0.413, -0.18),
+        m["bakelite"],
+        segs=24,
+    )
+    b.add_cyl("AshtrayBrassBowl", 0.047, 0.008, g2b(1.18, 0.427, -0.18), m["brass"], verts=20)
+    for ci_g, (cx_g, cz_g, cry) in enumerate(((1.16, -0.16, 26.0), (1.20, -0.19, -42.0))):
+        b.add_cyl(f"CigaretteStub_{ci_g}", 0.0042, 0.058, g2b(cx_g, 0.436, cz_g), m["aged_paper"], rot=rot_g2b(82.0, cry, 0.0), verts=10)
+    # Soviet Podstakannik Tea Glass on Saucer
+    b.add_turned_lathe("TeaSaucer", [(0.0, 0.0), (0.058, 0.0), (0.068, 0.010), (0.042, 0.006), (0.0, 0.006)], g2b(1.22, 0.413, 0.16), m["ceramic_white"], segs=20)
+    b.add_turned_lathe("TeaHolderBrass", [(0.0, 0.006), (0.034, 0.006), (0.038, 0.062), (0.034, 0.062), (0.030, 0.014), (0.0, 0.014)], g2b(1.22, 0.413, 0.16), m["brass"], segs=20)
+    b.add_cyl("TeaGlassCore", 0.032, 0.095, g2b(1.22, 0.468, 0.16), m["glass_window"], verts=16)
 
-    # Left Side Brass-Banded Terrazzo Planter Box (-1.18) + Soil + Sculpted 2-Segment Sansevieria Blades
-    b.add_box("PlanterBase", (0.56, 0.46, 0.56), g2b(-1.18, 0.23, 0.0), m["terrazzo_stone"], bevel=0.005)
-    b.add_box("PlanterBrassBand", (0.57, 0.045, 0.57), g2b(-1.18, 0.41, 0.0), m["brass"], bevel=0.002)
-    b.add_box("PlanterFootTrim", (0.58, 0.04, 0.58), g2b(-1.18, 0.02, 0.0), m["cast_iron"], bevel=0.002)
-    b.add_box("PlanterSoil", (0.48, 0.04, 0.48), g2b(-1.18, 0.445, 0.0), m["bakelite"], bevel=0.002)
-    for bi in range(4):
-        bx = -1.36 + bi * 0.12
-        b.add_hex_bolt(f"PlanterBandBolt_{bi}", 0.007, 0.012, g2b(bx, 0.41, 0.288), m["brass"])
-    for li in range(22):
-        ang = 2.0 * math.pi * li / 22.0
-        r = 0.04 + (li % 4) * 0.045
-        lh = 0.26 + (li % 5) * 0.055
+    # Left Side Turned Terrazzo & Brass Urn Planter (-1.18) w/ Mounded Soil & Organic Arched Leaves
+    b.add_turned_lathe(
+        "PlanterUrnPot",
+        [
+            (0.0, 0.0), (0.20, 0.0), (0.21, 0.035), (0.19, 0.05),
+            (0.24, 0.24), (0.26, 0.42), (0.285, 0.445), (0.285, 0.48),
+            (0.245, 0.48), (0.235, 0.42), (0.0, 0.42),
+        ],
+        g2b(-1.18, 0.0, 0.0),
+        m["terrazzo_stone"],
+        segs=28,
+    )
+    b.add_torus("PlanterBrassBandRing", 0.265, 0.014, g2b(-1.18, 0.415, 0.0), m["brass"], major_segs=28, minor_segs=10)
+    b.add_turned_lathe(
+        "PlanterSoilMound",
+        [(0.0, 0.455), (0.12, 0.450), (0.235, 0.430), (0.235, 0.415), (0.0, 0.415)],
+        g2b(-1.18, 0.0, 0.0),
+        m["soil_dirt"],
+        segs=22,
+    )
+    for li in range(18):
+        ang = 2.0 * math.pi * li / 18.0 + (li % 3) * 0.14
+        r = 0.03 + (li % 4) * 0.040
+        lh = 0.34 + (li % 5) * 0.065
+        lw = 0.072 + (li % 3) * 0.014
         lx = -1.18 + math.cos(ang) * r
         lz = math.sin(ang) * r
-        yaw_deg = -math.degrees(ang) + 90.0
-        tilt_z = (li % 3 - 1) * 7.0
-        b.add_box(
-            f"PlantLeafBase_{li}",
-            (0.050, lh * 0.62, 0.012),
-            g2b(lx, 0.46 + lh * 0.28, lz),
+        yaw_deg = math.degrees(ang) + 90.0
+        pitch_deg = -(58.0 - (li % 4) * 9.0)
+        arch_d = 0.14 + (li % 3) * 0.050
+        twist_d = ((li % 2) * 2 - 1) * (10.0 + (li % 4) * 4.0)
+        b.add_curved_leaf(
+            f"PlantOrganicLeaf_{li}",
+            lh,
+            lw,
+            arch_d,
+            0.014,
+            twist_d,
+            g2b(lx, 0.44, lz),
             m["plant_foliage"],
-            rot=rot_g2b(8.0, yaw_deg, tilt_z),
-            bevel=0.002,
-        )
-        b.add_box(
-            f"PlantLeafTip_{li}",
-            (0.036, lh * 0.48, 0.009),
-            g2b(lx + math.cos(ang) * 0.024, 0.46 + lh * 0.72, lz + math.sin(ang) * 0.024),
-            m["plant_foliage"],
-            rot=rot_g2b(20.0, yaw_deg, tilt_z * 1.3),
-            bevel=0.002,
+            rot=rot_g2b(pitch_deg, yaw_deg, 0.0),
         )
 
     return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_waiting_bench_set.glb"), "BenchSet", cube_size=0.45)
@@ -1167,64 +1833,83 @@ def build_walnut_archway_frame():
 
 # ==============================================================================
 # 8. lobby_architectural_column.glb
-#    Fluted Lobby Column w/ Walnut Wainscot, Brass Belt & Dual Opal Wall Sconces
+#    True Round Classical-Modernist Fluted Soviet Lobby Column w/ Entasis & Sconces
 #    (0.68W x 4.10H x 0.68D, ground Y=0.0, ceiling Y=4.10m)
 # ==============================================================================
 def build_architectural_column():
     b = CADBuilder("LobbyArchitecturalColumn")
     m = lobby_mats(b)
 
-    # Terrazzo Plinth + Brass Mop Collar + 8 Anchor Bolts
-    b.add_box("ColPlinthTerrazzo", (0.68, 0.16, 0.68), g2b(0.0, 0.08, 0.0), m["terrazzo_stone"], bevel=0.004)
-    b.add_box("ColMopCollarBrass", (0.69, 0.045, 0.69), g2b(0.0, 0.18, 0.0), m["brass"], bevel=0.002)
-    for bx in (-0.28, 0.28):
-        for bz in (-0.28, 0.28):
-            b.add_hex_bolt(f"ColFootBolt_{int(bx*100)}_{int(bz*100)}", 0.009, 0.014, g2b(bx, 0.165, bz), m["cast_iron"], rot=(0.0, 0.0, 0.0))
+    # Stepped Octagonal Terrazzo Plinth + Turned Brass Torus Base + 8 Anchor Bolts
+    b.add_cyl("ColPlinthOctagon", 0.37, 0.14, g2b(0.0, 0.07, 0.0), m["terrazzo_stone"], verts=8, bevel=0.006)
+    b.add_turned_lathe(
+        "ColBaseMolding",
+        [(0.0, 0.14), (0.355, 0.14), (0.365, 0.17), (0.335, 0.20), (0.310, 0.22), (0.0, 0.22)],
+        g2b(0.0, 0.0, 0.0),
+        m["brass"],
+        segs=32,
+    )
+    for bi in range(8):
+        ang = 2.0 * math.pi * bi / 8.0 + math.pi / 8.0
+        b.add_hex_bolt(f"ColFootBolt_{bi}", 0.009, 0.014, g2b(math.cos(ang) * 0.325, 0.148, math.sin(ang) * 0.325), m["cast_iron"], rot=(0.0, 0.0, 0.0))
 
-    # Walnut Wainscot Lower Wrap (Y=0.20..1.46m) + Recessed Moldings & Corner Rosettes + Brass Belt
-    b.add_box("ColWalnutCore", (0.60, 1.26, 0.60), g2b(0.0, 0.83, 0.0), m["wood_walnut"], bevel=0.004)
-    for f_idx, (fx, fz, ry_d) in enumerate(((0.0, 0.305, 0.0), (0.0, -0.305, 180.0), (0.305, 0.0, 90.0), (-0.305, 0.0, -90.0))):
-        rot_v = rot_g2b(0.0, ry_d, 0.0)
-        off_x = math.sin(math.radians(ry_d))
-        off_z = math.cos(math.radians(ry_d))
-        b.add_box(f"WainscotRailT_{f_idx}", (0.48, 0.045, 0.022), g2b(fx + off_x * 0.005, 1.32, fz + off_z * 0.005), m["brass"], rot=rot_v, bevel=0.002)
-        b.add_box(f"WainscotRailB_{f_idx}", (0.48, 0.045, 0.022), g2b(fx + off_x * 0.005, 0.34, fz + off_z * 0.005), m["brass"], rot=rot_v, bevel=0.002)
-        b.add_box(f"WainscotCenterRib_{f_idx}", (0.055, 0.90, 0.020), g2b(fx + off_x * 0.005, 0.83, fz + off_z * 0.005), m["wood_walnut"], rot=rot_v, bevel=0.002)
-        for rx_s in (-0.21, 0.21):
-            for ry_s in (0.34, 1.32):
-                b.add_hex_bolt(f"WainscotStud_{f_idx}_{int(rx_s*100)}_{int(ry_s*100)}", 0.007, 0.012, g2b(fx + off_z * rx_s, ry_s, fz - off_x * rx_s), m["brass"], rot=rot_v)
-    b.add_box("ColBrassBeltMain", (0.64, 0.06, 0.64), g2b(0.0, 1.49, 0.0), m["brass"], bevel=0.003)
-    b.add_box("ColBrassBeltLip", (0.66, 0.025, 0.66), g2b(0.0, 1.535, 0.0), m["brass"], bevel=0.002)
+    # Circular Walnut Pedestal Drum (Y = 0.22..1.48m) w/ 12 Vertical Brass Trim Ribs & Turned Waist
+    b.add_cyl("ColWalnutDrum", 0.295, 1.26, g2b(0.0, 0.85, 0.0), m["wood_walnut"], verts=32, bevel=0.004)
+    for ri in range(12):
+        ang = 2.0 * math.pi * ri / 12.0
+        ca, sa = math.cos(ang), math.sin(ang)
+        b.add_cyl(f"DrumBrassRib_{ri}", 0.010, 1.06, g2b(ca * 0.296, 0.85, sa * 0.296), m["brass"], verts=10)
+        b.add_hex_bolt(f"DrumLowerStud_{ri}", 0.006, 0.010, g2b(ca * 0.302, 0.28, sa * 0.302), m["brass"], rot=(0.0, -ang + math.pi * 0.5, 0.0))
+        b.add_hex_bolt(f"DrumUpperStud_{ri}", 0.006, 0.010, g2b(ca * 0.302, 1.42, sa * 0.302), m["brass"], rot=(0.0, -ang + math.pi * 0.5, 0.0))
+    b.add_turned_lathe(
+        "ColBrassWaistBelt",
+        [(0.0, 1.46), (0.312, 1.46), (0.330, 1.495), (0.320, 1.53), (0.286, 1.555), (0.0, 1.555)],
+        g2b(0.0, 0.0, 0.0),
+        m["brass"],
+        segs=32,
+    )
 
-    # Fluted Cream/Terrazzo Shaft (Y=1.54..3.84m) + 4 Corner Brass Vertical Beads + Capital Crown
-    b.add_box("ColUpperShaft", (0.56, 2.30, 0.56), g2b(0.0, 2.69, 0.0), m["enamel_cream"], bevel=0.004)
-    for cx_b in (-0.275, 0.275):
-        for cz_b in (-0.275, 0.275):
-            b.add_cyl(f"ColCornerBead_{int(cx_b*100)}_{int(cz_b*100)}", 0.020, 2.30, g2b(cx_b, 2.69, cz_b), m["brass"], verts=14)
-    for f_idx, (fx, fz, ry_d) in enumerate(((0.0, 0.285, 0.0), (0.0, -0.285, 180.0), (0.285, 0.0, 90.0), (-0.285, 0.0, -90.0))):
-        rot_v = rot_g2b(0.0, ry_d, 0.0)
-        for fi in (-0.14, 0.0, 0.14):
-            off_x = math.cos(math.radians(ry_d)) * fi
-            off_z = -math.sin(math.radians(ry_d)) * fi
-            b.add_box(f"ShaftFlute_{f_idx}_{int(fi*100)}", (0.036, 2.12, 0.018), g2b(fx + off_x, 2.68, fz + off_z), m["terrazzo_stone"], rot=rot_v, bevel=0.002)
+    # True Round 16-Flute Tapered Marble Shaft with Classical Entasis (Y = 1.55..3.82m)
+    b.add_fluted_column_shaft(
+        "ColFlutedMarbleShaft",
+        r_bot=0.275,
+        r_top=0.242,
+        height=2.27,
+        loc=g2b(0.0, 1.55, 0.0),
+        mat=m["terrazzo_stone"],
+        flutes=16,
+        flute_depth=0.014,
+        v_segs=8,
+    )
+    b.add_torus("ColShaftLowerRing", 0.276, 0.012, g2b(0.0, 1.58, 0.0), m["brass"], major_segs=32, minor_segs=8)
+    b.add_torus("ColShaftNeckRing", 0.246, 0.013, g2b(0.0, 3.80, 0.0), m["brass"], major_segs=32, minor_segs=8)
+    for fi in range(16):
+        ang = 2.0 * math.pi * fi / 16.0
+        ca, sa = math.cos(ang), math.sin(ang)
+        b.add_sphere(f"ShaftLowerBead_{fi}", 0.008, g2b(ca * 0.282, 1.58, sa * 0.282), m["brass"], segs=8, rings=6)
+        b.add_sphere(f"ShaftNeckBead_{fi}", 0.008, g2b(ca * 0.252, 3.80, sa * 0.252), m["brass"], segs=8, rings=6)
 
-    # Opposing Twin Brass & Opal-Glass Institutional Wall Sconces (±Z faces at Y=2.55m)
+    # Opposing Twin Brass & Sculpted Tulip Opal-Glass Institutional Wall Sconces (±Z faces at Y=2.55m)
+    b.add_torus("ColSconceBand", 0.268, 0.012, g2b(0.0, 2.55, 0.0), m["brass"], major_segs=32, minor_segs=8)
     for sz in (-1.0, 1.0):
-        b.add_cyl(f"SconcePlate_{int(sz)}", 0.075, 0.022, g2b(0.0, 2.55, sz * 0.295), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=20)
-        b.add_swept_tube(f"SconceArm_{int(sz)}", [g2b(0.0, 2.55, sz * 0.305), g2b(0.0, 2.58, sz * 0.39), g2b(0.0, 2.66, sz * 0.43)], 0.011, m["brass"], sides=10)
-        b.add_cyl(f"SconceCup_{int(sz)}", 0.036, 0.032, g2b(0.0, 2.68, sz * 0.43), m["brass"], verts=16)
-        b.add_sphere(f"SconceOpalGlobe_{int(sz)}", 0.078, g2b(0.0, 2.755, sz * 0.43), m["lamp_bulb"], segs=20, rings=12)
-        b.add_sphere(f"SconceTopFinial_{int(sz)}", 0.016, g2b(0.0, 2.842, sz * 0.43), m["brass"], segs=12, rings=8)
+        b.add_turned_lathe(f"SconcePlate_{int(sz)}", [(0.0, 0.0), (0.078, 0.0), (0.068, 0.016), (0.032, 0.026), (0.0, 0.026)], g2b(0.0, 2.55, sz * 0.258), m["brass"], rot=(sz * math.pi * 0.5, 0.0, 0.0), segs=22)
+        b.add_swept_tube(f"SconceArm_{int(sz)}", [g2b(0.0, 2.55, sz * 0.278), g2b(0.0, 2.57, sz * 0.37), g2b(0.0, 2.66, sz * 0.42)], 0.011, m["brass"], sides=12)
+        b.add_cyl(f"SconceSocketCup_{int(sz)}", 0.036, 0.032, g2b(0.0, 2.66, sz * 0.42), m["brass"], verts=16)
+        b.add_turned_lathe(f"SconceTulipShade_{int(sz)}", [(0.0, 0.0), (0.032, 0.0), (0.048, 0.035), (0.088, 0.095), (0.074, 0.155), (0.042, 0.185), (0.0, 0.188)], g2b(0.0, 2.67, sz * 0.42), m["lamp_bulb"], segs=22)
+        b.add_sphere(f"SconceTopFinial_{int(sz)}", 0.016, g2b(0.0, 2.866, sz * 0.42), m["brass"], segs=12, rings=8)
 
-    # Stepped Coffered Capital Crown (Y=3.84..4.10m)
-    b.add_box("ColNeckBrass", (0.62, 0.045, 0.62), g2b(0.0, 3.86, 0.0), m["brass"], bevel=0.002)
-    b.add_box("ColCapMid", (0.64, 0.14, 0.64), g2b(0.0, 3.95, 0.0), m["terrazzo_stone"], bevel=0.004)
-    b.add_box("ColCapTop", (0.68, 0.08, 0.68), g2b(0.0, 4.06, 0.0), m["brass"], bevel=0.003)
-    for di in range(4):
-        dx = -0.21 + di * 0.14
-        for sz in (-0.33, 0.33):
-            b.add_box(f"ColCapDentilZ_{di}_{int(sz*100)}", (0.045, 0.04, 0.025), g2b(dx, 3.99, sz), m["brass"], bevel=0.001)
-            b.add_box(f"ColCapDentilX_{di}_{int(sz*100)}", (0.025, 0.04, 0.045), g2b(sz, 3.99, dx), m["brass"], bevel=0.001)
+    # Lathe-Turned Circular Echinus Capital + Octagonal Abacus Crown (Y = 3.81..4.10m)
+    b.add_turned_lathe(
+        "ColCapitalBell",
+        [(0.0, 3.81), (0.250, 3.81), (0.278, 3.87), (0.318, 3.94), (0.340, 3.99), (0.0, 3.99)],
+        g2b(0.0, 0.0, 0.0),
+        m["terrazzo_stone"],
+        segs=32,
+    )
+    b.add_cyl("ColCapAbacus", 0.365, 0.095, g2b(0.0, 4.045, 0.0), m["brass"], verts=8, bevel=0.005)
+    for di in range(12):
+        da = 2.0 * math.pi * di / 12.0
+        b.add_box(f"ColCapDentil_{di}", (0.042, 0.036, 0.024), g2b(math.cos(da) * 0.335, 3.98, math.sin(da) * 0.335), m["brass"], rot=rot_g2b(0.0, -math.degrees(da) + 90.0, 0.0), bevel=0.001)
 
     return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_architectural_column.glb"), "ArchColumn", cube_size=0.45)
 
@@ -1478,13 +2163,10 @@ def build_ceremonial_banner_stand():
         b.add_cone(f"CordTasselCone_{int(ex_c*1000)}", 0.012, 0.028, 0.065, g2b(ex_c * 0.92, 1.52, 0.085), m["brass"], verts=14)
         b.add_sphere(f"CordTasselKnot_{int(ex_c*1000)}", 0.016, g2b(ex_c * 0.92, 1.555, 0.085), m["brass"], segs=12, rings=8)
 
-    # Draped Multi-Strip Rippled Crimson Ceremonial Banner + Gold Trim + 15 Bottom Tassels + Front Crest
-    for pi in range(9):
-        px = -0.34 + pi * 0.085
-        wave_z = 0.082 + math.sin(pi * 0.85) * 0.018
-        b.add_box(f"BannerPleat_{pi}", (0.092, 1.58, 0.016), g2b(px, 1.70, wave_z), m["alarm_red"] if pi % 2 == 0 else m["vinyl_burgundy"], bevel=0.002)
-    b.add_box("BannerTopGoldTrim", (0.78, 0.036, 0.026), g2b(0.0, 2.48, 0.085), m["brass"], bevel=0.002)
-    b.add_box("BannerBotGoldTrim", (0.78, 0.042, 0.026), g2b(0.0, 0.91, 0.085), m["brass"], bevel=0.002)
+    # Continuous Sculpted Rippled Crimson Velvet Banner Cloth + Gold Trim + Bottom Tassels + Front Crest
+    b.add_draped_cloth("BannerVelvetCloth", 0.76, 1.58, 0.012, g2b(0.0, 1.70, 0.085), m["velvet_crimson"], folds=5.5, wave_amp=0.022, nx=28, nz=14)
+    b.add_box("BannerTopGoldTrim", (0.78, 0.036, 0.028), g2b(0.0, 2.48, 0.085), m["brass"], bevel=0.002)
+    b.add_box("BannerBotGoldTrim", (0.78, 0.042, 0.028), g2b(0.0, 0.91, 0.085), m["brass"], bevel=0.002)
     for bi_t in range(10):
         bx_t = -0.34 + bi_t * 0.0755
         b.add_hex_bolt(f"BannerTopStud_{bi_t}", 0.006, 0.012, g2b(bx_t, 2.48, 0.100), m["brass"])
@@ -1493,15 +2175,15 @@ def build_ceremonial_banner_stand():
         b.add_box(f"BannerSidePiping_{int(sx*1000)}", (0.024, 1.60, 0.024), g2b(sx, 1.70, 0.085), m["brass"], bevel=0.002)
     for ti in range(15):
         tx = -0.35 + ti * 0.050
-        tz = 0.085 + math.sin(ti * 0.55) * 0.012
+        tz = 0.085 + math.sin(ti * 0.55) * 0.014
         b.add_cyl(f"BannerFringe_{ti}", 0.009, 0.085, g2b(tx, 0.845, tz), m["brass"], verts=10)
     # Embossed Soviet Emblem Medallion centered on Banner front
-    b.add_torus("BannerCrestOuterRing", 0.14, 0.012, g2b(0.0, 1.82, 0.108), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=28, minor_segs=8)
-    b.add_cyl("BannerCrestDisc", 0.115, 0.014, g2b(0.0, 1.82, 0.104), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=24)
-    b.add_cyl("BannerCrestRedCore", 0.088, 0.018, g2b(0.0, 1.82, 0.107), m["alarm_red"], rot=(math.pi * 0.5, 0.0, 0.0), verts=22)
+    b.add_torus("BannerCrestOuterRing", 0.14, 0.012, g2b(0.0, 1.82, 0.118), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), major_segs=28, minor_segs=8)
+    b.add_cyl("BannerCrestDisc", 0.115, 0.014, g2b(0.0, 1.82, 0.114), m["brass"], rot=(math.pi * 0.5, 0.0, 0.0), verts=24)
+    b.add_cyl("BannerCrestRedCore", 0.088, 0.018, g2b(0.0, 1.82, 0.117), m["alarm_red"], rot=(math.pi * 0.5, 0.0, 0.0), verts=22)
     for ai in range(5):
         ang_b = 90.0 + ai * 72.0
-        b.add_box(f"BannerCrestStar_{ai}", (0.022, 0.068, 0.014), g2b(math.cos(math.radians(ang_b)) * 0.030, 1.82 + math.sin(math.radians(ang_b)) * 0.030, 0.116), m["brass"], rot=rot_g2b(0.0, 0.0, ang_b - 90.0), bevel=0.001)
+        b.add_box(f"BannerCrestStar_{ai}", (0.022, 0.068, 0.014), g2b(math.cos(math.radians(ang_b)) * 0.030, 1.82 + math.sin(math.radians(ang_b)) * 0.030, 0.126), m["brass"], rot=rot_g2b(0.0, 0.0, ang_b - 90.0), bevel=0.001)
 
     return b.finalize_and_export(os.path.join(OUT_DIR, "lobby_ceremonial_banner_stand.glb"), "BannerStand", cube_size=0.45)
 

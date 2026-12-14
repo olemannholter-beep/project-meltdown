@@ -81,6 +81,7 @@ var _qa_batch6_shots: bool = false
 var _qa_server_room_shots: bool = false
 var _qa_control_room_shots: bool = false
 var _qa_lobby_shots: bool = false
+var _qa_lobby_test: bool = false
 var _qa_stairwell_test: bool = false
 var _qa_exterior_m2_shots: bool = false
 var _qa_exterior_m3_shots: bool = false
@@ -156,6 +157,7 @@ func _ready() -> void:
 	_qa_server_room_shots = user_args.has("--qa-server-room-shots") or sys_args.has("--qa-server-room-shots")
 	_qa_control_room_shots = user_args.has("--qa-control-room-shots") or sys_args.has("--qa-control-room-shots")
 	_qa_lobby_shots = user_args.has("--qa-lobby-shots") or sys_args.has("--qa-lobby-shots")
+	_qa_lobby_test = user_args.has("--qa-lobby-test") or sys_args.has("--qa-lobby-test")
 	_qa_stairwell_test = user_args.has("--qa-stairwell-test") or sys_args.has("--qa-stairwell-test")
 	_qa_exterior_m2_shots = user_args.has("--qa-exterior-m2-shots") or sys_args.has("--qa-exterior-m2-shots")
 	_qa_exterior_m3_shots = user_args.has("--qa-exterior-m3-shots") or sys_args.has("--qa-exterior-m3-shots")
@@ -172,7 +174,7 @@ func _ready() -> void:
 	_qa_taiga_phase4_shots = user_args.has("--qa-taiga-phase4-shots") or sys_args.has("--qa-taiga-phase4-shots")
 	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots or _qa_outer_district_shots or _qa_valley_tunnel_shots or _qa_easter_egg_shots or _qa_taiga_phase3_shots or _qa_taiga_phase4_shots:
 		_qa_mode = true
-	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lada_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _trailer_mode:
+	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lobby_test or _qa_lada_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _trailer_mode:
 		GameState.qa_smoke_mode = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
@@ -236,6 +238,10 @@ func _ready() -> void:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
 		call_deferred("_run_qa_stairwell_test")
+	elif _qa_lobby_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_lobby_test")
 	elif _qa_lada_test:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
@@ -2001,31 +2007,44 @@ func _update_floor_culling() -> void:
 		if lnode != null and lnode.has_method("get_west_door_open_frac"):
 			lobby_doors_open = float(lnode.call("get_west_door_open_frac")) > 0.01
 
+	var show_ext: bool = in_exterior
+	var cam_fwd_ext: Vector3 = -active_cam.global_transform.basis.z
 	if is_instance_valid(exterior_compound):
-		var show_ext: bool = in_exterior or (cam_floor == 1 and (cam_pos.x < -3.5 or lobby_doors_open))
+		if not show_ext and cam_floor == 1:
+			var to_portal: Vector3 = Vector3(-14.70, 6.40, -40.00) - cam_pos
+			var dist_p: float = to_portal.length()
+			var portal_in_view: bool = (dist_p < 3.2) or (cam_fwd_ext.dot(to_portal / maxf(dist_p, 0.001)) > 0.45)
+			show_ext = portal_in_view or (lobby_doors_open and cam_fwd_ext.x < 0.25)
 		if exterior_compound.visible != show_ext:
 			exterior_compound.visible = show_ext
+		if show_ext:
+			exterior_compound.set_indoor_vista_mode(not in_exterior and cam_floor == 1)
 
 	# Cull interior Lobby/Elevator/Stairwell meshes when far outdoors (past front entrance plaza)
 	# so looking East across the valley toward the Power Plant doesn't render thousands of invisible indoor props!
 	var show_indoor_core: bool = (not in_exterior) or (cam_pos.x > -62.0 and absf(cam_pos.z + 40.0) < 58.0)
 	if is_instance_valid(elevator) and elevator.visible != show_indoor_core:
 		elevator.visible = show_indoor_core
-	if is_instance_valid(stairwell) and stairwell.visible != show_indoor_core:
-		stairwell.visible = show_indoor_core
+	var show_stairwell: bool = show_indoor_core
+	if show_stairwell and not in_exterior and cam_floor == 1 and is_instance_valid(stairwell):
+		if cam_pos.x < -2.10 and cam_pos.z > (-42.10 + (cam_pos.x + 1.60) * 1.916):
+			if stairwell.get_door_open_frac(1) <= 0.01:
+				show_stairwell = false
+	if is_instance_valid(stairwell) and stairwell.visible != show_stairwell:
+		stairwell.visible = show_stairwell
 
-	_update_exterior_atmosphere(get_process_delta_time(), active_cam, in_exterior, lobby_doors_open, cam_floor)
+	_update_exterior_atmosphere(get_process_delta_time(), active_cam, in_exterior, lobby_doors_open, cam_floor, show_ext, cam_fwd_ext)
 
 	var elev_going_b1: bool = elevator != null and elevator.get_state_name() == "MOVING" and elevator.get_target_floor() == 0
 	var cam_fwd: Vector3 = -active_cam.global_transform.basis.z
 	_apply_b1_zone_visibility(cam_floor, cam_pos, cam_fwd, elev_going_b1)
 
 
-func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior: bool, lobby_doors_open: bool, cam_floor: int) -> void:
+func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior: bool, lobby_doors_open: bool, cam_floor: int, show_ext: bool = false, cam_fwd_ext: Vector3 = Vector3.LEFT) -> void:
 	var target_blend: float = 0.0
 	if in_exterior:
 		target_blend = 1.0
-	elif cam_floor == 1 and lobby_doors_open and active_cam.global_position.x < -8.0:
+	elif cam_floor == 1 and lobby_doors_open and show_ext and (active_cam.global_position.x < -12.5 or (active_cam.global_position.x < -8.0 and cam_fwd_ext.x < -0.25)):
 		target_blend = 0.65
 
 	if _qa_mode or _trailer_mode:
@@ -2049,7 +2068,7 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 			env.ambient_light_sky_contribution = lerpf(0.0, 0.78, b)
 			# Enforce native 4K 60+ FPS Forward+ budget outdoors: disable heavy indoor SSIL, SSR & SSAO
 			# on open matte snow/taiga (all outdoor Poly Haven PBR & flora shaders carry baked ARM AO!)
-			env.ssil_enabled = b < 0.45
+			env.ssil_enabled = (cam_floor == 0 and b < 0.45)
 			env.ssr_enabled = b < 0.55
 			env.ssao_enabled = b < 0.45
 			env.volumetric_fog_length = lerpf(42.0, 210.0, b)
@@ -2072,10 +2091,16 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 			exterior_moon_sun.visible = b > 0.02
 			exterior_moon_sun.light_color = Color("#94bce3")
 			exterior_moon_sun.light_energy = lerpf(0.0, 1.38, b)
-			exterior_moon_sun.shadow_enabled = b > 0.15
+			exterior_moon_sun.shadow_enabled = in_exterior and b > 0.15
 			exterior_moon_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			exterior_moon_sun.shadow_opacity = 0.58
 			exterior_moon_sun.shadow_blur = 2.4
+
+	if world_env != null and world_env.environment != null:
+		var env_rt: Environment = world_env.environment
+		var want_ssil_rt: bool = (cam_floor == 0 and b < 0.45)
+		if env_rt.ssil_enabled != want_ssil_rt:
+			env_rt.ssil_enabled = want_ssil_rt
 
 	var is_alert_sky: bool = GameState.is_redline() or GameState.get_alert_level() >= Sector84Types.AlertLevel.REDLINE
 	var rl_i: int = 1 if is_alert_sky else 0
@@ -2328,6 +2353,22 @@ func _run_qa_stairwell_test() -> void:
 		print("[QA-STAIRWELL-TEST] ALL PASSED")
 	else:
 		print("[QA-STAIRWELL-TEST] FAILED count=", failures.size(), " details=", failures)
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
+
+
+func _run_qa_lobby_test() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var qa_script: GDScript = load("res://modules/lobby/qa_lobby_test.gd") as GDScript
+	var raw_res: Variant = await qa_script.call("run_all", elevator, operator_player, get_tree()) if qa_script != null else {"passed": false, "failures": ["missing_qa_lobby_test"]}
+	var res: Dictionary = raw_res as Dictionary if raw_res is Dictionary else {"passed": false, "failures": ["invalid_qa_lobby_test_result"]}
+	var passed: bool = bool(res.get("passed", false))
+	var failures: Array = res.get("failures", []) as Array
+	if passed:
+		print("[QA-LOBBY-TEST] ALL PASSED")
+	else:
+		print("[QA-LOBBY-TEST] FAILED count=", failures.size(), " details=", failures)
 	await get_tree().process_frame
 	get_tree().quit(0 if passed else 1)
 
@@ -3646,6 +3687,8 @@ func _configure_qa_control_room_shots() -> void:
 
 
 func _configure_qa_lobby_shots() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_qa_shots = [
 		{
 			"file": "res://.qa_shots/lobby_01_vestibule_elevator_entry.png",
@@ -3656,7 +3699,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_02_security_booth_closeup.png",
@@ -3667,7 +3710,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_03_turnstile_checkpoint_line.png",
@@ -3678,7 +3721,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_04_west_main_entrance_portal.png",
@@ -3689,7 +3732,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_05_south_waiting_lounge_honor_board.png",
@@ -3700,7 +3743,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_06_chandeliers_and_coffered_ceiling.png",
@@ -3711,7 +3754,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_07_wide_lobby_overview.png",
@@ -3722,7 +3765,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/lobby_08_reverse_to_elevator.png",
@@ -3733,7 +3776,7 @@ func _configure_qa_lobby_shots() -> void:
 			"elev_floor": 1,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.40,
 		},
 	]
 	if _qa_shots.size() > 0:

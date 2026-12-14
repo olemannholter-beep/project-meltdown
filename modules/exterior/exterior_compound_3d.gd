@@ -171,6 +171,9 @@ var _forest_easter_egg: SovietForestEasterEgg3D = null
 var _lada_vehicle: Lada2106Vehicle3D = null
 var _mat_basin_water: StandardMaterial3D = null
 var _flora_catalog: TaigaFloraV1Catalog = null
+var _indoor_vista_active: bool = false
+var _indoor_culled_nodes: Array[Node3D] = []
+var _indoor_culled_shadow_lights: Array[Light3D] = []
 
 
 func _ready() -> void:
@@ -200,6 +203,9 @@ func _exit_tree() -> void:
 	_all_decals.clear()
 	_owned_textures.clear()
 	_owned_materials.clear()
+	_indoor_culled_nodes.clear()
+	_indoor_culled_shadow_lights.clear()
+	_indoor_vista_active = false
 	_facility_lights.clear()
 	_beacon_lights.clear()
 	_searchlight_pivots.clear()
@@ -244,6 +250,9 @@ func _exit_tree() -> void:
 	_blocked_tunnel = null
 	_forest_easter_egg = null
 	_lada_vehicle = null
+	_indoor_culled_nodes.clear()
+	_indoor_culled_shadow_lights.clear()
+	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
 		_flora_catalog = null
@@ -382,6 +391,8 @@ func update_exterior_runtime(cam_pos: Vector3, env_blend: float, facility_mw: fl
 		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta)
 	if is_instance_valid(_audio_rig):
 		_audio_rig.update_audio(env_blend, facility_mw, is_alert, delta, cam_pos)
+	if _indoor_vista_active:
+		return
 	if is_instance_valid(_forest_road):
 		_forest_road.update_runtime(facility_mw, is_alert, delta)
 	if is_instance_valid(_gas_station):
@@ -514,6 +525,9 @@ func _rebuild_exterior() -> void:
 	_blocked_tunnel = null
 	_forest_easter_egg = null
 	_lada_vehicle = null
+	_indoor_culled_nodes.clear()
+	_indoor_culled_shadow_lights.clear()
+	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
 		_flora_catalog = null
@@ -618,6 +632,72 @@ func _rebuild_exterior() -> void:
 				)
 				lada_node.set_spawn_transform(lada_xf)
 				_lada_vehicle = lada_node
+
+	for culled_name: String in [
+		"RBMK1000PlantExterior",
+		"CourtyardLandmarksM2",
+		"CoolingTowersAndSwitchyardM3",
+		"ForestApproachRoad3D",
+		"SovietGasStation3D",
+		"SovietWarehouse3D",
+		"SiberianMountainRing3D",
+		"SovietBlockedTunnel3D",
+		"SovietForestEasterEgg3D",
+		"TaigaForestAndAtomgradHorizon",
+	]:
+		var cnode: Node3D = get_node_or_null(culled_name) as Node3D
+		if is_instance_valid(cnode):
+			_indoor_culled_nodes.append(cnode)
+	var perim_root: Node = get_node_or_null("PerimeterFortressWall")
+	if perim_root != null:
+		for pch: Node in perim_root.get_children():
+			var pn: String = pch.name
+			if (
+				pn.begins_with("Watchtower_")
+				or pn.begins_with("PO2CornerPier_")
+				or pn.begins_with("PO2WallBatch_")
+			) and pch is Node3D:
+				_indoor_culled_nodes.append(pch as Node3D)
+	var gnd_root: Node = get_node_or_null("GroundAndApproachTerrace")
+	if gnd_root != null:
+		for gch: Node in gnd_root.get_children():
+			var gn: String = gch.name
+			if (
+				gn == "YardSlab_East"
+				or gn == "YardSlab_North"
+				or gn == "YardSlab_South"
+				or gn == "OuterGround_E"
+				or gn == "OuterGround_N"
+				or gn == "OuterGround_S"
+				or gn.begins_with("NorthService")
+			) and gch is Node3D:
+				_indoor_culled_nodes.append(gch as Node3D)
+	var light_root: Node = get_node_or_null("CourtyardSodiumLighting")
+	if light_root != null:
+		for li: int in range(2, 12):
+			var sp_n: Node3D = light_root.get_node_or_null("SodiumFloodSpot_%d" % li) as Node3D
+			if is_instance_valid(sp_n):
+				_indoor_culled_nodes.append(sp_n)
+			var cn_n: Node3D = light_root.get_node_or_null("SodiumFloodCone_%d" % li) as Node3D
+			if is_instance_valid(cn_n):
+				_indoor_culled_nodes.append(cn_n)
+	for fl_item: Dictionary in _facility_lights:
+		var fl_lt: Light3D = fl_item.get("light") as Light3D
+		if is_instance_valid(fl_lt) and fl_lt.shadow_enabled:
+			_indoor_culled_shadow_lights.append(fl_lt)
+
+
+func set_indoor_vista_mode(indoor_vista: bool) -> void:
+	if _indoor_vista_active == indoor_vista:
+		return
+	_indoor_vista_active = indoor_vista
+	var want_far_vis: bool = not indoor_vista
+	for cnode: Node3D in _indoor_culled_nodes:
+		if is_instance_valid(cnode) and cnode.visible != want_far_vis:
+			cnode.visible = want_far_vis
+	for sl_lt: Light3D in _indoor_culled_shadow_lights:
+		if is_instance_valid(sl_lt) and sl_lt.shadow_enabled != want_far_vis:
+			sl_lt.shadow_enabled = want_far_vis
 
 
 func _init_materials() -> void:
