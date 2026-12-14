@@ -2,15 +2,19 @@
 class_name ControlRoomA3D
 extends Node3D
 
-## Floor 2 Control Room A ("БЩУ-4", Y = +10.00 m) off Sector84Elevator3D.
-## Features:
-##   - Security Entry Vestibule (X = -1.60..+2.20, Z = -42.50..-37.50) aligned to Floor 2 portal
-##   - Monumental 8-Monitor Live 3D CCTV Surveillance Wall (North Wall Z = -46.15) streaming
-##     real Sector 84 Camera3D feeds of Turbine Hall, Reactor Hall, Corridors, Elevator & Workshop
-##   - Curved 3-Console RBMK-1000 Control Arc w/ interactive pointer-dragged spaker levers,
-##     [SHIFT] clutch, rotary coolant valve wheel, hinged AZ-5 cover & scram mushroom
-##   - 3 Monumental West Wall Mimic Boards (Core Channel Mosaic, K-500 Steam Bus, 6kV Power Rails)
-##   - 100% Static GDScript, analytical Jolt proxies (trimesh=0), dynamic GameState.facility_mw lighting
+## Floor 2 Control Room A ("БЩУ-4", Y = +10.00 m) off Sector84Elevator3D & Sector84Stairwell3D.
+## Huge 29.0m x 20.8m x 6.40m Brutalist Concrete Control Cathedral with:
+##   - Security Entry Vestibule (X = -1.60..+2.20, Z = -42.50..-37.50) aligned 1:1 to Elevator & Stairwell
+##   - Poly Haven 2K interior_tiles floor, brushed_concrete_04 brutalist walls/arches, wooden_panels,
+##     painted_concrete_02 dado, box_profile_metal_sheet acoustic baffles & bshu_tired_enamel metal
+##   - 10 Monumental 6.40m Ribbed Concrete Arch Pilasters + Overhead 2-Ton Yellow Maintenance Gantry Crane
+##   - Recessed Subfloor Cable & Drainage Trenches with MultiMesh open steel bar-grating
+##   - Walkable Elevated East & South Observation Mezzanine (+3.45m -> Y=13.45m) w/ 2 steel staircases
+##   - Preserved Working 8-Monitor Live 3D CCTV Surveillance Wall (North Wall Z = -51.35)
+##   - Clean Reserved Architectural Floor Bays (Bay 01 Control Arc, Bay 02 Mimic Wall, Bay 03 Inspector Desk)
+##     with subfloor conduit stub-up manifolds — explicitly NO control panels built yet
+##   - Lived-in South Shift Briefing & Break Lounge (oak table, samovar, tufted sofa, plants, wall telemetry)
+##   - 100% Static GDScript typing, analytical Jolt proxies (trimesh=0), zero-leak _exit_tree()
 
 const FLOOR_Y: float = 10.00
 const VEST_X_MIN: float = -1.60
@@ -25,28 +29,39 @@ const PORTAL_Z_CENTER: float = -40.00
 const PORTAL_WIDTH: float = 1.24
 const PORTAL_HEIGHT: float = 2.38
 
-const HALL_X_MIN: float = -14.80
+const HALL_X_MIN: float = -30.60
 const HALL_X_MAX: float = -1.60
-const HALL_Z_MIN: float = -46.80
-const HALL_Z_MAX: float = -33.20
-const HALL_HEIGHT: float = 4.20
+const HALL_Z_MIN: float = -52.00
+const HALL_Z_MAX: float = -31.20
+const HALL_HEIGHT: float = 6.40
+const MEZZ_Y_OFFSET: float = 3.45
+const MEZZ_WIDTH: float = 2.20
 
-const INTERACT_LAYER_MASK: int = 1 << 1  # Layer 2 = ReactorControls
-const RAY_DIST_M: float = 8.0
+const PATH_ARCH_RIB_GLB: String = "res://assets/models/control_room/bshu_monumental_arch_rib.glb"
+const PATH_GANTRY_CRANE_GLB: String = "res://assets/models/control_room/bshu_gantry_crane_and_hoist.glb"
+const PATH_BRIEFING_TABLE_GLB: String = "res://assets/models/control_room/bshu_shift_briefing_table.glb"
+const PATH_LOUNGE_SOFA_GLB: String = "res://assets/models/control_room/bshu_soviet_lounge_sofa.glb"
+const PATH_FIDDLE_PLANTER_GLB: String = "res://assets/models/control_room/bshu_organic_fiddle_fig_planter.glb"
+const PATH_TELEMETRY_BOARD_GLB: String = "res://assets/models/control_room/bshu_wall_telemetry_clock_board.glb"
+const PATH_CONDUIT_STUB_GLB: String = "res://assets/models/control_room/bshu_reserved_bay_conduit_stub.glb"
 
 const PATH_CCTV_BAY_GLB: String = "res://assets/models/control_room/bshu_cctv_monitor_bay.glb"
-const PATH_REACTOR_DESK_GLB: String = "res://assets/models/control_room/bshu_reactor_control_desk.glb"
-const PATH_AUX_CONSOLE_GLB: String = "res://assets/models/control_room/bshu_aux_instrument_console.glb"
-const PATH_MIMIC_PANEL_GLB: String = "res://assets/models/control_room/bshu_mimic_panel_section.glb"
 const PATH_CHART_CABINET_GLB: String = "res://assets/models/control_room/bshu_chart_recorder_cabinet.glb"
 const PATH_LAMP_BAFFLE_GLB: String = "res://assets/models/control_room/bshu_overhead_lamp_baffle.glb"
 const PATH_ARCHWAY_FRAME_GLB: String = "res://assets/models/control_room/bshu_armored_archway_frame.glb"
 const PATH_OVERHEAD_TRAY_GLB: String = "res://assets/models/control_room/bshu_overhead_cable_tray.glb"
 const PATH_FLOOR_DUCT_GLB: String = "res://assets/models/control_room/bshu_floor_cable_duct_plate.glb"
-const PATH_SUPERVISOR_DESK_GLB: String = "res://assets/models/control_room/bshu_shift_supervisor_station.glb"
-const PATH_CCTV_SHADER: String = "res://modules/control_room/cctv_crt_monitor.gdshader"
 
-const PATH_CHAIR_GLB: String = "res://assets/models/reactor_hall/soviet_operator_swivel_chair.glb"
+const PATH_DRAPED_CHAIR_GLB: String = "res://assets/models/server_room/komrad_draped_operator_jacket_chair.glb"
+const PATH_SERVICE_CART_GLB: String = "res://assets/models/server_room/komrad_oscilloscope_service_cart.glb"
+const PATH_CABLE_PILE_GLB: String = "res://assets/models/server_room/komrad_organic_cable_bundle_pile.glb"
+const PATH_FERN_GLB: String = "res://assets/models/server_room/komrad_organic_potted_fern.glb"
+const PATH_RUBBER_PLANT_GLB: String = "res://assets/models/server_room/komrad_organic_rubber_plant.glb"
+
+const PATH_RADIATOR_GLB: String = "res://assets/models/lobby/lobby_wall_radiator.glb"
+const PATH_COAT_RACK_GLB: String = "res://assets/models/lobby/lobby_coat_rack_stand.glb"
+const PATH_TRASH_BIN_GLB: String = "res://assets/models/lobby/lobby_pedestal_trash_bin.glb"
+
 const PATH_CLOCK_GLB: String = "res://assets/models/shared/soviet_analog_wall_clock.glb"
 const PATH_LSP_LAMP_GLB: String = "res://assets/models/shared/soviet_lsp_fluorescent_lamp.glb"
 const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
@@ -54,43 +69,75 @@ const PATH_DP6_CABINET_GLB: String = "res://assets/models/shared/soviet_dp6_dosi
 const PATH_TASH_PHONE_GLB: String = "res://assets/models/shared/soviet_tash1319_wall_phone.glb"
 const PATH_APTECHKA_GLB: String = "res://assets/models/shared/soviet_first_aid_aptechka.glb"
 const PATH_MAINT_BOARD_GLB: String = "res://assets/models/shared/soviet_maintenance_schedule_board.glb"
+const PATH_RAD_BOARD_GLB: String = "res://assets/models/shared/soviet_radiation_safety_board.glb"
 const PATH_FIRE_STATION_GLB: String = "res://assets/models/shared/soviet_fire_station_kit.glb"
+const PATH_PK4_HYDRANT_GLB: String = "res://assets/models/shared/soviet_fire_hydrant_pk4.glb"
 const PATH_SHO4_BREAKER_GLB: String = "res://assets/models/shared/soviet_breaker_cabinet_sho4.glb"
 
-const PATH_CORR_FLOOR_MAT: String = "res://modules/turbine_hall/materials/corridor_floor_wet.tres"
-const PATH_CORR_UPPER_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_upper.tres"
-const PATH_CORR_CEIL_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_ceiling.tres"
-const PATH_CORR_RIB_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_rib.tres"
-const PATH_CORR_DADO_MAT: String = "res://modules/turbine_hall/materials/corridor_dado_green.tres"
-const PATH_CORR_STRIPE_MAT: String = "res://modules/turbine_hall/materials/corridor_stripe_ochre.tres"
-const PATH_CAST_IRON_MAT: String = "res://modules/turbine_hall/materials/doorframe_cast_iron.tres"
-const PATH_STEEL_TRIM_MAT: String = "res://modules/turbine_hall/materials/doorframe_gunmetal_trim.tres"
-const PATH_OLIVE_MAT: String = "res://modules/turbine_hall/materials/blast_door_armor_olive.tres"
-const PATH_BAKELITE_MAT: String = "res://modules/turbine_hall/materials/industrial_bakelite.tres"
-const PATH_BRASS_MAT: String = "res://modules/turbine_hall/materials/industrial_brass_aged.tres"
-const PATH_STAINLESS_MAT: String = "res://modules/turbine_hall/materials/industrial_stainless_brushed.tres"
-const PATH_PLAQUE_MAT: String = "res://modules/turbine_hall/materials/industrial_enamel_plaque.tres"
-const PATH_CHEVRON_MAT: String = "res://modules/turbine_hall/materials/door_hazard_chevron.tres"
-const PATH_GLASS_MAT: String = "res://modules/turbine_hall/materials/door_armored_glass.tres"
-
+const PATH_CCTV_SHADER: String = "res://modules/control_room/cctv_crt_monitor.gdshader"
 const PATH_TIRED_ENAMEL_SHADER: String = "res://modules/control_room/bshu_tired_enamel.gdshader"
-const PATH_CONTROL_FLOOR_SHADER: String = "res://modules/control_room/bshu_control_floor.gdshader"
+const PATH_TILED_FLOOR_SHADER: String = "res://modules/control_room/shaders/bshu_tiled_control_floor.gdshader"
+const PATH_BRUTALIST_WALL_SHADER: String = "res://modules/control_room/shaders/bshu_brutalist_concrete_wall.gdshader"
+const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
+
+# Poly Haven 1K/2K CC0 PBR maps (strictly nor_gl + arm ORM)
+const PATH_TILES_DIFF: String = "res://assets/materials/polyhaven/interior_tiles/interior_tiles_diff_2k.png"
+const PATH_TILES_NOR: String = "res://assets/materials/polyhaven/interior_tiles/interior_tiles_nor_gl_2k.png"
+const PATH_TILES_ARM: String = "res://assets/materials/polyhaven/interior_tiles/interior_tiles_arm_2k.png"
+
+const PATH_BRUSHED_CONC_DIFF: String = "res://assets/materials/polyhaven/brushed_concrete_04/brushed_concrete_04_diff_2k.png"
+const PATH_BRUSHED_CONC_NOR: String = "res://assets/materials/polyhaven/brushed_concrete_04/brushed_concrete_04_nor_gl_2k.png"
+const PATH_BRUSHED_CONC_ARM: String = "res://assets/materials/polyhaven/brushed_concrete_04/brushed_concrete_04_arm_2k.png"
+
+const PATH_WOOD_PANELS_DIFF: String = "res://assets/materials/polyhaven/wooden_panels/wooden_panels_diff_1k.png"
+const PATH_WOOD_PANELS_NOR: String = "res://assets/materials/polyhaven/wooden_panels/wooden_panels_nor_gl_1k.png"
+const PATH_WOOD_PANELS_ARM: String = "res://assets/materials/polyhaven/wooden_panels/wooden_panels_arm_1k.png"
+
+const PATH_DADO_DIFF: String = "res://assets/materials/polyhaven/painted_concrete_02/painted_concrete_02_diff_2k.png"
+const PATH_DADO_NOR: String = "res://assets/materials/polyhaven/painted_concrete_02/painted_concrete_02_nor_gl_2k.png"
+const PATH_DADO_ARM: String = "res://assets/materials/polyhaven/painted_concrete_02/painted_concrete_02_arm_2k.png"
+
+const PATH_BOX_METAL_DIFF: String = "res://assets/materials/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_diff_1k.png"
+const PATH_BOX_METAL_NOR: String = "res://assets/materials/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_nor_gl_1k.png"
+const PATH_BOX_METAL_ARM: String = "res://assets/materials/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_arm_1k.png"
+
+const PATH_GRID_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_grid/rusty_metal_grid_diff_1k.png"
+const PATH_GRID_NOR: String = "res://assets/materials/polyhaven/rusty_metal_grid/rusty_metal_grid_nor_gl_1k.png"
+const PATH_GRID_ARM: String = "res://assets/materials/polyhaven/rusty_metal_grid/rusty_metal_grid_arm_1k.png"
 
 const PATH_METAL_PLATE_DIFF: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_diff_2k.png"
 const PATH_METAL_PLATE_NOR: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_nor_gl_2k.png"
 const PATH_METAL_PLATE_ARM: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_arm_2k.png"
-const PATH_METAL_PLATE02_DIFF: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_diff_2k.png"
-const PATH_METAL_PLATE02_NOR: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_nor_gl_2k.png"
-const PATH_METAL_PLATE02_ARM: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_arm_2k.png"
-const PATH_PAINTED_CONC_DIFF: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_diff_2k.png"
-const PATH_PAINTED_CONC_NOR: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_nor_gl_2k.png"
-const PATH_PAINTED_CONC_ARM: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_arm_2k.png"
+
+const PATH_METAL02_NOR: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_nor_gl_2k.png"
+const PATH_METAL02_ARM: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_arm_2k.png"
+
+const PATH_WALNUT_DIFF: String = "res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_diff_2k.png"
+const PATH_WALNUT_NOR: String = "res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_nor_gl_2k.png"
+const PATH_WALNUT_ARM: String = "res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_arm_2k.png"
+
+const PATH_LEATHER_DIFF: String = "res://assets/materials/polyhaven/brown_leather/brown_leather_diff_1k.png"
+const PATH_LEATHER_NOR: String = "res://assets/materials/polyhaven/brown_leather/brown_leather_nor_gl_1k.png"
+const PATH_LEATHER_ARM: String = "res://assets/materials/polyhaven/brown_leather/brown_leather_arm_1k.png"
+
+const PATH_TERRAZZO_DIFF: String = "res://assets/materials/polyhaven/terrazzo_tiles/terrazzo_tiles_diff_2k.png"
+const PATH_TERRAZZO_NOR: String = "res://assets/materials/polyhaven/terrazzo_tiles/terrazzo_tiles_nor_gl_2k.png"
+const PATH_TERRAZZO_ARM: String = "res://assets/materials/polyhaven/terrazzo_tiles/terrazzo_tiles_arm_2k.png"
+
+const PATH_WOOL_DIFF: String = "res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.png"
+const PATH_WOOL_NOR: String = "res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_nor_gl_1k.png"
+const PATH_WOOL_ARM: String = "res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_arm_1k.png"
+
+const PATH_SOIL_DIFF: String = "res://assets/materials/polyhaven/park_dirt/park_dirt_diff_1k.png"
+const PATH_SOIL_NOR: String = "res://assets/materials/polyhaven/park_dirt/park_dirt_nor_gl_1k.png"
+const PATH_SOIL_ARM: String = "res://assets/materials/polyhaven/park_dirt/park_dirt_arm_1k.png"
+
 const PATH_PLASTER_DIFF: String = "res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_diff_2k.png"
 const PATH_PLASTER_NOR: String = "res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_nor_gl_2k.png"
 const PATH_PLASTER_ARM: String = "res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_arm_2k.png"
-const PATH_PRECAST_DIFF: String = "res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_diff_2k.png"
-const PATH_PRECAST_NOR: String = "res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_nor_gl_2k.png"
-const PATH_PRECAST_ARM: String = "res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007_arm_2k.png"
+
+const PATH_CORR_STRIPE_MAT: String = "res://modules/turbine_hall/materials/corridor_stripe_ochre.tres"
+const PATH_GLASS_MAT: String = "res://modules/turbine_hall/materials/door_armored_glass.tres"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
@@ -102,10 +149,22 @@ const PATH_AUDIO_GEIGER: String = "res://assets/audio/reactor_hall/dosimeter_gei
 
 var _mat_floor: Material
 var _mat_wall: Material
+var _mat_wall_uv: Material
 var _mat_ceiling: Material
 var _mat_rib: Material
+var _mat_rib_cad: Material
 var _mat_dado: Material
 var _mat_stripe: Material
+var _mat_acoustic_wall: Material
+var _mat_grate: Material
+var _mat_wood_panels: Material
+var _mat_wood_walnut: Material
+var _mat_vinyl_brown: Material
+var _mat_terrazzo: Material
+var _mat_wool_cloth: Material
+var _mat_soil: Material
+var _mat_plant_foliage: Material
+
 var _mat_cast_iron: Material
 var _mat_forged_steel: Material
 var _mat_olive: Material
@@ -120,12 +179,18 @@ var _mat_copper: StandardMaterial3D
 var _mat_ceramic: StandardMaterial3D
 var _mat_cable: StandardMaterial3D
 var _mat_alarm_red: StandardMaterial3D
+var _mat_aged_paper: StandardMaterial3D
+var _mat_trench_bed: StandardMaterial3D
+var _mat_rubber_ramp: StandardMaterial3D
 var _mat_led_green: StandardMaterial3D
 var _mat_led_amber: StandardMaterial3D
 var _mat_led_red: StandardMaterial3D
+var _mat_cable_trace_green: StandardMaterial3D
+var _mat_cable_trace_amber: StandardMaterial3D
 var _mat_lamp_bulb: StandardMaterial3D
 var _mat_plaque_pad: StandardMaterial3D
 var _mat_clear_bay_glass: StandardMaterial3D
+var _mat_safety_chart: StandardMaterial3D
 
 var _eng_font: Font
 var _cyr_font: SystemFont
@@ -136,12 +201,8 @@ var _cctv_shader: Shader
 var _cctv_prime_idx: int = 0
 var _cctv_rr_idx: int = 0
 var _cctv_rr_acc: float = 0.0
-var _cctv_osd_acc: float = 0.0
+var _last_sent_capture_zones: PackedStringArray = PackedStringArray()
 var _facility_scene_root: Node = null
-
-var _crt_entries: Array[Dictionary] = []
-var _crt_materials: Array[StandardMaterial3D] = []
-var _crt_redraw_acc: float = 0.0
 
 var _owned_materials: Array[Material] = []
 var _owned_enamel_mats: Array[ShaderMaterial] = []
@@ -150,6 +211,7 @@ var _owned_fog_mats: Array[ShaderMaterial] = []
 var _vfx_emitters: Array[GPUParticles3D] = []
 var _all_decals: Array[Decal] = []
 var _decal_textures: Array[Texture2D] = []
+var _control_occluders: Array[OccluderInstance3D] = []
 var _dust_material: ShaderMaterial
 var _facility_lights: Array[Dictionary] = []
 var _flicker_light: Light3D
@@ -162,58 +224,28 @@ var _proxy_count: int = 0
 var _static_body: StaticBody3D
 var _anim_time: float = 0.0
 
-# Interactive Console State (Layer 2 Physical Raycast Controls)
-var _interact_colliders: Dictionary = {}  # StaticBody3D -> Dictionary spec
-var _shift_pivot: Node3D
-var _lever_pivots: Array[Node3D] = []
-var _coolant_wheel_pivot: Node3D
-var _az5_cover_pivot: Node3D
-var _az5_button_pivot: Node3D
-var _az5_cover_open: bool = false
-var _shift_engaged: bool = false
-var _lever_norms: Array[float] = [0.40, 0.30, 0.30]
-var _coolant_angle_deg: float = 0.0
-var _active_drag_id: String = ""
-var _drag_start_y: float = 0.0
-var _drag_start_val: float = 0.0
-var _active_tweens: Array[Tween] = []
-
 
 func _ready() -> void:
 	_rebuild_control_room()
 
 
 func _exit_tree() -> void:
-	for tw: Tween in _active_tweens:
-		if tw != null and tw.is_valid():
-			tw.kill()
-	_active_tweens.clear()
-
 	for ap: AudioStreamPlayer3D in _audio_players:
 		if is_instance_valid(ap):
 			ap.stop()
 			ap.stream = null
 	_audio_players.clear()
 
+	for ce: Dictionary in _cctv_entries:
+		var vp: SubViewport = ce.get("vp") as SubViewport
+		if is_instance_valid(vp):
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	for sm: ShaderMaterial in _cctv_materials:
 		if sm != null:
 			sm.set_shader_parameter("cctv_tex", null)
 	_cctv_materials.clear()
 	_cctv_entries.clear()
 
-	for dm: StandardMaterial3D in _crt_materials:
-		if dm != null:
-			dm.albedo_texture = null
-			dm.emission_texture = null
-	_crt_materials.clear()
-	_crt_entries.clear()
-
-	_interact_colliders.clear()
-	_lever_pivots.clear()
-	_shift_pivot = null
-	_coolant_wheel_pivot = null
-	_az5_cover_pivot = null
-	_az5_button_pivot = null
 	for gp: GPUParticles3D in _vfx_emitters:
 		if is_instance_valid(gp):
 			gp.emitting = false
@@ -221,10 +253,12 @@ func _exit_tree() -> void:
 			gp.draw_pass_1 = null
 	_vfx_emitters.clear()
 	_dust_material = null
+
 	for fm: ShaderMaterial in _owned_fog_mats:
 		if fm != null:
 			fm.set_shader_parameter("noise_tex", null)
 	_owned_fog_mats.clear()
+
 	for d: Decal in _all_decals:
 		if is_instance_valid(d):
 			d.texture_albedo = null
@@ -232,11 +266,18 @@ func _exit_tree() -> void:
 			d.texture_normal = null
 	_all_decals.clear()
 	_decal_textures.clear()
+
+	for occ: OccluderInstance3D in _control_occluders:
+		if is_instance_valid(occ):
+			occ.occluder = null
+	_control_occluders.clear()
+
 	_flicker_light = null
 	_klaxon_rotor = null
 	_klaxon_spots.clear()
 	_klaxon_core_omni = null
 	_facility_lights.clear()
+
 	for om: Material in _owned_materials:
 		if om is StandardMaterial3D:
 			var sm3: StandardMaterial3D = om as StandardMaterial3D
@@ -244,7 +285,13 @@ func _exit_tree() -> void:
 			sm3.normal_texture = null
 			sm3.roughness_texture = null
 			sm3.ao_texture = null
+		elif om is ShaderMaterial:
+			var shm: ShaderMaterial = om as ShaderMaterial
+			shm.set_shader_parameter("albedo_tex", null)
+			shm.set_shader_parameter("normal_tex", null)
+			shm.set_shader_parameter("arm_tex", null)
 	_owned_materials.clear()
+
 	for em: ShaderMaterial in _owned_enamel_mats:
 		if em != null:
 			em.set_shader_parameter("albedo_tex", null)
@@ -252,8 +299,10 @@ func _exit_tree() -> void:
 			em.set_shader_parameter("arm_tex", null)
 	_owned_enamel_mats.clear()
 	_owned_textures.clear()
+
 	if is_instance_valid(_facility_scene_root) and _facility_scene_root.has_method("set_cctv_capture_zones"):
 		_facility_scene_root.call("set_cctv_capture_zones", PackedStringArray())
+	_last_sent_capture_zones = PackedStringArray()
 	_facility_scene_root = null
 
 
@@ -262,17 +311,14 @@ func _process(delta: float) -> void:
 		return
 	_anim_time += delta
 
-	# Keep mainframes/shader clock ticking smoothly for CRT scanline hum & noise
 	for ce: Dictionary in _cctv_entries:
 		var sm: ShaderMaterial = ce.get("mat") as ShaderMaterial
 		if sm != null:
 			sm.set_shader_parameter("time_sec", _anim_time)
 
-	# Determine if active camera is on or near Floor 2 (Y in [8.0, 14.8])
 	var active_cam: Camera3D = get_viewport().get_camera_3d()
-	var on_floor2: bool = active_cam != null and active_cam.global_position.y >= 8.0 and active_cam.global_position.y <= 14.8
+	var on_floor2: bool = active_cam != null and active_cam.global_position.y >= 8.0 and active_cam.global_position.y <= 16.8
 
-	# Startup prime: render each CCTV SubViewport once sequentially so every screen is immediately live!
 	var capture_zones: PackedStringArray = PackedStringArray()
 	if _cctv_prime_idx < _cctv_entries.size():
 		var p_entry: Dictionary = _cctv_entries[_cctv_prime_idx]
@@ -296,70 +342,41 @@ func _process(delta: float) -> void:
 			_cctv_rr_idx = (_cctv_rr_idx + 1) % _cctv_entries.size()
 
 	var fac_root: Node = _resolve_facility_scene_root()
-	if is_instance_valid(fac_root):
+	if is_instance_valid(fac_root) and capture_zones != _last_sent_capture_zones:
+		_last_sent_capture_zones = capture_zones
 		fac_root.call("set_cctv_capture_zones", capture_zones)
 
-	# Refresh 2D schematic SubViewports (Mimic wall + wing CRTs) every 0.42s when visible on Floor 2
-	if on_floor2 or _anim_time < 1.2:
-		_crt_redraw_acc += delta
-		if _crt_redraw_acc >= 0.42 or _anim_time < 0.25:
-			if _crt_redraw_acc >= 0.42:
-				_crt_redraw_acc = 0.0
-			for entry: Dictionary in _crt_entries:
-				var drawer: _BShUDisplayDrawer = entry.get("drawer") as _BShUDisplayDrawer
-				var vp: SubViewport = entry.get("vp") as SubViewport
-				if is_instance_valid(drawer) and is_instance_valid(vp):
-					drawer.set_sim_time(_anim_time)
-					vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-	# Dying fluorescent ballast micro-flicker & Sector 84 ceiling klaxon sweep
 	if on_floor2:
-		if is_instance_valid(_flicker_light):
-			var fac_mw: float = GameState.facility_mw if is_instance_valid(GameState) else 30.0
-			if fac_mw <= 0.5:
-				_flicker_light.light_energy = 0.0
+		var fac_mw: float = GameState.facility_mw if is_instance_valid(GameState) else 30.0
+		var fac_scale: float = 0.0 if fac_mw <= 0.5 else clampf(fac_mw / 30.0, 0.25, 1.0)
+		for fl_item: Dictionary in _facility_lights:
+			var lnode: Light3D = fl_item.get("light") as Light3D
+			var base_e: float = float(fl_item.get("base", 1.0))
+			if not is_instance_valid(lnode):
+				continue
+			if lnode == _flicker_light:
+				if fac_mw <= 0.5:
+					lnode.light_energy = 0.0
+				else:
+					var cycle: float = fmod(_anim_time, 7.2)
+					var dip: float = 0.46 if (cycle > 5.8 and cycle < 6.08) else (0.72 if (cycle > 6.18 and cycle < 6.32) else 1.0)
+					var ripple: float = 0.90 + 0.10 * sin(_anim_time * 31.0) * cos(_anim_time * 13.7)
+					lnode.light_energy = base_e * fac_scale * dip * ripple
 			else:
-				var brown: float = clampf(fac_mw / 30.0, 0.25, 1.0)
-				var cycle: float = fmod(_anim_time, 7.2)
-				var dip: float = 0.46 if (cycle > 5.8 and cycle < 6.08) else (0.72 if (cycle > 6.18 and cycle < 6.32) else 1.0)
-				var ripple: float = 0.90 + 0.10 * sin(_anim_time * 31.0) * cos(_anim_time * 13.7)
-				_flicker_light.light_energy = _flicker_base_energy * brown * dip * ripple
+				lnode.light_energy = base_e * fac_scale
 
 		if is_instance_valid(_klaxon_rotor):
 			var alert_on: bool = false
 			if is_instance_valid(GameState):
 				alert_on = GameState.is_redline() or GameState.get_alert_level() >= Sector84Types.AlertLevel.REDLINE
 			_klaxon_rotor.rotate_y(delta * (5.0 if alert_on else 0.45))
-			var sp_e: float = 16.0 if alert_on else 0.0
+			var sp_e: float = 18.0 if alert_on else 0.0
 			for ksp: SpotLight3D in _klaxon_spots:
 				if is_instance_valid(ksp):
+					ksp.visible = alert_on
 					ksp.light_energy = sp_e
 			if is_instance_valid(_klaxon_core_omni):
-				_klaxon_core_omni.light_energy = (3.0 + 2.5 * sin(_anim_time * 6.5)) if alert_on else (0.85 + 0.35 * sin(_anim_time * 1.8))
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
-		return
-	var cam: Camera3D = get_viewport().get_camera_3d()
-	if cam == null or cam.global_position.y < 8.0 or cam.global_position.y > 14.8:
-		return
-
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var hit_spec: Dictionary = _raycast_console(mb.position)
-				if not hit_spec.is_empty():
-					_handle_control_press(hit_spec, mb.position.y)
-					get_viewport().set_input_as_handled()
-			elif not mb.pressed and not _active_drag_id.is_empty():
-				_end_control_drag()
-				get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion and not _active_drag_id.is_empty():
-		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		_update_control_drag(mm.position.y)
-		get_viewport().set_input_as_handled()
+				_klaxon_core_omni.light_energy = (3.4 + 2.6 * sin(_anim_time * 6.5)) if alert_on else (0.95 + 0.35 * sin(_anim_time * 1.8))
 
 
 func get_collision_proxy_count() -> int:
@@ -368,6 +385,14 @@ func get_collision_proxy_count() -> int:
 
 func get_facility_lights() -> Array[Dictionary]:
 	return _facility_lights
+
+
+func get_cctv_count() -> int:
+	return _cctv_entries.size()
+
+
+func get_klaxon_spots() -> Array[SpotLight3D]:
+	return _klaxon_spots
 
 
 func _resolve_facility_scene_root() -> Node:
@@ -391,8 +416,6 @@ func _rebuild_control_room() -> void:
 	_cctv_entries.clear()
 	_cctv_materials.clear()
 	_cctv_prime_idx = 0
-	_crt_entries.clear()
-	_crt_materials.clear()
 	for om: Material in _owned_materials:
 		if om is StandardMaterial3D:
 			var sm3: StandardMaterial3D = om as StandardMaterial3D
@@ -400,6 +423,11 @@ func _rebuild_control_room() -> void:
 			sm3.normal_texture = null
 			sm3.roughness_texture = null
 			sm3.ao_texture = null
+		elif om is ShaderMaterial:
+			var shm: ShaderMaterial = om as ShaderMaterial
+			shm.set_shader_parameter("albedo_tex", null)
+			shm.set_shader_parameter("normal_tex", null)
+			shm.set_shader_parameter("arm_tex", null)
 	_owned_materials.clear()
 	for em: ShaderMaterial in _owned_enamel_mats:
 		if em != null:
@@ -410,6 +438,7 @@ func _rebuild_control_room() -> void:
 	_owned_textures.clear()
 	if is_instance_valid(_facility_scene_root) and _facility_scene_root.has_method("set_cctv_capture_zones"):
 		_facility_scene_root.call("set_cctv_capture_zones", PackedStringArray())
+	_last_sent_capture_zones = PackedStringArray()
 	_facility_scene_root = null
 	for fm: ShaderMaterial in _owned_fog_mats:
 		if fm != null:
@@ -429,14 +458,16 @@ func _rebuild_control_room() -> void:
 			d.texture_normal = null
 	_all_decals.clear()
 	_decal_textures.clear()
+	for occ: OccluderInstance3D in _control_occluders:
+		if is_instance_valid(occ):
+			occ.occluder = null
+	_control_occluders.clear()
 	_flicker_light = null
 	_klaxon_rotor = null
 	_klaxon_spots.clear()
 	_klaxon_core_omni = null
 	_facility_lights.clear()
 	_audio_players.clear()
-	_interact_colliders.clear()
-	_lever_pivots.clear()
 	_proxy_count = 0
 
 	_init_materials()
@@ -447,12 +478,13 @@ func _rebuild_control_room() -> void:
 	_static_body.collision_mask = 0
 	add_child(_static_body)
 
-	_build_schematic_channels()
-	_build_shell_and_vestibule()
+	_build_vestibule_and_shell()
+	_build_recessed_trenches_and_reserved_bays()
+	_build_architectural_arches_and_crane()
+	_build_observation_mezzanine_and_stairs()
 	_build_cctv_surveillance_wall()
-	_build_west_mimic_wall()
-	_build_curved_control_consoles()
-	_build_south_and_dressing_props()
+	_build_organic_briefing_and_dressing()
+	_build_control_occluders()
 	_build_lighting_and_probe()
 	_build_volumetrics_and_dust()
 	_build_atmosphere_decals()
@@ -460,14 +492,12 @@ func _rebuild_control_room() -> void:
 
 
 func _init_materials() -> void:
-	# Clean "Tired, Not Rusty" Control Room BShU-4 Material Suite
-	# Preserves Basement B1 turbine_hall .tres files untouched while removing all basement rust & damp puddles here.
 	_mat_olive = _make_tired_enamel_mat(
 		"BShUTiredOlive",
 		PATH_METAL_PLATE_DIFF,
 		PATH_METAL_PLATE_NOR,
 		PATH_METAL_PLATE_ARM,
-		Color(0.148, 0.200, 0.170, 1.0),
+		Color(0.155, 0.210, 0.178, 1.0),
 		0.48,
 		0.22,
 		0.22,
@@ -476,35 +506,55 @@ func _init_materials() -> void:
 	)
 	_mat_forged_steel = _make_tired_enamel_mat(
 		"BShUTiredGunmetal",
-		PATH_METAL_PLATE02_DIFF,
-		PATH_METAL_PLATE02_NOR,
-		PATH_METAL_PLATE02_ARM,
-		Color(0.195, 0.212, 0.218, 1.0),
-		0.46,
-		0.56,
+		PATH_METAL_PLATE_DIFF,
+		PATH_METAL02_NOR,
+		PATH_METAL02_ARM,
+		Color(0.205, 0.224, 0.230, 1.0),
+		0.44,
+		0.62,
 		0.20,
 		0.18,
-		0.34
+		0.36
 	)
 	_mat_cast_iron = _make_tired_enamel_mat(
 		"BShUTiredCharcoalIron",
-		PATH_METAL_PLATE02_DIFF,
-		PATH_METAL_PLATE02_NOR,
-		PATH_METAL_PLATE02_ARM,
-		Color(0.105, 0.115, 0.118, 1.0),
-		0.54,
-		0.44,
+		PATH_METAL_PLATE_DIFF,
+		PATH_METAL02_NOR,
+		PATH_METAL02_ARM,
+		Color(0.112, 0.122, 0.125, 1.0),
+		0.52,
+		0.52,
 		0.24,
 		0.18,
-		0.38
+		0.40
 	)
 
-	_mat_floor = _make_control_floor_mat()
-	_mat_dado = _make_pbr_mat("BShUDadoSage", PATH_PLASTER_DIFF, PATH_PLASTER_NOR, PATH_PLASTER_ARM, Color("#4e6050"), Vector3(0.36, 0.36, 0.36), 0.56, 0.0, 0.42)
-	_mat_stripe = _make_pbr_mat("BShUStripeOchre", PATH_PLASTER_DIFF, PATH_PLASTER_NOR, PATH_PLASTER_ARM, Color("#9e7830"), Vector3(0.45, 0.45, 0.45), 0.58, 0.0, 0.32)
-	_mat_wall = _make_pbr_mat("BShUUpperPlaster", PATH_PLASTER_DIFF, PATH_PLASTER_NOR, PATH_PLASTER_ARM, Color("#6a6e64"), Vector3(0.34, 0.34, 0.34), 0.84, 0.0, 0.44)
-	_mat_ceiling = _make_pbr_mat("BShUCeilingConcrete", PATH_PRECAST_DIFF, PATH_PRECAST_NOR, PATH_PRECAST_ARM, Color("#424844"), Vector3(0.28, 0.28, 0.28), 0.86, 0.0, 0.45)
-	_mat_rib = _make_pbr_mat("BShUCeilingRib", PATH_PRECAST_DIFF, PATH_PRECAST_NOR, PATH_PRECAST_ARM, Color("#343a36"), Vector3(0.30, 0.30, 0.30), 0.82, 0.0, 0.45)
+	_mat_floor = _make_tiled_floor_mat()
+	_mat_wall = _make_brutalist_wall_mat()
+	_mat_wall_uv = _mat_wall
+	_mat_ceiling = _make_pbr_mat("BShUCeilingConcrete", PATH_BRUSHED_CONC_DIFF, PATH_BRUSHED_CONC_NOR, PATH_BRUSHED_CONC_ARM, Color("#565c56"), Vector3(0.24, 0.24, 0.24), 0.88, 0.02, 0.55, true, true)
+	_mat_rib = _make_pbr_mat("BShUArchRibConcrete", PATH_BRUSHED_CONC_DIFF, PATH_BRUSHED_CONC_NOR, PATH_BRUSHED_CONC_ARM, Color("#464d47"), Vector3(0.32, 0.32, 0.32), 0.84, 0.03, 0.65, true, true)
+	_mat_rib_cad = _make_pbr_mat("BShUArchRibCAD", PATH_BRUSHED_CONC_DIFF, PATH_BRUSHED_CONC_NOR, PATH_BRUSHED_CONC_ARM, Color("#464d47"), Vector3(0.55, 0.55, 0.55), 0.84, 0.03, 0.65, false, false)
+	_mat_dado = _make_pbr_mat("BShUDadoSage", PATH_DADO_DIFF, PATH_DADO_NOR, PATH_DADO_ARM, Color("#7fa38c"), Vector3(0.45, 0.45, 0.45), 0.72, 0.03, 0.55, true, true)
+	_mat_acoustic_wall = _make_pbr_mat("BShUAcousticBaffle", PATH_BOX_METAL_DIFF, PATH_BOX_METAL_NOR, PATH_BOX_METAL_ARM, Color("#3a4842"), Vector3(0.55, 0.55, 0.55), 0.68, 0.32, 0.55, false, false)
+	_mat_grate = _make_pbr_mat("BShUTrenchGrate", PATH_GRID_DIFF, PATH_GRID_NOR, PATH_GRID_ARM, Color("#4e565a"), Vector3(1.80, 1.80, 1.80), 0.46, 0.84, 0.72, false, false)
+	_mat_wood_panels = _make_pbr_mat("BShUWoodPanels", PATH_WOOD_PANELS_DIFF, PATH_WOOD_PANELS_NOR, PATH_WOOD_PANELS_ARM, Color("#856342"), Vector3(0.85, 0.85, 0.85), 0.54, 0.02, 0.68, false, false)
+	_mat_wood_walnut = _make_pbr_mat("BShUWalnut", PATH_WALNUT_DIFF, PATH_WALNUT_NOR, PATH_WALNUT_ARM, Color("#734a2d"), Vector3(1.10, 1.10, 1.10), 0.44, 0.03, 0.52, false, false)
+	_mat_vinyl_brown = _make_pbr_mat("BShULoungeLeather", PATH_LEATHER_DIFF, PATH_LEATHER_NOR, PATH_LEATHER_ARM, Color("#5a3826"), Vector3(1.80, 1.80, 1.80), 0.56, 0.02, 0.64, false, false)
+	_mat_terrazzo = _make_pbr_mat("BShUTerrazzo", PATH_TERRAZZO_DIFF, PATH_TERRAZZO_NOR, PATH_TERRAZZO_ARM, Color("#a69d8b"), Vector3(1.20, 1.20, 1.20), 0.46, 0.02, 0.52, false, false)
+	_mat_wool_cloth = _make_pbr_mat("BShUWoolBlanket", PATH_WOOL_DIFF, PATH_WOOL_NOR, PATH_WOOL_ARM, Color("#7c2824"), Vector3(2.20, 2.20, 2.20), 0.88, 0.0, 0.62, false, false)
+	_mat_soil = _make_pbr_mat("BShUPlanterSoil", PATH_SOIL_DIFF, PATH_SOIL_NOR, PATH_SOIL_ARM, Color("#56402e"), Vector3(1.60, 1.60, 1.60), 0.94, 0.0, 0.70, false, false)
+
+	if ResourceLoader.exists(PATH_LEAF_SHADER):
+		var lsh: Shader = load(PATH_LEAF_SHADER) as Shader
+		var lmat: ShaderMaterial = ShaderMaterial.new()
+		lmat.shader = lsh
+		_owned_materials.append(lmat)
+		_mat_plant_foliage = lmat
+	else:
+		_mat_plant_foliage = _make_std_mat("BShUFoliage", Color("#2a4d2c"), 0.02, 0.38)
+
+	_mat_stripe = _load_mat(PATH_CORR_STRIPE_MAT, Color("#9e7830"))
 
 	var chev_tex: ImageTexture = _make_tired_chevron_tex()
 	_owned_textures.append(chev_tex)
@@ -518,16 +568,19 @@ func _init_materials() -> void:
 	chev_m.uv1_scale = Vector3(1.15, 1.15, 1.15)
 	_mat_chevron = chev_m
 
-	_mat_bakelite = _make_clean_trim_mat("BShUBakelite", Color(0.082, 0.082, 0.086, 1.0), 0.06, 0.36, 0.18, Vector3(2.2, 2.2, 2.2), false)
-	_mat_brass = _make_clean_trim_mat("BShUBrassAged", Color(0.56, 0.43, 0.19, 1.0), 0.82, 0.42, 0.34, Vector3(1.6, 1.6, 1.6), false)
-	_mat_stainless = _make_clean_trim_mat("BShUStainlessBrushed", Color(0.45, 0.48, 0.50, 1.0), 0.82, 0.36, 0.28, Vector3(1.6, 1.6, 1.6), false)
+	_mat_bakelite = _make_clean_trim_mat("BShUBakelite", Color(0.082, 0.082, 0.086, 1.0), 0.06, 0.34, 0.18, Vector3(2.2, 2.2, 2.2), false)
+	_mat_brass = _make_clean_trim_mat("BShUBrassAged", Color(0.58, 0.45, 0.19, 1.0), 0.85, 0.38, 0.34, Vector3(1.6, 1.6, 1.6), false)
+	_mat_stainless = _make_clean_trim_mat("BShUStainlessBrushed", Color(0.48, 0.51, 0.53, 1.0), 0.84, 0.34, 0.28, Vector3(1.6, 1.6, 1.6), false)
 	_mat_plaque = _make_clean_trim_mat("BShUPlaqueMatte", Color(0.105, 0.125, 0.116, 1.0), 0.12, 0.88, 0.28, Vector3(1.6, 1.6, 1.6), true)
 	_mat_glass = _load_mat(PATH_GLASS_MAT, Color("#60857a"))
 
 	_mat_copper = _make_std_mat("BShUCopperBus", Color("#b85d2d"), 0.90, 0.28)
-	_mat_ceramic = _make_std_mat("BShUCeramic", Color("#d4ccb8"), 0.05, 0.36)
+	_mat_ceramic = _make_std_mat("BShUCeramic", Color("#d8d0bc"), 0.05, 0.34)
 	_mat_cable = _make_std_mat("BShUCableJacket", Color("#111315"), 0.08, 0.70)
 	_mat_alarm_red = _make_std_mat("BShUAlarmRed", Color("#a21a16"), 0.20, 0.36)
+	_mat_aged_paper = _make_std_mat("BShUAgedPaper", Color("#e6dec3"), 0.0, 0.86)
+	_mat_trench_bed = _make_std_mat("BShUTrenchBed", Color("#111613"), 0.16, 0.68)
+	_mat_rubber_ramp = _make_std_mat("BShUCableRamp", Color("#181b1a"), 0.06, 0.82)
 	_mat_plaque_pad = _make_std_mat("BShUPlaquePad", Color("#141816"), 0.30, 0.62)
 
 	_mat_led_green = StandardMaterial3D.new()
@@ -551,6 +604,22 @@ func _init_materials() -> void:
 	_mat_led_red.emission_energy_multiplier = 2.1
 	_owned_materials.append(_mat_led_red)
 
+	_mat_cable_trace_green = StandardMaterial3D.new()
+	_mat_cable_trace_green.albedo_color = Color("#1e6e36")
+	_mat_cable_trace_green.roughness = 0.65
+	_mat_cable_trace_green.emission_enabled = true
+	_mat_cable_trace_green.emission = Color("#33ff66")
+	_mat_cable_trace_green.emission_energy_multiplier = 0.55
+	_owned_materials.append(_mat_cable_trace_green)
+
+	_mat_cable_trace_amber = StandardMaterial3D.new()
+	_mat_cable_trace_amber.albedo_color = Color("#885814")
+	_mat_cable_trace_amber.roughness = 0.65
+	_mat_cable_trace_amber.emission_enabled = true
+	_mat_cable_trace_amber.emission = Color("#ffb000")
+	_mat_cable_trace_amber.emission_energy_multiplier = 0.52
+	_owned_materials.append(_mat_cable_trace_amber)
+
 	_mat_lamp_bulb = StandardMaterial3D.new()
 	_mat_lamp_bulb.albedo_color = Color("#e2ebd4")
 	_mat_lamp_bulb.emission_enabled = true
@@ -565,6 +634,13 @@ func _init_materials() -> void:
 	_mat_clear_bay_glass.metallic = 0.05
 	_mat_clear_bay_glass.cull_mode = BaseMaterial3D.CULL_BACK
 	_owned_materials.append(_mat_clear_bay_glass)
+
+	_mat_safety_chart = StandardMaterial3D.new()
+	_mat_safety_chart.resource_name = "BShUSafetyChart"
+	_mat_safety_chart.albedo_texture = _make_safety_chart_texture()
+	_mat_safety_chart.roughness = 0.72
+	_mat_safety_chart.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_owned_materials.append(_mat_safety_chart)
 
 
 func _make_tired_enamel_mat(
@@ -604,27 +680,38 @@ func _make_tired_enamel_mat(
 	return sm
 
 
-func _make_control_floor_mat() -> Material:
-	if not ResourceLoader.exists(PATH_CONTROL_FLOOR_SHADER):
-		return _load_mat(PATH_CORR_FLOOR_MAT, Color("#262b28"))
-	var sh: Shader = load(PATH_CONTROL_FLOOR_SHADER) as Shader
-	var sm: ShaderMaterial = ShaderMaterial.new()
-	sm.resource_name = "BShUDryControlFloor"
-	sm.shader = sh
-	sm.set_shader_parameter("tile_size_m", 2.8)
-	sm.set_shader_parameter("floor_tint", Color(0.175, 0.198, 0.190, 1.0))
-	sm.set_shader_parameter("slab_joint_size_m", 1.50)
-	sm.set_shader_parameter("slab_joint_strength", 0.62)
-	sm.set_shader_parameter("dry_roughness", 0.62)
-	sm.set_shader_parameter("normal_strength", 0.65)
-	if ResourceLoader.exists(PATH_PAINTED_CONC_DIFF):
-		sm.set_shader_parameter("albedo_tex", load(PATH_PAINTED_CONC_DIFF) as Texture2D)
-	if ResourceLoader.exists(PATH_PAINTED_CONC_NOR):
-		sm.set_shader_parameter("normal_tex", load(PATH_PAINTED_CONC_NOR) as Texture2D)
-	if ResourceLoader.exists(PATH_PAINTED_CONC_ARM):
-		sm.set_shader_parameter("arm_tex", load(PATH_PAINTED_CONC_ARM) as Texture2D)
-	_owned_enamel_mats.append(sm)
-	return sm
+func _make_tiled_floor_mat() -> Material:
+	if ResourceLoader.exists(PATH_TILED_FLOOR_SHADER) and ResourceLoader.exists(PATH_TILES_DIFF):
+		var sh: Shader = load(PATH_TILED_FLOOR_SHADER) as Shader
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		sm.resource_name = "BShUPolyHavenTiledFloor"
+		sm.shader = sh
+		sm.set_shader_parameter("albedo_tex", load(PATH_TILES_DIFF) as Texture2D)
+		if ResourceLoader.exists(PATH_TILES_NOR):
+			sm.set_shader_parameter("normal_tex", load(PATH_TILES_NOR) as Texture2D)
+		if ResourceLoader.exists(PATH_TILES_ARM):
+			sm.set_shader_parameter("arm_tex", load(PATH_TILES_ARM) as Texture2D)
+		_owned_materials.append(sm)
+		return sm
+	return _make_pbr_mat("BShUTiledFloorFallback", PATH_TILES_DIFF, PATH_TILES_NOR, PATH_TILES_ARM, Color("#3b4742"), Vector3(0.45, 0.45, 0.45), 0.60, 0.04, 0.72, true, true)
+
+
+func _make_brutalist_wall_mat() -> Material:
+	if ResourceLoader.exists(PATH_BRUTALIST_WALL_SHADER) and ResourceLoader.exists(PATH_BRUSHED_CONC_DIFF):
+		var sh: Shader = load(PATH_BRUTALIST_WALL_SHADER) as Shader
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		sm.resource_name = "BShUBrutalistWall"
+		sm.shader = sh
+		sm.set_shader_parameter("albedo_tex", load(PATH_BRUSHED_CONC_DIFF) as Texture2D)
+		if ResourceLoader.exists(PATH_BRUSHED_CONC_NOR):
+			sm.set_shader_parameter("normal_tex", load(PATH_BRUSHED_CONC_NOR) as Texture2D)
+		if ResourceLoader.exists(PATH_BRUSHED_CONC_ARM):
+			sm.set_shader_parameter("arm_tex", load(PATH_BRUSHED_CONC_ARM) as Texture2D)
+		sm.set_shader_parameter("floor_y", FLOOR_Y)
+		sm.set_shader_parameter("ceiling_h", HALL_HEIGHT)
+		_owned_materials.append(sm)
+		return sm
+	return _make_pbr_mat("BShUWallFallback", PATH_PLASTER_DIFF, PATH_PLASTER_NOR, PATH_PLASTER_ARM, Color("#595e58"), Vector3(0.32, 0.32, 0.32), 0.84, 0.0, 0.55, true, true)
 
 
 func _make_pbr_mat(
@@ -636,22 +723,25 @@ func _make_pbr_mat(
 	tri_scale: Vector3,
 	rough: float,
 	metal: float,
-	nrm_scale: float
+	nrm_scale: float = 0.65,
+	use_world_triplanar: bool = false,
+	use_triplanar: bool = true
 ) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.resource_name = m_name
 	m.albedo_color = tint
 	m.roughness = rough
 	m.metallic = metal
-	m.uv1_triplanar = true
+	m.uv1_triplanar = use_triplanar
+	m.uv1_world_triplanar = use_world_triplanar if use_triplanar else false
 	m.uv1_scale = tri_scale
-	if ResourceLoader.exists(p_diff):
+	if not p_diff.is_empty() and ResourceLoader.exists(p_diff):
 		m.albedo_texture = load(p_diff) as Texture2D
-	if ResourceLoader.exists(p_nor):
+	if not p_nor.is_empty() and ResourceLoader.exists(p_nor):
 		m.normal_enabled = true
 		m.normal_scale = nrm_scale
 		m.normal_texture = load(p_nor) as Texture2D
-	if ResourceLoader.exists(p_arm):
+	if not p_arm.is_empty() and ResourceLoader.exists(p_arm):
 		m.roughness_texture = load(p_arm) as Texture2D
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		m.ao_enabled = true
@@ -729,75 +819,27 @@ func _make_std_mat(m_name: String, col: Color, metal: float, rough: float) -> St
 	return m
 
 
-func _build_schematic_channels() -> void:
-	# 0: Center Core Mimic Mosaic (512x512)
-	# 1: North Mimic Wing Steam / K-500 Generator Diagram (384x384)
-	# 2: South Mimic Wing 6kV / Power Rail Distribution (384x384)
-	# 3: Wing Console Telemetry CRT (320x200)
-	# 4: Supervisor K.O.M.R.A.D.-84 Terminal CRT (320x200)
-	# 5: CCTV Console Routing Status CRT (320x200)
-	var specs: Array[Dictionary] = [
-		{"ch": 0, "w": 512, "h": 512, "tint": Color("#33ff66"), "energy": 1.40},
-		{"ch": 1, "w": 384, "h": 384, "tint": Color("#ffb000"), "energy": 1.35},
-		{"ch": 2, "w": 384, "h": 384, "tint": Color("#33ff66"), "energy": 1.35},
-		{"ch": 3, "w": 320, "h": 200, "tint": Color("#ffb000"), "energy": 1.30},
-		{"ch": 4, "w": 320, "h": 200, "tint": Color("#33ff66"), "energy": 1.35},
-		{"ch": 5, "w": 320, "h": 200, "tint": Color("#33ff66"), "energy": 1.35},
-	]
-	for sp: Dictionary in specs:
-		var ch_i: int = int(sp["ch"])
-		var vp: SubViewport = SubViewport.new()
-		vp.name = "BShUDisplayVP_%d" % ch_i
-		vp.size = Vector2i(int(sp["w"]), int(sp["h"]))
-		vp.transparent_bg = false
-		vp.disable_3d = true
-		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		add_child(vp)
-
-		var drawer: _BShUDisplayDrawer = _BShUDisplayDrawer.new(_get_eng_font(), ch_i)
-		drawer.name = "BShUDrawer_%d" % ch_i
-		drawer.size = Vector2(float(sp["w"]), float(sp["h"]))
-		vp.add_child(drawer)
-
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_texture = vp.get_texture()
-		mat.albedo_color = Color.WHITE
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		mat.emission_enabled = true
-		mat.emission_texture = vp.get_texture()
-		mat.emission = sp["tint"] as Color
-		mat.emission_energy_multiplier = float(sp["energy"])
-		_crt_materials.append(mat)
-		_crt_entries.append({"vp": vp, "drawer": drawer, "mat": mat})
-
-
-func _build_shell_and_vestibule() -> void:
+func _build_vestibule_and_shell() -> void:
 	var arch: Node3D = Node3D.new()
 	arch.name = "ControlRoomArchitecture"
 	add_child(arch)
 
-	# 1. Security Vestibule (X = -1.60..+2.20, Z = -42.50..-37.50, H = 3.40m)
+	# 1. Security Entry Vestibule (X = -1.60..+2.20, Z = -42.50..-37.50, H = 3.40m)
 	var v_wx: float = VEST_X_MAX - VEST_X_MIN
 	var v_cx: float = (VEST_X_MIN + VEST_X_MAX) * 0.5
 	var v_wz: float = VEST_Z_MAX - VEST_Z_MIN
 	var v_cz: float = (VEST_Z_MIN + VEST_Z_MAX) * 0.5
 
-	_add_box(arch, "VestFloor", Vector3(v_wx + 0.02, 0.20, v_wz + 0.24), Vector3(v_cx - 0.01, FLOOR_Y - 0.10, v_cz), _mat_floor)
+	_add_world_uv_box(arch, "VestFloor", Vector3(v_wx + 0.02, 0.20, v_wz + 0.24), Vector3(v_cx - 0.01, FLOOR_Y - 0.10, v_cz), _mat_floor)
 	_add_box_proxy("VestFloorProxy", Vector3(v_wx + 0.04, 0.20, v_wz + 0.24), Vector3(v_cx - 0.01, FLOOR_Y - 0.10, v_cz))
-	_add_box(arch, "VestCeiling", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz), _mat_ceiling)
+	_add_world_uv_box(arch, "VestCeiling", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz), _mat_ceiling)
 	_add_box_proxy("VestCeilProxy", Vector3(v_wx + 0.16, 0.20, v_wz + 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 0.10, v_cz))
 
-	for side_z: Array in [["N", VEST_Z_MIN, 1.0]]:
-		var tag: String = str(side_z[0])
-		var pz: float = float(side_z[1])
-		var in_s: float = float(side_z[2])
-		_add_box(arch, "VestWall_%s" % tag, Vector3(v_wx + 0.08, VEST_HEIGHT, 0.18), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT * 0.5, pz - in_s * 0.09), _mat_wall)
-		_add_box_proxy("VestWallProxy_%s" % tag, Vector3(v_wx + 0.08, VEST_HEIGHT, 0.18), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT * 0.5, pz - in_s * 0.09))
-		_add_box(arch, "VestDado_%s" % tag, Vector3(v_wx - 0.06, 1.80, 0.03), Vector3(v_cx, FLOOR_Y + 0.902, pz + in_s * 0.015), _mat_dado)
-		_add_box(arch, "VestStripe_%s" % tag, Vector3(v_wx - 0.06, 0.09, 0.034), Vector3(v_cx, FLOOR_Y + 1.855, pz + in_s * 0.017), _mat_stripe)
+	_add_world_uv_box(arch, "VestWall_N", Vector3(v_wx + 0.08, VEST_HEIGHT, 0.18), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MIN - 0.09), _mat_wall_uv)
+	_add_box_proxy("VestWallProxy_N", Vector3(v_wx + 0.08, VEST_HEIGHT, 0.18), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MIN - 0.09))
+	_add_world_uv_box(arch, "VestDado_N", Vector3(v_wx - 0.06, 1.80, 0.03), Vector3(v_cx, FLOOR_Y + 0.902, VEST_Z_MIN + 0.015), _mat_dado)
+	_add_box(arch, "VestStripe_N", Vector3(v_wx - 0.06, 0.09, 0.034), Vector3(v_cx, FLOOR_Y + 1.855, VEST_Z_MIN + 0.017), _mat_stripe)
 
-	# Vestibule South wall split cleanly for Stairwell Alcove doorway (X = 0.54..1.86, Y = FLOOR_Y..FLOOR_Y + 2.38)
 	var sd_x0: float = 0.54
 	var sd_x1: float = 1.86
 	for sw_seg: Array in [["W", VEST_X_MIN - 0.04, sd_x0], ["E", sd_x1, VEST_X_MAX + 0.04]]:
@@ -806,15 +848,15 @@ func _build_shell_and_vestibule() -> void:
 		var sx1: float = float(sw_seg[2])
 		var sw_len: float = sx1 - sx0
 		var sw_cx: float = (sx0 + sx1) * 0.5
-		_add_box(arch, "VestWall_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09), _mat_wall)
+		_add_world_uv_box(arch, "VestWall_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09), _mat_wall_uv)
 		_add_box_proxy("VestWallProxy_S_%s" % stag, Vector3(sw_len, VEST_HEIGHT, 0.18), Vector3(sw_cx, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.09))
 		if sw_len > 0.20:
 			var t_len: float = sw_len - 0.06
 			var t_cx: float = sw_cx + (0.015 if stag == "W" else -0.015)
-			_add_box(arch, "VestDado_S_%s" % stag, Vector3(t_len, 1.80, 0.03), Vector3(t_cx, FLOOR_Y + 0.902, VEST_Z_MAX - 0.015), _mat_dado)
+			_add_world_uv_box(arch, "VestDado_S_%s" % stag, Vector3(t_len, 1.80, 0.03), Vector3(t_cx, FLOOR_Y + 0.902, VEST_Z_MAX - 0.015), _mat_dado)
 			_add_box(arch, "VestStripe_S_%s" % stag, Vector3(t_len, 0.09, 0.034), Vector3(t_cx, FLOOR_Y + 1.855, VEST_Z_MAX - 0.017), _mat_stripe)
 	var s_lintel_h: float = VEST_HEIGHT - PORTAL_HEIGHT
-	_add_box(arch, "VestWall_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09), _mat_wall)
+	_add_world_uv_box(arch, "VestWall_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09), _mat_wall_uv)
 	_add_box_proxy("VestWallProxy_S_Lintel", Vector3(sd_x1 - sd_x0, s_lintel_h, 0.18), Vector3((sd_x0 + sd_x1) * 0.5, FLOOR_Y + PORTAL_HEIGHT + s_lintel_h * 0.5, VEST_Z_MAX + 0.09))
 
 	for es: Array in [["N", VEST_Z_MIN, PORTAL_Z_MIN - 0.07], ["S", PORTAL_Z_MAX + 0.07, VEST_Z_MAX]]:
@@ -823,31 +865,30 @@ func _build_shell_and_vestibule() -> void:
 		var ez1: float = float(es[2])
 		var elen: float = ez1 - ez0
 		var ecz: float = (ez0 + ez1) * 0.5
-		_add_box(arch, "VestEast_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz), _mat_wall)
+		_add_world_uv_box(arch, "VestEast_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz), _mat_wall_uv)
 		_add_box_proxy("VestEastProxy_%s" % etag, Vector3(0.44, VEST_HEIGHT, elen), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, ecz))
 		var tz0: float = VEST_Z_MIN + 0.02 if etag == "N" else PORTAL_Z_MAX + 0.15
 		var tz1: float = PORTAL_Z_MIN - 0.15 if etag == "N" else VEST_Z_MAX - 0.02
 		var tlen: float = tz1 - tz0
 		var tcz: float = (tz0 + tz1) * 0.5
-		_add_box(arch, "VestEastDado_%s" % etag, Vector3(0.03, 1.80, tlen), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.902, tcz), _mat_dado)
+		_add_world_uv_box(arch, "VestEastDado_%s" % etag, Vector3(0.03, 1.80, tlen), Vector3(VEST_X_MAX - 0.015, FLOOR_Y + 0.902, tcz), _mat_dado)
 		_add_box(arch, "VestEastStripe_%s" % etag, Vector3(0.034, 0.09, tlen), Vector3(VEST_X_MAX - 0.017, FLOOR_Y + 1.855, tcz), _mat_stripe)
 
 	var lintel_h: float = VEST_HEIGHT - (PORTAL_HEIGHT + 0.07)
-	_add_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall)
+	_add_world_uv_box(arch, "VestEastLintel", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall_uv)
 	_add_box_proxy("VestEastLintelProxy", Vector3(0.44, lintel_h, PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + lintel_h * 0.5, PORTAL_Z_CENTER))
 
-	# Vestibule wall props tucked cleanly outside Z = -41.20..-38.80
 	_spawn_shared_prop(arch, "VestDP6Cabinet", PATH_DP6_CABINET_GLB, Vector3(0.65, FLOOR_Y + 1.48, VEST_Z_MIN + 0.02), Vector3.ZERO)
 	_spawn_shared_prop(arch, "VestTashPhone", PATH_TASH_PHONE_GLB, Vector3(1.55, FLOOR_Y + 1.48, VEST_Z_MIN + 0.02), Vector3.ZERO)
 	_spawn_shared_prop(arch, "VestAptechka", PATH_APTECHKA_GLB, Vector3(-0.65, FLOOR_Y + 1.52, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
 	_spawn_shared_prop(arch, "VestAnalogClock", PATH_CLOCK_GLB, Vector3(-0.05, FLOOR_Y + 2.35, VEST_Z_MAX - 0.02), Vector3(0.0, 180.0, 0.0))
 	_spawn_shared_prop(arch, "VestLspLamp", PATH_LSP_LAMP_GLB, Vector3(0.35, FLOOR_Y + VEST_HEIGHT - 0.02, PORTAL_Z_CENTER), Vector3(0.0, 90.0, 0.0))
 
-	# 2. Armored Partition Wall at X = -1.60 with 3.00m x 2.85m Archway
-	var h_wx: float = HALL_X_MAX - HALL_X_MIN  # 13.20m
-	var h_cx: float = (HALL_X_MIN + HALL_X_MAX) * 0.5  # -8.20m
-	var h_wz: float = HALL_Z_MAX - HALL_Z_MIN  # 13.60m
-	var h_cz: float = (HALL_Z_MIN + HALL_Z_MAX) * 0.5  # -40.00m
+	# 2. Monumental East Partition Wall at X = -1.60 with 3.00m x 3.20m Armored Archway
+	var h_wx: float = HALL_X_MAX - HALL_X_MIN  # 29.00m
+	var h_cx: float = (HALL_X_MIN + HALL_X_MAX) * 0.5  # -16.10m
+	var h_wz: float = HALL_Z_MAX - HALL_Z_MIN  # 20.80m
+	var h_cz: float = (HALL_Z_MIN + HALL_Z_MAX) * 0.5  # -41.60m
 	var arch_z0: float = -41.50
 	var arch_z1: float = -38.50
 	var arch_h: float = 2.85
@@ -859,14 +900,14 @@ func _build_shell_and_vestibule() -> void:
 		var z1: float = float(seg[2])
 		var len_z: float = z1 - z0
 		var cz: float = (z0 + z1) * 0.5
-		_add_box(arch, "PartWall_%s" % stag, Vector3(0.32, HALL_HEIGHT, len_z), Vector3(pwall_x, FLOOR_Y + HALL_HEIGHT * 0.5, cz), _mat_wall)
-		_add_box_proxy("PartProxy_%s" % stag, Vector3(0.32, HALL_HEIGHT, len_z), Vector3(pwall_x, FLOOR_Y + HALL_HEIGHT * 0.5, cz))
-		_add_box(arch, "PartDadoW_%s" % stag, Vector3(0.03, 1.80, len_z - 0.04), Vector3(pwall_x - 0.175, FLOOR_Y + 0.902, cz), _mat_dado)
-		_add_box(arch, "PartStripeW_%s" % stag, Vector3(0.034, 0.09, len_z - 0.04), Vector3(pwall_x - 0.177, FLOOR_Y + 1.855, cz), _mat_stripe)
+		_add_world_uv_box(arch, "PartWall_%s" % stag, Vector3(0.36, HALL_HEIGHT, len_z), Vector3(pwall_x, FLOOR_Y + HALL_HEIGHT * 0.5, cz), _mat_wall)
+		_add_box_proxy("PartProxy_%s" % stag, Vector3(0.36, HALL_HEIGHT, len_z), Vector3(pwall_x, FLOOR_Y + HALL_HEIGHT * 0.5, cz))
+		_add_world_uv_box(arch, "PartDadoW_%s" % stag, Vector3(0.03, 1.80, len_z - 0.06), Vector3(pwall_x - 0.195, FLOOR_Y + 0.902, cz), _mat_dado)
+		_add_box(arch, "PartStripeW_%s" % stag, Vector3(0.034, 0.09, len_z - 0.06), Vector3(pwall_x - 0.197, FLOOR_Y + 1.855, cz), _mat_stripe)
 
 	var p_lintel_h: float = HALL_HEIGHT - arch_h
-	_add_box(arch, "PartHeader", Vector3(0.32, p_lintel_h, arch_z1 - arch_z0), Vector3(pwall_x, FLOOR_Y + arch_h + p_lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall)
-	_add_box_proxy("PartHeaderProxy", Vector3(0.32, p_lintel_h, arch_z1 - arch_z0), Vector3(pwall_x, FLOOR_Y + arch_h + p_lintel_h * 0.5, PORTAL_Z_CENTER))
+	_add_world_uv_box(arch, "PartHeader", Vector3(0.36, p_lintel_h, arch_z1 - arch_z0), Vector3(pwall_x, FLOOR_Y + arch_h + p_lintel_h * 0.5, PORTAL_Z_CENTER), _mat_wall)
+	_add_box_proxy("PartHeaderProxy", Vector3(0.36, p_lintel_h, arch_z1 - arch_z0), Vector3(pwall_x, FLOOR_Y + arch_h + p_lintel_h * 0.5, PORTAL_Z_CENTER))
 
 	var arch_scene: PackedScene = load(PATH_ARCHWAY_FRAME_GLB) as PackedScene
 	if arch_scene != null:
@@ -878,56 +919,421 @@ func _build_shell_and_vestibule() -> void:
 		_apply_cad_material_slots(arch_inst, _build_slot_map())
 		_add_box_proxy("ArchJambNProxy", Vector3(0.60, 3.30, 0.28), Vector3(pwall_x, FLOOR_Y + 1.65, PORTAL_Z_CENTER - 1.62))
 		_add_box_proxy("ArchJambSProxy", Vector3(0.60, 3.30, 0.28), Vector3(pwall_x, FLOOR_Y + 1.65, PORTAL_Z_CENTER + 1.62))
-	_add_plaque(arch, "ArchSignEast", Vector3(pwall_x + 0.31, FLOOR_Y + 3.12, PORTAL_Z_CENTER), Vector3(0.0, 90.0, 0.0), 2.15, 0.32, "CONTROL ROOM A  •  BShU-4", "БЛОЧНЫЙ ЩИТ УПРАВЛЕНИЯ  •  ОТМ. +10.000", Color("#ffb000"), true)
-	_add_plaque(arch, "ArchSignWest", Vector3(pwall_x - 0.175, FLOOR_Y + 3.60, PORTAL_Z_CENTER), Vector3(0.0, -90.0, 0.0), 1.95, 0.30, "SECTOR 84  •  EXIT TO ELEVATOR", "ВЫХОД К ЛИФТУ  •  ОТМ. +10.000", Color("#ffb000"), true)
 
-	# 3. Main Control Hall Floor, Ceiling (top at Y=14.38m -> 26cm below Floor 3!) & Perimeter Walls
-	_add_box(arch, "HallFloorSlab", Vector3(h_wx + 0.40, 0.24, h_wz + 0.40), Vector3(h_cx, FLOOR_Y - 0.12, h_cz), _mat_floor)
-	_add_box_proxy("HallFloorProxy", Vector3(h_wx + 0.40, 0.24, h_wz + 0.40), Vector3(h_cx, FLOOR_Y - 0.12, h_cz))
-	_add_box(arch, "HallCeilingSlab", Vector3(h_wx + 0.40, 0.18, h_wz + 0.40), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT + 0.09, h_cz), _mat_ceiling)
-	_add_box_proxy("HallCeilProxy", Vector3(h_wx + 0.40, 0.18, h_wz + 0.40), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT + 0.09, h_cz))
+	_add_plaque(arch, "ArchSignEast", Vector3(pwall_x + 0.31, FLOOR_Y + 3.12, PORTAL_Z_CENTER), Vector3(0.0, 90.0, 0.0), 2.25, 0.32, "CONTROL ROOM A - BShU-4", "БЛОЧНЫЙ ЩИТ УПРАВЛЕНИЯ - ОТМ. +10.000", Color("#ffb000"), true)
+	_add_plaque(arch, "ArchSignWest", Vector3(pwall_x - 0.20, FLOOR_Y + 3.55, PORTAL_Z_CENTER), Vector3(0.0, -90.0, 0.0), 2.10, 0.30, "SECTOR 84 - EXIT TO ELEVATOR", "ВЫХОД К ЛИФТУ - ОТМ. +10.000", Color("#ffb000"), true)
 
-	for rx_i: int in range(5):
-		var rx: float = HALL_X_MIN + 1.32 + float(rx_i) * 2.64
-		_add_box(arch, "CeilRibX_%d" % rx_i, Vector3(0.28, 0.28, h_wz), Vector3(rx, FLOOR_Y + HALL_HEIGHT - 0.14, h_cz), _mat_rib)
-	for rz_i: int in range(5):
-		var rz: float = HALL_Z_MIN + 1.36 + float(rz_i) * 2.72
-		_add_box(arch, "CeilRibZ_%d" % rz_i, Vector3(h_wx, 0.22, 0.24), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT - 0.11, rz), _mat_rib)
+	# 3. Monumental 29.0m x 20.8m x 6.40m Control Cathedral Ceiling & Perimeter Walls
+	_add_world_uv_box(arch, "HallCeilingSlab", Vector3(h_wx + 0.80, 0.26, h_wz + 0.80), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT + 0.13, h_cz), _mat_ceiling)
+	_add_box_proxy("HallCeilProxy", Vector3(h_wx + 0.80, 0.26, h_wz + 0.80), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT + 0.13, h_cz))
 
-	_add_box(arch, "HallWallWest", Vector3(0.28, HALL_HEIGHT, h_wz + 0.32), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz), _mat_wall)
-	_add_box_proxy("HallWestProxy", Vector3(0.28, HALL_HEIGHT, h_wz + 0.32), Vector3(HALL_X_MIN - 0.14, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz))
-	_add_box(arch, "HallDadoWest", Vector3(0.03, 1.80, h_wz - 0.08), Vector3(HALL_X_MIN + 0.015, FLOOR_Y + 0.902, h_cz), _mat_dado)
-	_add_box(arch, "HallStripeWest", Vector3(0.034, 0.09, h_wz - 0.08), Vector3(HALL_X_MIN + 0.017, FLOOR_Y + 1.855, h_cz), _mat_stripe)
+	_add_world_uv_box(arch, "HallWallWest", Vector3(0.36, HALL_HEIGHT, h_wz + 0.60), Vector3(HALL_X_MIN - 0.18, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz), _mat_wall)
+	_add_box_proxy("HallWestProxy", Vector3(0.36, HALL_HEIGHT, h_wz + 0.60), Vector3(HALL_X_MIN - 0.18, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz))
+	_add_world_uv_box(arch, "HallDadoWest", Vector3(0.03, 1.80, h_wz - 0.12), Vector3(HALL_X_MIN + 0.015, FLOOR_Y + 0.902, h_cz), _mat_dado)
+	_add_box(arch, "HallStripeWest", Vector3(0.034, 0.09, h_wz - 0.12), Vector3(HALL_X_MIN + 0.017, FLOOR_Y + 1.855, h_cz), _mat_stripe)
 
 	for nz: Array in [["North", HALL_Z_MIN, 1.0], ["South", HALL_Z_MAX, -1.0]]:
 		var ntag: String = str(nz[0])
 		var pz: float = float(nz[1])
 		var ins: float = float(nz[2])
-		_add_box(arch, "HallWall_%s" % ntag, Vector3(h_wx + 0.32, HALL_HEIGHT, 0.28), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, pz - ins * 0.14), _mat_wall)
-		_add_box_proxy("HallWallProxy_%s" % ntag, Vector3(h_wx + 0.32, HALL_HEIGHT, 0.28), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, pz - ins * 0.14))
-		_add_box(arch, "HallDado_%s" % ntag, Vector3(h_wx - 0.08, 1.80, 0.03), Vector3(h_cx, FLOOR_Y + 0.902, pz + ins * 0.015), _mat_dado)
-		_add_box(arch, "HallStripe_%s" % ntag, Vector3(h_wx - 0.08, 0.09, 0.034), Vector3(h_cx, FLOOR_Y + 1.855, pz + ins * 0.017), _mat_stripe)
+		_add_world_uv_box(arch, "HallWall_%s" % ntag, Vector3(h_wx + 0.60, HALL_HEIGHT, 0.36), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, pz - ins * 0.18), _mat_wall)
+		_add_box_proxy("HallWallProxy_%s" % ntag, Vector3(h_wx + 0.60, HALL_HEIGHT, 0.36), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, pz - ins * 0.18))
+		_add_world_uv_box(arch, "HallDado_%s" % ntag, Vector3(h_wx - 0.12, 1.80, 0.03), Vector3(h_cx, FLOOR_Y + 0.902, pz + ins * 0.015), _mat_dado)
+		_add_box(arch, "HallStripe_%s" % ntag, Vector3(h_wx - 0.12, 0.09, 0.034), Vector3(h_cx, FLOOR_Y + 1.855, pz + ins * 0.017), _mat_stripe)
 
-	# Checkered steel floor cable duct plates bordering main control console zone
+
+func _build_recessed_trenches_and_reserved_bays() -> void:
+	var tr: Node3D = Node3D.new()
+	tr.name = "ControlFloorTrenchesAndReservedBays"
+	add_child(tr)
+
+	# 4 Floor Slab Quadrants around real cut Subfloor Cable Trenches:
+	#   E-W Trench centered at Z = -40.00 (Z = -40.48..-39.52)
+	#   N-S Trench centered at X = -17.50 (X = -17.98..-17.02)
+	var tw_half: float = 0.48
+	var tx_center: float = -17.50
+	var tz_center: float = -40.00
+
+	var w_len: float = (tx_center - tw_half) - HALL_X_MIN  # 12.62m
+	var e_len: float = HALL_X_MAX - (tx_center + tw_half)  # 15.42m
+	var cx_w: float = (HALL_X_MIN + (tx_center - tw_half)) * 0.5
+	var cx_e: float = ((tx_center + tw_half) + HALL_X_MAX) * 0.5
+
+	var n_len: float = (tz_center - tw_half) - HALL_Z_MIN  # 11.52m
+	var s_len: float = HALL_Z_MAX - (tz_center + tw_half)  # 8.32m
+	var cz_n: float = (HALL_Z_MIN + (tz_center - tw_half)) * 0.5
+	var cz_s: float = ((tz_center + tw_half) + HALL_Z_MAX) * 0.5
+
+	for qs: Array in [["NW", cx_w, w_len, cz_n, n_len], ["SW", cx_w, w_len, cz_s, s_len], ["NE", cx_e, e_len, cz_n, n_len], ["SE", cx_e, e_len, cz_s, s_len]]:
+		_add_world_uv_box(tr, "FloorQuad_%s" % str(qs[0]), Vector3(float(qs[2]), 0.42, float(qs[4])), Vector3(float(qs[1]), FLOOR_Y - 0.21, float(qs[3])), _mat_floor)
+
+	var h_wx: float = HALL_X_MAX - HALL_X_MIN
+	var h_cx: float = (HALL_X_MIN + HALL_X_MAX) * 0.5
+	var h_wz: float = HALL_Z_MAX - HALL_Z_MIN
+	var h_cz: float = (HALL_Z_MIN + HALL_Z_MAX) * 0.5
+	_add_box(tr, "TrenchSubFloorBed", Vector3(h_wx, 0.16, h_wz), Vector3(h_cx, FLOOR_Y - 0.48, h_cz), _mat_trench_bed)
+	_add_box_proxy("HallFloorWalkProxy", Vector3(h_wx, 0.42, h_wz), Vector3(h_cx, FLOOR_Y - 0.21, h_cz))
+
+	# E-W Subfloor Cable Trench (X = -30.20..-1.65, Z = -40.00)
+	for gz_off: float in [-tw_half + 0.025, tw_half - 0.025]:
+		_add_box(tr, "TrenchEWCurb_%d" % int(gz_off * 100.0), Vector3(28.55, 0.04, 0.045), Vector3(-15.925, FLOOR_Y - 0.015, tz_center + gz_off), _mat_cast_iron)
+	for ci: int in range(6):
+		var cz_p: float = tz_center - 0.30 + float(ci) * 0.12
+		var cmat: Material = _mat_copper if ci % 3 == 1 else (_mat_cable_trace_amber if ci == 3 else _mat_cable)
+		_add_cyl(tr, "EWTrenchCable_%d" % ci, 0.028 if ci != 3 else 0.014, 28.40, Vector3(-15.90, FLOOR_Y - 0.20 - (0.04 if ci == 3 else 0.0), cz_p), cmat, Vector3(0.0, 0.0, 90.0), 10)
+
+	# N-S Subfloor Cable Trench (X = -17.50, Z = -51.60..-31.60)
+	for gx_off: float in [-tw_half + 0.025, tw_half - 0.025]:
+		_add_box(tr, "TrenchNSCurb_%d" % int(gx_off * 100.0), Vector3(0.045, 0.04, 20.00), Vector3(tx_center + gx_off, FLOOR_Y - 0.015, h_cz), _mat_cast_iron)
+	for ci2: int in range(6):
+		var cx_p: float = tx_center - 0.30 + float(ci2) * 0.12
+		var cmat2: Material = _mat_copper if ci2 % 3 == 0 else (_mat_cable_trace_green if ci2 == 2 else _mat_cable)
+		_add_cyl(tr, "NSTrenchCable_%d" % ci2, 0.028 if ci2 != 2 else 0.014, 19.80, Vector3(cx_p, FLOOR_Y - 0.28 - (0.04 if ci2 == 2 else 0.0), h_cz), cmat2, Vector3(90.0, 0.0, 0.0), 10)
+
+	# MultiMesh Open Steel Bar-Grating covering both trenches cleanly (0.19m bar pitch for 4K >= 60 FPS)
+	var grate_xf: Array[Transform3D] = []
+	for rail_z_off: float in [-0.30, 0.0, 0.30]:
+		grate_xf.append(_xf_box(Vector3(-15.925, FLOOR_Y - 0.010, tz_center + rail_z_off), Vector3(28.50, 0.014, 0.018)))
+	var xi: float = -30.10
+	while xi <= -1.70:
+		grate_xf.append(_xf_box(Vector3(xi, FLOOR_Y - 0.011, tz_center), Vector3(0.028, 0.022, 0.88)))
+		xi += 0.19
+	for rail_x_off: float in [-0.30, 0.0, 0.30]:
+		grate_xf.append(_xf_box(Vector3(tx_center + rail_x_off, FLOOR_Y - 0.010, -46.04), Vector3(0.018, 0.014, 11.10)))
+		grate_xf.append(_xf_box(Vector3(tx_center + rail_x_off, FLOOR_Y - 0.010, -35.56), Vector3(0.018, 0.014, 7.90)))
+	var zi: float = -51.55
+	while zi <= -31.65:
+		if absf(zi - tz_center) >= 0.52:
+			grate_xf.append(_xf_box(Vector3(tx_center, FLOOR_Y - 0.011, zi), Vector3(0.88, 0.022, 0.028)))
+		zi += 0.19
+	_spawn_mm_boxes(tr, "TrenchOpenGratesMM", grate_xf, _mat_forged_steel)
+
+	# Clean Reserved Architectural Floor Bays (NO Control Panels Built Yet!)
 	var duct_scene: PackedScene = load(PATH_FLOOR_DUCT_GLB) as PackedScene
+	var stub_scene: PackedScene = load(PATH_CONDUIT_STUB_GLB) as PackedScene
+	var slots: Dictionary = _build_slot_map()
+
+	# Bay 01: Reserved Main RBMK-1000 Control Arc Bay (X = -19.80..-12.00, Z = -43.80..-36.60)
+	_build_reserved_bay_outline(tr, "ReservedBay01_ControlArc", Vector3(-15.90, FLOOR_Y, -40.20), Vector2(7.80, 7.20))
 	if duct_scene != null:
-		var duct_slots: Dictionary = _build_slot_map()
 		var duct_specs: Array[Dictionary] = [
-			{"name": "FloorCableDuct_N1", "pos": Vector3(-12.10, FLOOR_Y, -44.20), "ry": 0.0},
-			{"name": "FloorCableDuct_N2", "pos": Vector3(-9.40, FLOOR_Y, -44.20), "ry": 0.0},
-			{"name": "FloorCableDuct_S1", "pos": Vector3(-12.10, FLOOR_Y, -35.80), "ry": 0.0},
-			{"name": "FloorCableDuct_S2", "pos": Vector3(-9.40, FLOOR_Y, -35.80), "ry": 0.0},
-			{"name": "FloorCableDuct_E1", "pos": Vector3(-8.05, FLOOR_Y, -42.75), "ry": 90.0},
-			{"name": "FloorCableDuct_E2", "pos": Vector3(-8.05, FLOOR_Y, -40.00), "ry": 90.0},
-			{"name": "FloorCableDuct_E3", "pos": Vector3(-8.05, FLOOR_Y, -37.25), "ry": 90.0},
+			{"name": "Bay01_Duct_NBranch", "pos": Vector3(-15.50, FLOOR_Y, -41.60), "ry": 90.0},
+			{"name": "Bay01_Duct_SBranch", "pos": Vector3(-15.50, FLOOR_Y, -38.40), "ry": 90.0},
+			{"name": "Bay01_Duct_E_N", "pos": Vector3(-14.35, FLOOR_Y, -43.05), "ry": 0.0},
+			{"name": "Bay01_Duct_E_S", "pos": Vector3(-14.35, FLOOR_Y, -36.95), "ry": 0.0},
 		]
 		for ds: Dictionary in duct_specs:
 			var dinst: Node3D = duct_scene.instantiate() as Node3D
 			dinst.name = str(ds["name"])
 			dinst.position = ds["pos"] as Vector3
 			dinst.rotation_degrees = Vector3(0.0, float(ds["ry"]), 0.0)
-			arch.add_child(dinst)
-			_apply_cad_material_slots(dinst, duct_slots)
+			tr.add_child(dinst)
+			_apply_cad_material_slots(dinst, slots)
+			_disable_all_shadows(dinst)
+
+	# Bay 02: Reserved West Mimic Mosaic Wall Bay (X = -30.50..-28.40, Z = -45.60..-34.40)
+	_build_reserved_bay_outline(tr, "ReservedBay02_MimicWall", Vector3(-29.45, FLOOR_Y, -40.00), Vector2(2.10, 11.20))
+	_add_plaque(
+		tr,
+		"WestReservedMimicPlaque",
+		Vector3(HALL_X_MIN + 0.055, FLOOR_Y + 3.45, -40.00),
+		Vector3(0.0, 90.0, 0.0),
+		4.80,
+		0.56,
+		"RESERVED BAY 02 - RBMK-1000 MIMIC WALL",
+		"РЕЗЕРВНАЯ НИША №2 - МНЕМОСХЕМА АКТИВНОЙ ЗОНЫ",
+		Color("#ffb000"),
+		true
+	)
+
+	# Bay 03: Reserved Senior Inspector & Terminal Bay (SE Quadrant X = -9.60..-5.80, Z = -37.60..-34.20)
+	_build_reserved_bay_outline(tr, "ReservedBay03_Inspector", Vector3(-7.70, FLOOR_Y, -35.90), Vector2(3.80, 3.40))
+	_add_plaque(
+		tr,
+		"InspectorCornerReservedPlaque",
+		Vector3(HALL_X_MAX - 0.21, FLOOR_Y + 2.15, -36.00),
+		Vector3(0.0, -90.0, 0.0),
+		1.55,
+		0.24,
+		"RESERVED BAY 03 - INSPECTOR DESK",
+		"ПОСТ ИНСПЕКТОРА ОЛЕГА - ОТДЕЛ КГБ",
+		Color("#ffb000"),
+		false
+	)
+
+	# Conduit Stub-Up Pedestals on solid concrete flanking trenches at the edges of the Reserved Bays
+	if stub_scene != null:
+		var stub_specs: Array[Dictionary] = [
+			{"name": "Bay01_ConduitStub_WN", "pos": Vector3(-19.20, FLOOR_Y, -41.35), "ry": 90.0, "label": "BAY 01 - MAIN ARC N"},
+			{"name": "Bay01_ConduitStub_WS", "pos": Vector3(-19.20, FLOOR_Y, -38.65), "ry": 90.0, "label": "BAY 01 - MAIN ARC S"},
+			{"name": "Bay01_ConduitStub_N", "pos": Vector3(-15.50, FLOOR_Y, -43.05), "ry": 0.0, "label": "BAY 01 - TURBINE WING"},
+			{"name": "Bay01_ConduitStub_S", "pos": Vector3(-15.50, FLOOR_Y, -36.95), "ry": 180.0, "label": "BAY 01 - TERMINAL WING"},
+			{"name": "Bay02_ConduitStub_N", "pos": Vector3(-29.75, FLOOR_Y, -43.60), "ry": 90.0, "label": "BAY 02 - MIMIC BUS N"},
+			{"name": "Bay02_ConduitStub_S", "pos": Vector3(-29.75, FLOOR_Y, -36.40), "ry": 90.0, "label": "BAY 02 - MIMIC BUS S"},
+			{"name": "Bay03_ConduitStub", "pos": Vector3(-7.70, FLOOR_Y, -34.55), "ry": 180.0, "label": "BAY 03 - PRAVDA FEED"},
+		]
+		for si: int in range(stub_specs.size()):
+			var ss: Dictionary = stub_specs[si]
+			var spos: Vector3 = ss["pos"] as Vector3
+			var sry: float = float(ss["ry"])
+			var sinst: Node3D = stub_scene.instantiate() as Node3D
+			sinst.name = str(ss["name"])
+			sinst.position = spos
+			sinst.rotation_degrees = Vector3(0.0, sry, 0.0)
+			tr.add_child(sinst)
+			_apply_cad_material_slots(sinst, slots)
+			_disable_all_shadows(sinst)
+			_add_box_proxy("ConduitStubProxy_%d" % si, Vector3(0.98, 0.65, 0.62), spos + Vector3(0.0, 0.325, 0.0), Vector3(0.0, sry, 0.0))
+			_add_plaque(sinst, "StubPlaque", Vector3(0.0, 0.46, 0.072), Vector3.ZERO, 0.42, 0.10, str(ss["label"]), "", Color("#ffb000"), true, true)
+
+
+func _build_reserved_bay_outline(parent: Node3D, b_name: String, center: Vector3, size_xz: Vector2) -> void:
+	var root: Node3D = Node3D.new()
+	root.name = b_name
+	root.position = center
+	parent.add_child(root)
+	var hw: float = size_xz.x * 0.5
+	var hd: float = size_xz.y * 0.5
+	var corner_len: float = 0.85
+	var bar_w: float = 0.09
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			_add_box(root, "CornerX_%d_%d" % [int(sx), int(sz)], Vector3(corner_len, 0.008, bar_w), Vector3(sx * (hw - corner_len * 0.5), 0.004, sz * hd), _mat_chevron)
+			_add_box(root, "CornerZ_%d_%d" % [int(sx), int(sz)], Vector3(bar_w, 0.008, corner_len), Vector3(sx * hw, 0.004, sz * (hd - corner_len * 0.5)), _mat_chevron)
+
+
+func _build_architectural_arches_and_crane() -> void:
+	var st_root: Node3D = Node3D.new()
+	st_root.name = "MonumentalArchesAndCrane"
+	add_child(st_root)
+
+	var slots: Dictionary = _build_slot_map()
+	slots["brushed_concrete"] = _mat_rib_cad
+	var h_wx: float = HALL_X_MAX - HALL_X_MIN
+	var h_cx: float = (HALL_X_MIN + HALL_X_MAX) * 0.5
+	var h_wz: float = HALL_Z_MAX - HALL_Z_MIN
+	var h_cz: float = (HALL_Z_MIN + HALL_Z_MAX) * 0.5
+
+	# 1. 10 Monumental 6.40m Concrete Arch Pilasters (5 N-S rib bays) + Transverse Ceiling Beams
+	var rib_scene: PackedScene = load(PATH_ARCH_RIB_GLB) as PackedScene
+	var rib_xs: Array[float] = [-27.20, -22.20, -17.20, -12.20, -7.20]
+	for ri: int in range(rib_xs.size()):
+		var rx: float = rib_xs[ri]
+		if rib_scene != null:
+			for side_info: Array in [["N", HALL_Z_MIN, 0.0], ["S", HALL_Z_MAX, 180.0]]:
+				var rinst: Node3D = rib_scene.instantiate() as Node3D
+				rinst.name = "ArchRib_%s_%d" % [str(side_info[0]), ri]
+				rinst.position = Vector3(rx, FLOOR_Y, float(side_info[1]))
+				rinst.rotation_degrees = Vector3(0.0, float(side_info[2]), 0.0)
+				st_root.add_child(rinst)
+				_apply_cad_material_slots(rinst, slots)
+				var z_in: float = 0.34 if str(side_info[0]) == "N" else -0.34
+				_add_box_proxy("ArchRibProxy_%s_%d" % [str(side_info[0]), ri], Vector3(0.96, 4.60, 0.72), Vector3(rx, FLOOR_Y + 2.30, float(side_info[1]) + z_in))
+
+		# Transverse concrete arch beam spanning full 20.8m width overhead (Y = 15.80..16.40m)
+		_add_world_uv_box(st_root, "CeilingTransverseBeam_%d" % ri, Vector3(0.68, 0.62, h_wz), Vector3(rx, FLOOR_Y + HALL_HEIGHT - 0.31, h_cz), _mat_rib)
+
+	# 4 West Wall Brutalist Pilasters framing Reserved Mimic Bay
+	for wzi: int in range(4):
+		var wz: float = [-50.00, -45.90, -34.10, -32.60][wzi]
+		if rib_scene != null:
+			var winst: Node3D = rib_scene.instantiate() as Node3D
+			winst.name = "WestArchRib_%d" % wzi
+			winst.position = Vector3(HALL_X_MIN, FLOOR_Y, wz)
+			winst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			st_root.add_child(winst)
+			_apply_cad_material_slots(winst, slots)
+			_add_box_proxy("WestArchProxy_%d" % wzi, Vector3(0.72, 4.60, 0.96), Vector3(HALL_X_MIN + 0.34, FLOOR_Y + 2.30, wz))
+
+	# Longitudinal concrete ceiling beams & upper acoustic metal wall panels (Y = 13.8..16.2m)
+	for lz: float in [-47.20, -41.60, -36.00]:
+		_add_world_uv_box(st_root, "CeilingLongBeam_%d" % int(-lz * 10.0), Vector3(h_wx, 0.44, 0.48), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT - 0.22, lz), _mat_rib)
+	for bi: int in range(4):
+		var bx: float = (rib_xs[bi] + rib_xs[bi + 1]) * 0.5
+		_add_world_uv_box(st_root, "AcousticBayN_%d" % bi, Vector3(4.10, 2.30, 0.06), Vector3(bx, FLOOR_Y + 4.95, HALL_Z_MIN + 0.03), _mat_acoustic_wall)
+		_add_world_uv_box(st_root, "AcousticBayS_%d" % bi, Vector3(4.10, 2.30, 0.06), Vector3(bx, FLOOR_Y + 4.95, HALL_Z_MAX - 0.03), _mat_acoustic_wall)
+	_add_world_uv_box(st_root, "AcousticBayW_Center", Vector3(0.06, 2.30, 10.60), Vector3(HALL_X_MIN + 0.03, FLOOR_Y + 4.95, -40.00), _mat_acoustic_wall)
+
+	# 2. Crane Runway I-Beams (Y = 15.26m, Z = -47.05 & -36.15) & 2-Ton Yellow Bridge Crane
+	for cz_rail: float in [-47.05, -36.15]:
+		_add_box(st_root, "CraneRunwayBeam_%d" % int(-cz_rail * 10.0), Vector3(24.80, 0.32, 0.24), Vector3(-16.20, FLOOR_Y + 5.26, cz_rail), _mat_cast_iron)
+		_add_box(st_root, "CraneRunwayCap_%d" % int(-cz_rail * 10.0), Vector3(24.80, 0.05, 0.14), Vector3(-16.20, FLOOR_Y + 5.44, cz_rail), _mat_forged_steel)
+	var crane_scene: PackedScene = load(PATH_GANTRY_CRANE_GLB) as PackedScene
+	if crane_scene != null:
+		var crane: Node3D = crane_scene.instantiate() as Node3D
+		crane.name = "BShUMaintenanceGantryCrane"
+		crane.position = Vector3(-15.60, FLOOR_Y + 5.56, -41.60)
+		st_root.add_child(crane)
+		_apply_cad_material_slots(crane, slots)
+		_add_plaque(crane, "CranePlaqueE", Vector3(0.58, -0.18, 0.0), Vector3(0.0, 90.0, 0.0), 1.30, 0.24, "CRANE 2.0 T - BShU-4", "МОСТОВОЙ КРАН 2 Т", Color("#ffb000"), true, true)
+
+	# 3. Architectural Dado Stiles, Skirting, GOST Pipe Runs & Overhead Cable Trays (MultiMesh batched)
+	var iron_xf: Array[Transform3D] = []
+	var steel_xf: Array[Transform3D] = []
+	var copper_xf: Array[Transform3D] = []
+	var red_xf: Array[Transform3D] = []
+	for nz: Array in [[HALL_Z_MIN, 1.0], [HALL_Z_MAX, -1.0]]:
+		var pz: float = float(nz[0])
+		var ins: float = float(nz[1])
+		iron_xf.append(_xf_box(Vector3(h_cx, FLOOR_Y + 0.09, pz + ins * 0.036), Vector3(h_wx - 0.08, 0.18, 0.036)))
+		steel_xf.append(_xf_box(Vector3(h_cx, FLOOR_Y + 1.80, pz + ins * 0.036), Vector3(h_wx - 0.08, 0.055, 0.042)))
+	for py_info: Array in [[FLOOR_Y + 2.48, "red"], [FLOOR_Y + 2.64, "steel"], [FLOOR_Y + 2.80, "copper"]]:
+		var py: float = float(py_info[0])
+		var pk: String = str(py_info[1])
+		var target_arr: Array[Transform3D] = red_xf if pk == "red" else (copper_xf if pk == "copper" else steel_xf)
+		target_arr.append(_xf_box(Vector3(h_cx, py, HALL_Z_MIN + 0.08), Vector3(h_wx - 0.4, 0.06, 0.06)))
+		target_arr.append(_xf_box(Vector3(h_cx, py, HALL_Z_MAX - 0.08), Vector3(h_wx - 0.4, 0.06, 0.06)))
+		target_arr.append(_xf_box(Vector3(HALL_X_MIN + 0.08, py, h_cz), Vector3(0.06, 0.06, h_wz - 0.4)))
+	_spawn_mm_boxes(st_root, "ArchMillworkIronMM", iron_xf, _mat_cast_iron)
+	_spawn_mm_boxes(st_root, "ArchMillworkSteelMM", steel_xf, _mat_forged_steel)
+	_spawn_mm_boxes(st_root, "ArchMillworkCopperMM", copper_xf, _mat_copper)
+	_spawn_mm_boxes(st_root, "ArchMillworkRedPipeMM", red_xf, _mat_alarm_red)
+
+	var tray_scene: PackedScene = load(PATH_OVERHEAD_TRAY_GLB) as PackedScene
+	if tray_scene != null:
+		var tray_specs: Array[Dictionary] = [
+			{"name": "OverheadTray_W1", "pos": Vector3(-29.75, FLOOR_Y + HALL_HEIGHT, -42.50), "ry": 90.0},
+			{"name": "OverheadTray_W2", "pos": Vector3(-29.75, FLOOR_Y + HALL_HEIGHT, -37.50), "ry": 90.0},
+			{"name": "OverheadTray_N1", "pos": Vector3(-18.20, FLOOR_Y + HALL_HEIGHT, -50.80), "ry": 0.0},
+			{"name": "OverheadTray_N2", "pos": Vector3(-14.20, FLOOR_Y + HALL_HEIGHT, -50.80), "ry": 0.0},
+		]
+		for ts: Dictionary in tray_specs:
+			var tinst: Node3D = tray_scene.instantiate() as Node3D
+			tinst.name = str(ts["name"])
+			tinst.position = ts["pos"] as Vector3
+			tinst.rotation_degrees = Vector3(0.0, float(ts["ry"]), 0.0)
+			st_root.add_child(tinst)
+			_apply_cad_material_slots(tinst, slots)
+			_disable_all_shadows(tinst)
+
+
+func _build_observation_mezzanine_and_stairs() -> void:
+	var mez: Node3D = Node3D.new()
+	mez.name = "ObservationMezzanineAndStairs"
+	add_child(mez)
+
+	# Elevated Observation Mezzanine (+3.45m -> Y = 13.45m, clears 2.85m East Archway & leaves 2.95m headroom!)
+	# L-Shaped: East Overlook Gallery (X = -4.20..-1.80, Z = -51.60..-31.40) + South Observation Gallery (X = -27.20..-4.20, Z = -33.40..-31.40)
+	var by: float = FLOOR_Y + MEZZ_Y_OFFSET  # 13.45m
+	var bw: float = MEZZ_WIDTH               # 2.20m
+	var grate_xf: Array[Transform3D] = []
+
+	# 1. East Overlook Gallery Deck (X = -4.00..-1.80, Z = -51.60..-31.40)
+	var e_cx: float = -2.90
+	var e_len: float = 20.20
+	var e_cz: float = -41.50
+	_add_box_proxy("MezzEastProxy", Vector3(bw, 0.14, e_len), Vector3(e_cx, by - 0.07, e_cz))
+	_add_box(mez, "MezzEastBeam", Vector3(0.16, 0.22, e_len), Vector3(-4.00 + 0.08, by - 0.18, e_cz), _mat_cast_iron)
+	_add_box(mez, "MezzEastToeKick", Vector3(0.03, 0.09, 14.80), Vector3(-4.00 + 0.04, by + 0.045, -40.80), _mat_chevron)
+	for rx_e: float in [-3.84, -3.26, -2.54, -1.96]:
+		grate_xf.append(_xf_box(Vector3(rx_e, by - 0.055, e_cz), Vector3(0.038, 0.045, e_len)))
+	var ez_b: float = -51.45
+	while ez_b <= -31.55:
+		grate_xf.append(_xf_box(Vector3(e_cx, by - 0.018, ez_b), Vector3(bw - 0.08, 0.036, 0.044)))
+		ez_b += 0.24
+
+	# 2. South Observation Mezzanine Deck (X = -26.80..-4.00, Z = -33.40..-31.40)
+	var s_wx: float = 22.80
+	var s_cx: float = -15.40
+	var s_cz: float = -32.40
+	_add_box_proxy("MezzSouthProxy", Vector3(s_wx, 0.14, bw), Vector3(s_cx, by - 0.07, s_cz))
+	_add_box(mez, "MezzSouthBeam", Vector3(s_wx, 0.22, 0.16), Vector3(s_cx, by - 0.18, -33.40 + 0.08), _mat_cast_iron)
+	_add_box(mez, "MezzSouthToeKick", Vector3(20.60, 0.09, 0.03), Vector3(-14.30, by + 0.045, -33.40 + 0.04), _mat_chevron)
+	for rz_s: float in [-33.24, -32.68, -32.12, -31.56]:
+		grate_xf.append(_xf_box(Vector3(s_cx, by - 0.055, rz_s), Vector3(s_wx, 0.045, 0.038)))
+	var sx_b: float = -26.65
+	while sx_b <= -4.15:
+		grate_xf.append(_xf_box(Vector3(sx_b, by - 0.018, s_cz), Vector3(0.044, 0.036, bw - 0.08)))
+		sx_b += 0.24
+
+	_spawn_mm_boxes(mez, "MezzanineOpenGrateMM", grate_xf, _mat_forged_steel)
+
+	# Support steel stanchions & cantilever brackets beneath East & South Mezzanines
+	for mz_p: float in [-49.20, -44.20, -37.20, -33.40]:
+		_add_box(mez, "MezzEastPost_%d" % int(-mz_p * 10.0), Vector3(0.16, MEZZ_Y_OFFSET, 0.16), Vector3(-3.92, FLOOR_Y + MEZZ_Y_OFFSET * 0.5, mz_p), _mat_cast_iron)
+		_add_box_proxy("MezzEastPostProxy_%d" % int(-mz_p * 10.0), Vector3(0.22, MEZZ_Y_OFFSET, 0.22), Vector3(-3.92, FLOOR_Y + MEZZ_Y_OFFSET * 0.5, mz_p))
+	for mx_p: float in [-25.00, -19.80, -14.60, -9.40]:
+		_add_box(mez, "MezzSouthBracket_%d" % int(-mx_p * 10.0), Vector3(0.14, 0.18, 2.05), Vector3(mx_p, by - 0.34, -32.42), _mat_forged_steel)
+
+	# MultiMesh-batched Safety Handrails & Industrial Steel Staircases (low draw-call budget for 4K >= 60 FPS!)
+	var rail_iron_xf: Array[Transform3D] = []
+	var rail_chev_xf: Array[Transform3D] = []
+	var stair_tread_xf: Array[Transform3D] = []
+
+	_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(-3.96, by, -48.20), Vector3(-3.96, by, -33.40), 8)
+	_add_box_proxy("MezzRailProxy_East", Vector3(0.10, 1.05, 14.80), Vector3(-3.96, by + 0.52, -40.80))
+	_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(-3.96, by, -51.60), Vector3(-3.96, by, -49.70), 2)
+	_add_box_proxy("MezzRailProxy_EastNorthTip", Vector3(0.10, 1.05, 1.90), Vector3(-3.96, by + 0.52, -50.65))
+	_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(-24.60, by, -33.36), Vector3(-3.96, by, -33.36), 10)
+	_add_box_proxy("MezzRailProxy_South", Vector3(20.64, 1.05, 0.10), Vector3(-14.28, by + 0.52, -33.36))
+	_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(-26.76, by, -33.36), Vector3(-26.76, by, -31.40), 2)
+	_add_box_proxy("MezzRailProxy_SouthWestCap", Vector3(0.10, 1.05, 1.96), Vector3(-26.76, by + 0.52, -32.38))
+
+	# 3. 2 Walkable Industrial Steel Staircases:
+	#    NE Stair: climbs West->East along Z = -49.00 from X = -9.60 (floor) up to X = -4.00 (East Mezzanine)
+	#    SW Stair: climbs East->West along Z = -34.15 from X = -19.80 (floor) up to X = -25.40 (South Mezzanine)
+	var stair_specs: Array[Dictionary] = [
+		{"tag": "NE", "x_bot": -9.60, "x_top": -4.00, "z_c": -49.00, "n_dir": 1.0},
+		{"tag": "SW", "x_bot": -19.80, "x_top": -25.40, "z_c": -34.15, "n_dir": -1.0},
+	]
+	for sp: Dictionary in stair_specs:
+		var tag: String = str(sp["tag"])
+		var x_bot: float = float(sp["x_bot"])
+		var x_top: float = float(sp["x_top"])
+		var sz_c: float = float(sp["z_c"])
+		var n_dir: float = float(sp["n_dir"])
+		var run_len: float = absf(x_top - x_bot)
+		var diag_len: float = sqrt(run_len * run_len + MEZZ_Y_OFFSET * MEZZ_Y_OFFSET)
+		var slope_deg: float = rad_to_deg(atan2(MEZZ_Y_OFFSET, run_len))
+		var tilt_z: float = slope_deg if x_top > x_bot else -slope_deg
+
+		for z_s: float in [sz_c - 0.66, sz_c + 0.66]:
+			rail_iron_xf.append(_xf_beam_between(Vector3(x_bot, FLOOR_Y - 0.08, z_s), Vector3(x_top, by - 0.08, z_s), 0.24, 0.08))
+
+		var step_cnt: int = 16
+		for si: int in range(step_cnt):
+			var frac: float = (float(si) + 0.5) / float(step_cnt)
+			var sx: float = lerpf(x_bot, x_top, frac)
+			var sy: float = FLOOR_Y + frac * MEZZ_Y_OFFSET - 0.04
+			stair_tread_xf.append(_xf_box(Vector3(sx, sy, sz_c), Vector3(0.36, 0.05, 1.24)))
+
+		_add_box_proxy("StairWalkRampProxy_%s" % tag, Vector3(diag_len + 0.30, 0.16, 1.26), Vector3((x_bot + x_top) * 0.5, FLOOR_Y + MEZZ_Y_OFFSET * 0.5 - 0.08, sz_c), Vector3(0.0, 0.0, tilt_z))
+		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, sz_c + n_dir * 0.66), Vector3(x_top, by, sz_c + n_dir * 0.66), 5)
+		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, sz_c - n_dir * 0.66), Vector3(x_top, by, sz_c - n_dir * 0.66), 5)
+
+	_spawn_mm_boxes(mez, "MezzAndStairIronMM", rail_iron_xf, _mat_cast_iron)
+	_spawn_mm_boxes(mez, "MezzAndStairChevronMM", rail_chev_xf, _mat_chevron)
+	_spawn_mm_boxes(mez, "MezzStairTreadsMM", stair_tread_xf, _mat_grate)
+
+	# Upper South Mezzanine Wall Telemetry Board overlooking the hall (cleanly between ArchRib_S_2 and S_3)
+	_add_plaque(mez, "MezzObservationPlaque", Vector3(-14.70, by + 2.15, HALL_Z_MAX - 0.22), Vector3(0.0, 180.0, 0.0), 3.60, 0.44, "SHIFT SUPERVISOR OBSERVATION GALLERY", "ГАЛЕРЕЯ НАБЛЮДЕНИЯ НАЧАЛЬНИКА СМЕНЫ - БЩУ-4", Color("#ffb000"), true)
+
+
+func _xf_beam_between(p0: Vector3, p1: Vector3, height_y: float, thick_z: float) -> Transform3D:
+	var seg_vec: Vector3 = p1 - p0
+	var full_len: float = seg_vec.length()
+	if full_len < 0.01:
+		return Transform3D.IDENTITY
+	var x_ax: Vector3 = seg_vec / full_len
+	var z_ax: Vector3 = x_ax.cross(Vector3.UP)
+	if z_ax.length_squared() < 0.0001:
+		z_ax = Vector3.FORWARD
+	else:
+		z_ax = z_ax.normalized()
+	var y_ax: Vector3 = z_ax.cross(x_ax).normalized()
+	var b: Basis = Basis(x_ax, y_ax, z_ax).scaled_local(Vector3(full_len, height_y, thick_z))
+	return Transform3D(b, (p0 + p1) * 0.5)
+
+
+func _append_railing_run_mm(iron_xf: Array[Transform3D], chev_xf: Array[Transform3D], p0: Vector3, p1: Vector3, post_count: int) -> void:
+	if p0.distance_to(p1) < 0.1:
+		return
+	iron_xf.append(_xf_beam_between(p0 + Vector3(0.0, 0.54, 0.0), p1 + Vector3(0.0, 0.54, 0.0), 0.038, 0.038))
+	chev_xf.append(_xf_beam_between(p0 + Vector3(0.0, 1.02, 0.0), p1 + Vector3(0.0, 1.02, 0.0), 0.038, 0.038))
+	for pi: int in range(post_count + 1):
+		var t: float = float(pi) / float(maxi(1, post_count))
+		var pp: Vector3 = p0.lerp(p1, t)
+		iron_xf.append(_xf_box(pp + Vector3(0.0, 0.525, 0.0), Vector3(0.044, 1.05, 0.044)))
 
 
 func _build_cctv_surveillance_wall() -> void:
@@ -942,20 +1348,20 @@ func _build_cctv_surveillance_wall() -> void:
 	var ksp_scene: PackedScene = load(PATH_CHART_CABINET_GLB) as PackedScene
 	var slots: Dictionary = _build_slot_map()
 
-	# 8 Live Sector 84 World Cameras mounted across 4 side-by-side CCTV Monitor Bays
+	# Preserved 8 Live Sector 84 World Cameras mounted across 4 side-by-side CCTV Monitor Bays on North Wall (Z = -51.35)
 	var cam_feeds: Array[Dictionary] = [
 		{"id": "CAM-01", "name": "TURBINE HALL K-500", "bay": 0, "tier": "upper", "pos": Vector3(5.40, 4.85, 19.20), "target": Vector3(0.45, 2.35, 3.20), "fov": 64.0, "zones": PackedStringArray(["turbine"])},
-		{"id": "CAM-02", "name": "TURBINE GALLERY / HV", "bay": 1, "tier": "upper", "pos": Vector3(6.80, 4.10, 21.00), "target": Vector3(9.40, 1.85, 11.20), "fov": 66.0, "zones": PackedStringArray(["turbine"])},
+		{"id": "CAM-02", "name": "TURBINE GALLERY - HV", "bay": 1, "tier": "upper", "pos": Vector3(6.80, 4.10, 21.00), "target": Vector3(9.40, 1.85, 11.20), "fov": 66.0, "zones": PackedStringArray(["turbine"])},
 		{"id": "CAM-03", "name": "REACTOR HALL ELENA", "bay": 2, "tier": "upper", "pos": Vector3(6.20, 4.40, -57.80), "target": Vector3(-0.40, 1.85, -72.80), "fov": 68.0, "zones": PackedStringArray(["reactor"])},
 		{"id": "CAM-04", "name": "SPENT FUEL POOL", "bay": 3, "tier": "upper", "pos": Vector3(3.20, 4.80, -62.20), "target": Vector3(9.55, 1.15, -72.50), "fov": 64.0, "zones": PackedStringArray(["reactor"])},
 		{"id": "CAM-05", "name": "NORTH CORRIDOR B1", "bay": 0, "tier": "lower", "pos": Vector3(1.15, 2.72, -31.80), "target": Vector3(0.0, 1.45, -49.50), "fov": 68.0, "zones": PackedStringArray(["north", "reactor"])},
 		{"id": "CAM-06", "name": "ELEVATOR BAY B1", "bay": 1, "tier": "lower", "pos": Vector3(-1.35, 2.70, -37.00), "target": Vector3(2.20, 1.50, -40.00), "fov": 66.0, "zones": PackedStringArray(["north"])},
 		{"id": "CAM-07", "name": "SOUTH CORRIDOR B1", "bay": 2, "tier": "lower", "pos": Vector3(1.15, 2.72, 31.40), "target": Vector3(0.0, 1.45, 48.00), "fov": 68.0, "zones": PackedStringArray(["approach", "workshop"])},
-		{"id": "CAM-08", "name": "SPARE PARTS WORKSHOP", "bay": 3, "tier": "lower", "pos": Vector3(-0.75, 2.75, 51.80), "target": Vector3(3.60, 1.25, 55.60), "fov": 68.0, "zones": PackedStringArray(["workshop"])},
+		{"id": "CAM-08", "name": "WORKSHOP B1", "bay": 3, "tier": "lower", "pos": Vector3(-0.75, 2.75, 51.80), "target": Vector3(3.60, 1.25, 55.60), "fov": 68.0, "zones": PackedStringArray(["workshop"])},
 	]
 
-	var bay_xs: Array[float] = [-10.80, -9.05, -7.30, -5.55]
-	var wall_z: float = -46.15
+	var bay_xs: Array[float] = [-18.75, -17.00, -15.25, -13.50]
+	var wall_z: float = -51.35
 	var bay_nodes: Array[Node3D] = []
 
 	if bay_scene != null:
@@ -966,26 +1372,14 @@ func _build_cctv_surveillance_wall() -> void:
 			inst.position = Vector3(bx, FLOOR_Y, wall_z)
 			cctv_root.add_child(inst)
 			_apply_cad_material_slots(inst, slots)
+			_disable_all_shadows(inst)
 			bay_nodes.append(inst)
 			_add_box_proxy("CCTVBayProxy_%d" % bi, Vector3(1.70, 3.00, 0.86), Vector3(bx, FLOOR_Y + 1.50, wall_z))
-			_add_plaque(
-				inst,
-				"CCTVBayHeaderPlaque_%d" % bi,
-				Vector3(0.0, 2.74, 0.422),
-				Vector3.ZERO,
-				1.22,
-				0.19,
-				"BAY 0%d  •  CAMERA BANK" % (bi + 1),
-				"СЕКЦИЯ ВИДЕОНАБЛЮДЕНИЯ №%d" % (bi + 1),
-				Color("#ffb000"),
-				false,
-				true
-			)
+			_add_plaque(inst, "CCTVBayHeaderPlaque_%d" % bi, Vector3(0.0, 2.74, 0.422), Vector3.ZERO, 1.22, 0.19, "BAY 0%d - CAMERA BANK" % (bi + 1), "СЕКЦИЯ ВИДЕОНАБЛЮДЕНИЯ №%d" % (bi + 1), Color("#ffb000"), false, true)
 
-	# Flanking KSP-4 Chart Cabinets anchoring left/right ends of CCTV Wall
 	if ksp_scene != null:
 		for fi: int in range(2):
-			var kx: float = -12.45 if fi == 0 else -3.90
+			var kx: float = -20.35 if fi == 0 else -11.90
 			var kinst: Node3D = ksp_scene.instantiate() as Node3D
 			kinst.name = "NorthChartCabinet_%d" % fi
 			kinst.position = Vector3(kx, FLOOR_Y, wall_z)
@@ -993,24 +1387,23 @@ func _build_cctv_surveillance_wall() -> void:
 			var k_slots: Dictionary = _build_slot_map()
 			k_slots["glass_window"] = _mat_clear_bay_glass
 			_apply_cad_material_slots(kinst, k_slots)
+			_disable_all_shadows(kinst)
 			_add_box_proxy("NorthKSPProxy_%d" % fi, Vector3(1.06, 2.70, 0.80), Vector3(kx, FLOOR_Y + 1.35, wall_z))
 
-	# Grand Header Kremlin Plaque centered above the 4 CCTV bays
 	_add_plaque(
 		cctv_root,
 		"CCTVWallHeaderPlaque",
-		Vector3(-8.175, FLOOR_Y + 3.24, wall_z + 0.38),
+		Vector3(-16.125, FLOOR_Y + 3.28, wall_z + 0.38),
 		Vector3.ZERO,
-		6.20,
-		0.38,
+		6.40,
+		0.40,
 		"SECTOR 84 CCTV SURVEILLANCE WALL",
-		"ПОСТ ТЕЛЕНАБЛЮДЕНИЯ БЩУ-4  •  КАМЕРЫ КТП-01 — КТП-08",
+		"ПОСТ ТЕЛЕНАБЛЮДЕНИЯ БЩУ-4 - КАМЕРЫ КТП-01 - КТП-08",
 		Color("#33ff66"),
 		true,
 		false
 	)
 
-	# Wire all 8 Live 3D SubViewport CCTV feeds onto Upper & Lower Monitor shrouds
 	for ci: int in range(cam_feeds.size()):
 		var cf: Dictionary = cam_feeds[ci]
 		var bi: int = int(cf["bay"])
@@ -1064,7 +1457,7 @@ func _build_cctv_surveillance_wall() -> void:
 		bay.add_child(holder)
 
 		var qm: QuadMesh = QuadMesh.new()
-		qm.size = Vector2(1.02, 0.58)
+		qm.size = Vector2(0.94, 0.53)
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.name = "CCTVScreenQuad_%02d" % (ci + 1)
 		mi.mesh = qm
@@ -1073,392 +1466,231 @@ func _build_cctv_surveillance_wall() -> void:
 		mi.material_override = smat
 		holder.add_child(mi)
 
-		# Flush nameplate on control strip under monitor
-		_add_plaque(
-			bay,
-			"CCTVLabel_%s" % str(cf["id"]),
-			Vector3(0.0, mon_y - 0.395, 0.408),
-			Vector3.ZERO,
-			0.33,
-			0.072,
-			str(cf["id"]),
-			str(cf["name"]),
-			Color("#ffb000"),
-			false,
-			true
-		)
+		_add_plaque(bay, "CCTVLabel_%s" % str(cf["id"]), Vector3(0.0, mon_y - 0.395, 0.408), Vector3.ZERO, 0.33, 0.072, str(cf["id"]), str(cf["name"]), Color("#ffb000"), false, true)
 
 
-func _build_west_mimic_wall() -> void:
-	var mimic_root: Node3D = Node3D.new()
-	mimic_root.name = "WestWallMimicBoard"
-	add_child(mimic_root)
-
-	var m_scene: PackedScene = load(PATH_MIMIC_PANEL_GLB) as PackedScene
-	var k_scene: PackedScene = load(PATH_CHART_CABINET_GLB) as PackedScene
-	var slots: Dictionary = _build_slot_map()
-	var wall_x: float = -14.32
-
-	# 3 Monumental Mimic Sections centered at Z = -41.95, -40.00, -38.05 facing East (+X)
-	var specs: Array[Dictionary] = [
-		{"z": -41.95, "ch": 1, "sz": 1.54, "title": "K-500 TURBINE STEAM", "sub": "ПАРОВОЙ КОНТУР ТГ-1"},
-		{"z": -40.00, "ch": 0, "sz": 1.54, "title": "RBMK-1000 CORE MOSAIC", "sub": "СХЕМА РЕАКТОРА БЩУ-4"},
-		{"z": -38.05, "ch": 2, "sz": 1.54, "title": "6kV POWER DISTRIBUTION", "sub": "ШИНЫ ОХЛАЖДЕНИЯ / ЗАЩИТЫ"},
-	]
-	if m_scene != null:
-		for si: int in range(specs.size()):
-			var sp: Dictionary = specs[si]
-			var pz: float = float(sp["z"])
-			var inst: Node3D = m_scene.instantiate() as Node3D
-			inst.name = "MimicPanelSection_%d" % si
-			inst.position = Vector3(wall_x, FLOOR_Y, pz)
-			inst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-			mimic_root.add_child(inst)
-			_apply_cad_material_slots(inst, slots)
-			_add_box_proxy("MimicPanelProxy_%d" % si, Vector3(0.76, 3.20, 1.90), Vector3(wall_x, FLOOR_Y + 1.60, pz))
-
-			var qm: QuadMesh = QuadMesh.new()
-			qm.size = Vector2(float(sp["sz"]), float(sp["sz"]))
-			var qmi: MeshInstance3D = MeshInstance3D.new()
-			qmi.name = "MimicDisplayQuad_%d" % si
-			qmi.mesh = qm
-			qmi.position = Vector3(0.0, 1.82, 0.320)
-			qmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var ch_i: int = int(sp["ch"])
-			if ch_i < _crt_materials.size():
-				qmi.material_override = _crt_materials[ch_i]
-			inst.add_child(qmi)
-
-			_add_plaque(
-				inst,
-				"MimicHeaderPlaque_%d" % si,
-				Vector3(0.0, 2.71, 0.352),
-				Vector3.ZERO,
-				0.84,
-				0.085,
-				str(sp["title"]),
-				str(sp["sub"]),
-				Color("#ffb000"),
-				false,
-				true
-			)
-
-	# Flanking KSP-4 Cabinets at Z = -44.15 & Z = -35.85
-	if k_scene != null:
-		for ki: int in range(2):
-			var kz: float = -44.15 if ki == 0 else -35.85
-			var kinst: Node3D = k_scene.instantiate() as Node3D
-			kinst.name = "WestChartCabinet_%d" % ki
-			kinst.position = Vector3(wall_x, FLOOR_Y, kz)
-			kinst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-			mimic_root.add_child(kinst)
-			var k_slots: Dictionary = _build_slot_map()
-			k_slots["glass_window"] = _mat_clear_bay_glass
-			_apply_cad_material_slots(kinst, k_slots)
-			_add_box_proxy("WestKSPProxy_%d" % ki, Vector3(0.80, 2.70, 1.06), Vector3(wall_x, FLOOR_Y + 1.35, kz))
-
-	# Wide Architectural Header above Mimic Wall
-	_add_plaque(
-		mimic_root,
-		"WestMimicHeaderMaster",
-		Vector3(wall_x + 0.36, FLOOR_Y + 3.68, -40.00),
-		Vector3(0.0, 90.0, 0.0),
-		5.40,
-		0.38,
-		"MINATOM-84  •  RBMK-1000 MAIN MIMIC WALL",
-		"МНЕМОСХЕМА АКТИВНОЙ ЗОНЫ  •  РЕАКТОР №4 (СЕКТОР 84)",
-		Color("#33ff66"),
-		true,
-		false
-	)
-
-
-func _build_curved_control_consoles() -> void:
-	var cons_root: Node3D = Node3D.new()
-	cons_root.name = "CurvedControlConsoleArc"
-	add_child(cons_root)
-	var console_slots: Dictionary = _build_slot_map()
-	console_slots["glass_window"] = _mat_clear_bay_glass
-
-	# 1. Center Main Reactor Control Desk (-10.80, FLOOR_Y, -40.00, rot_y=90 -> operator stands on East looking West!)
-	var desk_scene: PackedScene = load(PATH_REACTOR_DESK_GLB) as PackedScene
-	if desk_scene != null:
-		var desk: Node3D = desk_scene.instantiate() as Node3D
-		desk.name = "MainReactorControlDesk"
-		desk.position = Vector3(-10.80, FLOOR_Y, -40.00)
-		desk.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		cons_root.add_child(desk)
-		_apply_cad_material_slots(desk, console_slots)
-		_disable_shadow_on_slot(desk, "glass")
-		_add_box_proxy("MainReactorDeskProxy", Vector3(1.18, 1.38, 2.20), Vector3(-10.80, FLOOR_Y + 0.69, -40.00))
-		_spawn_shared_prop(cons_root, "MainDeskChair", PATH_CHAIR_GLB, Vector3(-9.25, FLOOR_Y, -40.00), Vector3(0.0, -98.0, 0.0))
-
-		_wire_main_desk_interactions(desk)
-
-		# Crisp stamped control plates above levers & AZ-5
-		_add_plaque(desk, "DeskHeaderPlaque", Vector3(0.0, 1.44, -0.10), Vector3(-14.0, 0.0, 0.0), 1.40, 0.12, "REACTOR POWER & PROTECTION", "УПРАВЛЕНИЕ МОЩНОСТЬЮ  •  АЗ-5", Color("#ffb000"), false, true)
-
-	# 2. North-West Turbine Wing Console (-10.10, FLOOR_Y, -42.45, rot_y=58 deg)
-	# 3. South-West Supervisor / K.O.M.R.A.D.-84 Terminal Console (-10.10, FLOOR_Y, -37.55, rot_y=122 deg)
-	# 4. North CCTV Observation Desk (-8.15, FLOOR_Y, -43.65, rot_y=180 -> facing North at CCTV wall!)
-	var aux_scene: PackedScene = load(PATH_AUX_CONSOLE_GLB) as PackedScene
-	if aux_scene != null:
-		var aux_specs: Array[Dictionary] = [
-			{"name": "TurbineSyncWingConsole", "pos": Vector3(-10.10, FLOOR_Y, -42.45), "ry": 58.0, "ch": 3, "chair_off": Vector3(1.15, 0.0, 0.72), "chair_ry": -115.0},
-			{"name": "SupervisorKomradConsole", "pos": Vector3(-10.10, FLOOR_Y, -37.55), "ry": 122.0, "ch": 4, "chair_off": Vector3(1.15, 0.0, -0.72), "chair_ry": -65.0},
-			{"name": "CCTVObservationDesk", "pos": Vector3(-8.15, FLOOR_Y, -43.65), "ry": 180.0, "ch": 5, "chair_off": Vector3(0.0, 0.0, 1.05), "chair_ry": 170.0},
-		]
-		for ai: int in range(aux_specs.size()):
-			var sp: Dictionary = aux_specs[ai]
-			var cpos: Vector3 = sp["pos"] as Vector3
-			var ry: float = float(sp["ry"])
-			var inst: Node3D = aux_scene.instantiate() as Node3D
-			inst.name = str(sp["name"])
-			inst.position = cpos
-			inst.rotation_degrees = Vector3(0.0, ry, 0.0)
-			cons_root.add_child(inst)
-			_apply_cad_material_slots(inst, console_slots)
-			_disable_shadow_on_slot(inst, "glass")
-			_add_box_proxy("AuxConsoleProxy_%d" % ai, Vector3(1.86, 1.32, 1.02), cpos + Vector3(0.0, 0.66, 0.0), Vector3(0.0, ry, 0.0))
-
-			# Live SubViewport CRT mounted inside AuxCRT_Pivot (-0.34, 1.14, -0.08, rot_x=-8 deg)
-			var crt_holder: Node3D = Node3D.new()
-			crt_holder.name = "AuxCRTScreenMount"
-			crt_holder.position = Vector3(-0.34, 1.14, -0.08)
-			crt_holder.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
-			inst.add_child(crt_holder)
-			var qm: QuadMesh = QuadMesh.new()
-			qm.size = Vector2(0.46, 0.30)
-			var mi: MeshInstance3D = MeshInstance3D.new()
-			mi.name = "AuxCRTScreenQuad"
-			mi.mesh = qm
-			mi.position = Vector3(0.0, 0.0, 0.012)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var ch_i: int = int(sp["ch"])
-			if ch_i < _crt_materials.size():
-				mi.material_override = _crt_materials[ch_i]
-			crt_holder.add_child(mi)
-
-			var chair_pos: Vector3 = cpos + (sp["chair_off"] as Vector3)
-			_spawn_shared_prop(cons_root, "AuxChair_%d" % ai, PATH_CHAIR_GLB, chair_pos, Vector3(0.0, float(sp["chair_ry"]), 0.0))
-
-
-func _wire_main_desk_interactions(desk: Node3D) -> void:
-	_shift_pivot = desk.find_child("ShiftClutchPivot", true, false) as Node3D
-	_coolant_wheel_pivot = desk.find_child("CoolantWheelPivot", true, false) as Node3D
-	_az5_cover_pivot = desk.find_child("AZ5CoverPivot", true, false) as Node3D
-	_az5_button_pivot = desk.find_child("AZ5ButtonPivot", true, false) as Node3D
-
-	if _shift_pivot != null:
-		_attach_interact_hitbox(_shift_pivot, "shift_clutch", Vector3(0.14, 0.26, 0.14), Vector3(0.0, 0.13, 0.0), {"type": "clutch"})
-		_shift_pivot.rotation_degrees.x = -22.0
-
-	var rail_names: Array[String] = ["COOLING", "DEFENSE", "FACILITY"]
-	for li: int in range(3):
-		var lp: Node3D = desk.find_child("LeverPivot_%d" % li, true, false) as Node3D
-		if lp != null:
-			_lever_pivots.append(lp)
-			_attach_interact_hitbox(lp, "lever_%d" % li, Vector3(0.12, 0.25, 0.14), Vector3(0.0, 0.12, 0.0), {"type": "lever", "index": li, "rail_name": rail_names[li]})
-			lp.rotation_degrees.x = lerpf(-34.0, 34.0, _lever_norms[li])
-
-	if _coolant_wheel_pivot != null:
-		_attach_interact_hitbox(_coolant_wheel_pivot, "coolant_wheel", Vector3(0.28, 0.12, 0.28), Vector3(0.0, 0.03, 0.0), {"type": "wheel"})
-
-	if _az5_cover_pivot != null:
-		_attach_interact_hitbox(_az5_cover_pivot, "az5_cover", Vector3(0.20, 0.12, 0.20), Vector3(0.0, 0.04, 0.088), {"type": "az5_cover"})
-
-	if _az5_button_pivot != null:
-		_attach_interact_hitbox(_az5_button_pivot, "az5_button", Vector3(0.12, 0.08, 0.12), Vector3(0.0, 0.03, 0.0), {"type": "az5_button"})
-
-
-func _attach_interact_hitbox(parent: Node3D, id_str: String, box_sz: Vector3, local_pos: Vector3, spec: Dictionary) -> void:
-	var sb: StaticBody3D = StaticBody3D.new()
-	sb.name = "Hitbox_%s" % id_str
-	sb.collision_layer = INTERACT_LAYER_MASK
-	sb.collision_mask = 0
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var bs: BoxShape3D = BoxShape3D.new()
-	bs.size = box_sz
-	cs.shape = bs
-	cs.position = local_pos
-	sb.add_child(cs)
-	parent.add_child(sb)
-	var entry: Dictionary = spec.duplicate()
-	entry["id"] = id_str
-	_interact_colliders[sb] = entry
-
-
-func _raycast_console(screen_pos: Vector2) -> Dictionary:
-	var cam: Camera3D = get_viewport().get_camera_3d()
-	if cam == null:
-		return {}
-	var query_pos: Vector2 = screen_pos
-	if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-		query_pos = get_viewport().get_visible_rect().size * 0.5
-	var ray_from: Vector3 = cam.project_ray_origin(query_pos)
-	var ray_to: Vector3 = ray_from + cam.project_ray_normal(query_pos) * RAY_DIST_M
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, INTERACT_LAYER_MASK)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
-		return {}
-	var col: Object = hit.get("collider") as Object
-	if col != null and _interact_colliders.has(col):
-		return _interact_colliders[col] as Dictionary
-	return {}
-
-
-func _handle_control_press(spec: Dictionary, mouse_y: float) -> void:
-	var ctype: String = str(spec.get("type", ""))
-	if ctype == "lever":
-		var li: int = int(spec.get("index", 0))
-		_active_drag_id = "lever_%d" % li
-		_drag_start_y = mouse_y
-		_drag_start_val = _lever_norms[li]
-	elif ctype == "clutch":
-		_shift_engaged = not _shift_engaged
-		if _shift_pivot != null:
-			var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(_shift_pivot, "rotation_degrees:x", 22.0 if _shift_engaged else -22.0, 0.18)
-			_active_tweens.append(tw)
-	elif ctype == "wheel":
-		_active_drag_id = "wheel"
-		_drag_start_y = mouse_y
-		_drag_start_val = _coolant_angle_deg
-	elif ctype == "az5_cover":
-		_az5_cover_open = not _az5_cover_open
-		if _az5_cover_pivot != null:
-			var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(_az5_cover_pivot, "rotation_degrees:x", -92.0 if _az5_cover_open else 12.0, 0.22)
-			_active_tweens.append(tw)
-	elif ctype == "az5_button" and _az5_button_pivot != null:
-		if not _az5_cover_open:
-			_az5_cover_open = true
-			if _az5_cover_pivot != null:
-				var tw_c: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				tw_c.tween_property(_az5_cover_pivot, "rotation_degrees:x", -92.0, 0.22)
-				_active_tweens.append(tw_c)
-			return
-		var tw_b: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw_b.tween_property(_az5_button_pivot, "position:y", 0.902, 0.08)
-		tw_b.tween_property(_az5_button_pivot, "position:y", 0.922, 0.14)
-		_active_tweens.append(tw_b)
-
-
-func _update_control_drag(mouse_y: float) -> void:
-	if _active_drag_id.begins_with("lever_"):
-		var li: int = int(_active_drag_id.trim_prefix("lever_"))
-		var delta_n: float = (_drag_start_y - mouse_y) / 180.0
-		var norm: float = clampf(_drag_start_val + delta_n, 0.0, 1.0)
-		_lever_norms[li] = norm
-		if li < _lever_pivots.size() and is_instance_valid(_lever_pivots[li]):
-			_lever_pivots[li].rotation_degrees.x = lerpf(-34.0, 34.0, norm)
-		if li == 2 and is_instance_valid(GameState):
-			GameState.facility_mw = snappedf(norm * 60.0, 5.0)
-	elif _active_drag_id == "wheel":
-		var delta_deg: float = (_drag_start_y - mouse_y) * 1.4
-		_coolant_angle_deg = _drag_start_val + delta_deg
-		if is_instance_valid(_coolant_wheel_pivot):
-			_coolant_wheel_pivot.rotation_degrees.y = _coolant_angle_deg
-
-
-func _end_control_drag() -> void:
-	if _active_drag_id.begins_with("lever_"):
-		var li: int = int(_active_drag_id.trim_prefix("lever_"))
-		var snapped_n: float = snappedf(_lever_norms[li], 0.05)
-		_lever_norms[li] = snapped_n
-		if li < _lever_pivots.size() and is_instance_valid(_lever_pivots[li]):
-			var tw: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(_lever_pivots[li], "rotation_degrees:x", lerpf(-34.0, 34.0, snapped_n), 0.14)
-			_active_tweens.append(tw)
-	_active_drag_id = ""
-
-
-func _build_south_and_dressing_props() -> void:
+func _build_organic_briefing_and_dressing() -> void:
 	var props: Node3D = Node3D.new()
-	props.name = "ControlRoomDressingProps"
+	props.name = "ControlRoomOrganicAndLivedInProps"
 	add_child(props)
 
+	var slots: Dictionary = _build_slot_map()
+	var k_slots: Dictionary = _build_slot_map()
+	k_slots["glass_window"] = _mat_clear_bay_glass
+
+	# 1. South Shift Briefing & Tea Lounge Zone (under South Mezzanine, X = -18.80..-11.60, Z = -34.20..-31.50)
+	_add_box(props, "LoungeWoodWallPanel_S", Vector3(8.40, 1.85, 0.05), Vector3(-15.00, FLOOR_Y + 0.925, HALL_Z_MAX - 0.03), _mat_wood_panels)
+
+	var brief_scene: PackedScene = load(PATH_BRIEFING_TABLE_GLB) as PackedScene
+	if brief_scene != null:
+		var bt: Node3D = brief_scene.instantiate() as Node3D
+		bt.name = "ShiftBriefingTable"
+		bt.position = Vector3(-14.60, FLOOR_Y, -34.25)
+		bt.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		props.add_child(bt)
+		_apply_cad_material_slots(bt, slots)
+		_disable_all_shadows(bt)
+		_add_box_proxy("ShiftBriefingTableProxy", Vector3(2.62, 0.84, 1.18), Vector3(-14.60, FLOOR_Y + 0.42, -34.25))
+
+	var sofa_scene: PackedScene = load(PATH_LOUNGE_SOFA_GLB) as PackedScene
+	if sofa_scene != null:
+		var sf: Node3D = sofa_scene.instantiate() as Node3D
+		sf.name = "ShiftLoungeSofa"
+		sf.position = Vector3(-14.60, FLOOR_Y, -32.15)
+		sf.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		props.add_child(sf)
+		_apply_cad_material_slots(sf, slots)
+		_disable_all_shadows(sf)
+		_add_box_proxy("ShiftLoungeSofaProxy", Vector3(2.26, 0.88, 0.90), Vector3(-14.60, FLOOR_Y + 0.44, -32.15))
+
+	var chair_scene: PackedScene = load(PATH_DRAPED_CHAIR_GLB) as PackedScene
+	if chair_scene != null:
+		for ci: int in range(3):
+			var c_specs: Array[Dictionary] = [
+				{"pos": Vector3(-15.30, FLOOR_Y, -35.25), "ry": 168.0},
+				{"pos": Vector3(-13.85, FLOOR_Y, -35.20), "ry": -162.0},
+				{"pos": Vector3(-16.55, FLOOR_Y, -34.20), "ry": 82.0},
+			]
+			var cs: Dictionary = c_specs[ci]
+			var ch: Node3D = chair_scene.instantiate() as Node3D
+			ch.name = "BriefingDrapedChair_%d" % ci
+			ch.position = cs["pos"] as Vector3
+			ch.rotation_degrees = Vector3(0.0, float(cs["ry"]), 0.0)
+			props.add_child(ch)
+			_apply_cad_material_slots(ch, slots)
+			_disable_all_shadows(ch)
+			_add_cyl_proxy("BriefingChairProxy_%d" % ci, 0.34, 1.05, (cs["pos"] as Vector3) + Vector3(0.0, 0.525, 0.0))
+
+	# 2. Architectural Wall Telemetry, Master Moscow Clock & Shift Roster Boards (flanking East Wall Archway)
+	var board_scene: PackedScene = load(PATH_TELEMETRY_BOARD_GLB) as PackedScene
+	if board_scene != null:
+		for bi: int in range(2):
+			var bz: float = -45.60 if bi == 0 else -35.40
+			var binst: Node3D = board_scene.instantiate() as Node3D
+			binst.name = "WallTelemetryBoard_%d" % bi
+			binst.position = Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 1.82, bz)
+			binst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+			props.add_child(binst)
+			_apply_cad_material_slots(binst, slots)
+			_disable_all_shadows(binst)
+			_add_plaque(binst, "TelemetryHeader", Vector3(0.0, 0.56, 0.112), Vector3.ZERO, 2.15, 0.18, "MOSCOW TIME - SHIFT ROSTER BShU-4" if bi == 0 else "SECTOR 84 RADIATION - SHIFT LOG", "ГРАФИК СМЕН БЩУ-4", Color("#ffb000"), true, true)
+
+	# 3. Organic Potted Fiddle-Leaf Figs, Ferns & Rubber Plants (6 lush plants breaking industrial geometry!)
+	var fig_scene: PackedScene = load(PATH_FIDDLE_PLANTER_GLB) as PackedScene
+	var fern_scene: PackedScene = load(PATH_FERN_GLB) as PackedScene
+	var rubber_scene: PackedScene = load(PATH_RUBBER_PLANT_GLB) as PackedScene
+	var plant_specs: Array[Dictionary] = [
+		{"name": "FiddleFig_ArchN", "scene": fig_scene, "pos": Vector3(-2.60, FLOOR_Y, -42.55), "ry": -135.0},
+		{"name": "FiddleFig_ArchS", "scene": fig_scene, "pos": Vector3(-2.60, FLOOR_Y, -37.45), "ry": 135.0},
+		{"name": "FiddleFig_LoungeW", "scene": fig_scene, "pos": Vector3(-18.20, FLOOR_Y, -32.10), "ry": 22.0},
+		{"name": "FiddleFig_LoungeE", "scene": fig_scene, "pos": Vector3(-11.20, FLOOR_Y, -32.10), "ry": -28.0},
+		{"name": "PottedFern_WestN", "scene": fern_scene, "pos": Vector3(-29.20, FLOOR_Y, -46.90), "ry": 32.0},
+		{"name": "RubberPlant_WestS", "scene": rubber_scene, "pos": Vector3(-29.20, FLOOR_Y, -33.10), "ry": -36.0},
+	]
+	for pi: int in range(plant_specs.size()):
+		var ps_d: Dictionary = plant_specs[pi]
+		var p_sc: PackedScene = ps_d["scene"] as PackedScene
+		if p_sc == null:
+			p_sc = fig_scene
+		if p_sc == null:
+			continue
+		var ppos: Vector3 = ps_d["pos"] as Vector3
+		var pinst: Node3D = p_sc.instantiate() as Node3D
+		pinst.name = str(ps_d["name"])
+		pinst.position = ppos
+		pinst.rotation_degrees = Vector3(0.0, float(ps_d["ry"]), 0.0)
+		props.add_child(pinst)
+		_apply_cad_material_slots(pinst, slots)
+		_disable_all_shadows(pinst)
+		_add_cyl_proxy("ControlPlantProxy_%d" % pi, 0.38, 1.65, ppos + Vector3(0.0, 0.825, 0.0))
+
+	# 4. Flanking Relay Cabinets, Service Cart, Cable Octopus Hubs, Coat Tree, Radiators & Wall Safety Gear
 	var ksp_scene: PackedScene = load(PATH_CHART_CABINET_GLB) as PackedScene
 	if ksp_scene != null:
-		var k_slots: Dictionary = _build_slot_map()
-		k_slots["glass_window"] = _mat_clear_bay_glass
-		for si: int in range(3):
-			var sx: float = -11.80 + float(si) * 2.00
-			var inst: Node3D = ksp_scene.instantiate() as Node3D
-			inst.name = "SouthRelayCabinet_%d" % si
-			inst.position = Vector3(sx, FLOOR_Y, -33.75)
-			inst.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-			props.add_child(inst)
-			_apply_cad_material_slots(inst, k_slots)
-			_add_box_proxy("SouthKSPProxy_%d" % si, Vector3(1.06, 2.70, 0.80), Vector3(sx, FLOOR_Y + 1.35, -33.75))
+		for si: int in range(2):
+			var kx: float = -25.60 + float(si) * 2.10
+			var kinst: Node3D = ksp_scene.instantiate() as Node3D
+			kinst.name = "NorthWestRelayCabinet_%d" % si
+			kinst.position = Vector3(kx, FLOOR_Y, HALL_Z_MIN + 0.55)
+			props.add_child(kinst)
+			_apply_cad_material_slots(kinst, k_slots)
+			_disable_all_shadows(kinst)
+			_add_box_proxy("NWKspProxy_%d" % si, Vector3(1.06, 2.70, 0.80), Vector3(kx, FLOOR_Y + 1.35, HALL_Z_MIN + 0.55))
 
-	# Shared 1984 Soviet wall instrumentation & Oleg SE corner bay placard
-	_spawn_shared_prop(props, "SouthWallBreakerSHO4", PATH_SHO4_BREAKER_GLB, Vector3(-5.40, FLOOR_Y, HALL_Z_MAX - 0.05), Vector3(0.0, 180.0, 0.0))
-	_spawn_shared_prop(props, "SouthWallFireKit", PATH_FIRE_STATION_GLB, Vector3(-3.30, FLOOR_Y + 0.90, HALL_Z_MAX - 0.05), Vector3(0.0, 180.0, 0.0))
-	_spawn_shared_prop(props, "SouthScheduleBoard", PATH_MAINT_BOARD_GLB, Vector3(-13.60, FLOOR_Y + 1.95, HALL_Z_MAX - 0.05), Vector3(0.0, 180.0, 0.0))
-	_spawn_shared_prop(props, "EastWallClock", PATH_CLOCK_GLB, Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 2.85, -36.50), Vector3(0.0, -90.0, 0.0))
-	_spawn_shared_prop(props, "EastWallIntercom", PATH_TASH_PHONE_GLB, Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 1.48, -43.50), Vector3(0.0, -90.0, 0.0))
+	var cart_scene: PackedScene = load(PATH_SERVICE_CART_GLB) as PackedScene
+	if cart_scene != null:
+		var cart: Node3D = cart_scene.instantiate() as Node3D
+		cart.name = "MaintenanceOscilloscopeCart"
+		cart.position = Vector3(-24.80, FLOOR_Y, -46.80)
+		cart.rotation_degrees = Vector3(0.0, 34.0, 0.0)
+		props.add_child(cart)
+		_apply_cad_material_slots(cart, slots)
+		_disable_all_shadows(cart)
+		_add_box_proxy("ServiceCartProxy", Vector3(1.12, 1.22, 0.60), Vector3(-24.80, FLOOR_Y + 0.61, -46.80), Vector3(0.0, 34.0, 0.0))
 
-	_add_plaque(
-		props,
-		"InspectorCornerReservedPlaque",
-		Vector3(HALL_X_MAX - 0.19, FLOOR_Y + 2.08, -36.20),
-		Vector3(0.0, -90.0, 0.0),
-		1.45,
-		0.24,
-		"SENIOR INSPECTOR DESK BAY",
-		"ПОСТ ИНСПЕКТОРА ОЛЕГА  •  ОТДЕЛ КГБ",
-		Color("#ffb000"),
-		false,
-		false
-	)
+	var pile_scene: PackedScene = load(PATH_CABLE_PILE_GLB) as PackedScene
+	if pile_scene != null:
+		for cpi: int in range(2):
+			var cpos: Vector3 = Vector3(-28.40, FLOOR_Y, -49.50) if cpi == 0 else Vector3(-6.20, FLOOR_Y, -50.20)
+			var cinst: Node3D = pile_scene.instantiate() as Node3D
+			cinst.name = "ControlCableHub_%d" % cpi
+			cinst.position = cpos
+			cinst.rotation_degrees = Vector3(0.0, float(cpi) * 55.0, 0.0)
+			props.add_child(cinst)
+			_apply_cad_material_slots(cinst, slots)
+			_disable_all_shadows(cinst)
+			_add_cyl_proxy("CableHubProxy_%d" % cpi, 0.56, 2.40, cpos + Vector3(0.0, 1.20, 0.0))
 
-	# 6 Overhead Louvered Fluorescent Lamp Baffles (3 x 2 grid anchored at Y=14.20m ceiling!)
+	_spawn_shared_prop(props, "CoatRackLounge", PATH_COAT_RACK_GLB, Vector3(-10.20, FLOOR_Y, -32.20), Vector3(0.0, -42.0, 0.0))
+	_add_cyl_proxy("CoatRackProxy", 0.34, 1.85, Vector3(-10.20, FLOOR_Y + 0.925, -32.20))
+	_spawn_shared_prop(props, "TrashBinLounge", PATH_TRASH_BIN_GLB, Vector3(-17.30, FLOOR_Y, -32.10), Vector3.ZERO)
+	_spawn_shared_prop(props, "TrashBinArch", PATH_TRASH_BIN_GLB, Vector3(-2.35, FLOOR_Y, -43.55), Vector3.ZERO)
+
+	_spawn_shared_prop(props, "WallRadiator_SW", PATH_RADIATOR_GLB, Vector3(-19.80, FLOOR_Y + 0.14, HALL_Z_MAX - 0.04), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(props, "WallRadiator_SE", PATH_RADIATOR_GLB, Vector3(-8.80, FLOOR_Y + 0.14, HALL_Z_MAX - 0.04), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(props, "WallRadiator_NW", PATH_RADIATOR_GLB, Vector3(-28.60, FLOOR_Y + 0.14, HALL_Z_MIN + 0.04), Vector3.ZERO)
+
+	# Shared 1984 Soviet Wall Safety, Breaker & Intercom Fixtures
+	_spawn_shared_prop(props, "SouthWallBreakerSHO4", PATH_SHO4_BREAKER_GLB, Vector3(-5.80, FLOOR_Y + 1.58, HALL_Z_MAX - 0.04), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(props, "SouthWallFireKit", PATH_FIRE_STATION_GLB, Vector3(-3.80, FLOOR_Y + 0.90, HALL_Z_MAX - 0.04), Vector3(0.0, 180.0, 0.0))
+	_spawn_shared_prop(props, "NorthWallHydrantPK4", PATH_PK4_HYDRANT_GLB, Vector3(-5.80, FLOOR_Y + 1.42, HALL_Z_MIN + 0.04), Vector3.ZERO)
+	_spawn_shared_prop(props, "NorthWallFireKit", PATH_FIRE_STATION_GLB, Vector3(-8.20, FLOOR_Y + 0.90, HALL_Z_MIN + 0.04), Vector3.ZERO)
+	_spawn_shared_prop(props, "WestRadSafetyBoard", PATH_RAD_BOARD_GLB, Vector3(HALL_X_MIN + 0.04, FLOOR_Y + 1.92, -47.80), Vector3(0.0, 90.0, 0.0))
+	_spawn_shared_prop(props, "WestMaintScheduleBoard", PATH_MAINT_BOARD_GLB, Vector3(HALL_X_MIN + 0.04, FLOOR_Y + 1.92, -32.20), Vector3(0.0, 90.0, 0.0))
+	_spawn_shared_prop(props, "EastWallClock", PATH_CLOCK_GLB, Vector3(HALL_X_MAX - 0.20, FLOOR_Y + 3.05, -40.00), Vector3(0.0, -90.0, 0.0))
+	_spawn_shared_prop(props, "WestWallIntercom", PATH_TASH_PHONE_GLB, Vector3(HALL_X_MIN + 0.04, FLOOR_Y + 1.48, -35.10), Vector3(0.0, 90.0, 0.0))
+	_spawn_shared_prop(props, "WestWallAptechka", PATH_APTECHKA_GLB, Vector3(HALL_X_MIN + 0.04, FLOOR_Y + 1.48, -44.90), Vector3(0.0, 90.0, 0.0))
+
+	# Bolted Rubber Floor Cable-Protector Ramps linking Control Bay to North CCTV & South Briefing Zone
+	_add_cable_ramp(props, "FloorCableRamp_N", Vector3(-13.80, FLOOR_Y, -46.80), 0.0)
+	_add_cable_ramp(props, "FloorCableRamp_W", Vector3(-24.80, FLOOR_Y, -41.60), 90.0)
+	_add_cable_ramp(props, "FloorCableRamp_E", Vector3(-9.20, FLOOR_Y, -37.20), 45.0)
+
+	# Overhead Louvered Fluorescent Lamp Baffles across the 6.40m Cathedral Ceiling
 	var baffle_scene: PackedScene = load(PATH_LAMP_BAFFLE_GLB) as PackedScene
 	if baffle_scene != null:
-		var baffle_slots: Dictionary = _build_slot_map()
-		for lx: float in [-11.40, -7.80, -4.20]:
-			for lz: float in [-43.00, -37.00]:
+		for lx: float in [-24.60, -17.20, -9.80]:
+			for lz: float in [-46.20, -37.00]:
 				var binst: Node3D = baffle_scene.instantiate() as Node3D
 				binst.name = "LampBaffle_%d_%d" % [int(-lx * 10.0), int(-lz * 10.0)]
 				binst.position = Vector3(lx, FLOOR_Y + HALL_HEIGHT - 0.01, lz)
 				binst.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 				props.add_child(binst)
-				_apply_cad_material_slots(binst, baffle_slots)
+				_apply_cad_material_slots(binst, slots)
+				_disable_all_shadows(binst)
 
-	# 4 Overhead Suspended Armored Cable Trays linking CCTV Wall & West Mimic Panels
-	var tray_scene: PackedScene = load(PATH_OVERHEAD_TRAY_GLB) as PackedScene
-	if tray_scene != null:
-		var tray_slots: Dictionary = _build_slot_map()
-		var tray_specs: Array[Dictionary] = [
-			{"name": "OverheadCableTray_N1", "pos": Vector3(-9.90, FLOOR_Y + HALL_HEIGHT, -45.75), "ry": 0.0},
-			{"name": "OverheadCableTray_N2", "pos": Vector3(-6.45, FLOOR_Y + HALL_HEIGHT, -45.75), "ry": 0.0},
-			{"name": "OverheadCableTray_W1", "pos": Vector3(-13.85, FLOOR_Y + HALL_HEIGHT, -41.75), "ry": 90.0},
-			{"name": "OverheadCableTray_W2", "pos": Vector3(-13.85, FLOOR_Y + HALL_HEIGHT, -38.25), "ry": 90.0},
-		]
-		for ts: Dictionary in tray_specs:
-			var tinst: Node3D = tray_scene.instantiate() as Node3D
-			tinst.name = str(ts["name"])
-			tinst.position = ts["pos"] as Vector3
-			tinst.rotation_degrees = Vector3(0.0, float(ts["ry"]), 0.0)
-			props.add_child(tinst)
-			_apply_cad_material_slots(tinst, tray_slots)
 
-	# Shift Supervisor Command Desk in SE Inspector Corner
-	var sup_scene: PackedScene = load(PATH_SUPERVISOR_DESK_GLB) as PackedScene
-	if sup_scene != null:
-		var sup_slots: Dictionary = _build_slot_map()
-		sup_slots["glass_window"] = _mat_clear_bay_glass
-		var sup: Node3D = sup_scene.instantiate() as Node3D
-		sup.name = "ShiftSupervisorStation"
-		sup.position = Vector3(-4.85, FLOOR_Y, -36.25)
-		sup.rotation_degrees = Vector3(0.0, -148.0, 0.0)
-		props.add_child(sup)
-		_apply_cad_material_slots(sup, sup_slots)
-		_disable_shadow_on_slot(sup, "glass")
-		_add_box_proxy("ShiftSupervisorDeskProxy", Vector3(1.86, 1.18, 0.84), Vector3(-4.85, FLOOR_Y + 0.59, -36.25), Vector3(0.0, -148.0, 0.0))
-		_spawn_shared_prop(props, "ShiftSupervisorChair", PATH_CHAIR_GLB, Vector3(-5.55, FLOOR_Y, -37.25), Vector3(0.0, 32.0, 0.0))
-		_add_box_proxy("ShiftSupervisorChairProxy", Vector3(0.68, 1.05, 0.68), Vector3(-5.55, FLOOR_Y + 0.525, -37.25))
+func _add_cable_ramp(parent: Node3D, r_name: String, pos: Vector3, yaw_deg: float) -> void:
+	var r_root: Node3D = Node3D.new()
+	r_root.name = r_name
+	r_root.position = pos
+	r_root.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	parent.add_child(r_root)
+	_add_box(r_root, "RampBody", Vector3(1.80, 0.042, 0.42), Vector3(0.0, 0.021, 0.0), _mat_rubber_ramp)
+	_add_box(r_root, "RampYellowLid", Vector3(1.76, 0.018, 0.22), Vector3(0.0, 0.046, 0.0), _mat_chevron)
+	_add_cyl(r_root, "RampInnerCable", 0.024, 2.20, Vector3(0.0, 0.022, 0.0), _mat_cable, Vector3(0.0, 0.0, 90.0), 10)
+	for bx: float in [-0.76, 0.0, 0.76]:
+		for bz: float in [-0.17, 0.17]:
+			_add_cyl(r_root, "RampBolt_%d_%d" % [int(bx * 100.0), int(bz * 100.0)], 0.012, 0.020, Vector3(bx, 0.048, bz), _mat_brass, Vector3.ZERO, 6)
+
+
+func _build_control_occluders() -> void:
+	var occ_root: Node3D = Node3D.new()
+	occ_root.name = "ControlRoomOccluders"
+	add_child(occ_root)
+
+	var h_wx: float = HALL_X_MAX - HALL_X_MIN
+	var h_cx: float = (HALL_X_MIN + HALL_X_MAX) * 0.5
+	var h_wz: float = HALL_Z_MAX - HALL_Z_MIN
+	var h_cz: float = (HALL_Z_MIN + HALL_Z_MAX) * 0.5
+
+	var occ_specs: Array[Array] = [
+		["Occ_Ctrl_Floor", Vector3(h_wx + 0.60, 0.24, h_wz + 0.60), Vector3(h_cx, FLOOR_Y - 0.54, h_cz)],
+		["Occ_Ctrl_Ceil", Vector3(h_wx + 0.60, 0.24, h_wz + 0.60), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT + 0.16, h_cz)],
+		["Occ_Ctrl_West", Vector3(0.32, HALL_HEIGHT + 0.40, h_wz + 0.40), Vector3(HALL_X_MIN - 0.18, FLOOR_Y + HALL_HEIGHT * 0.5, h_cz)],
+		["Occ_Ctrl_North", Vector3(h_wx + 0.40, HALL_HEIGHT + 0.40, 0.32), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, HALL_Z_MIN - 0.18)],
+		["Occ_Ctrl_South", Vector3(h_wx + 0.40, HALL_HEIGHT + 0.40, 0.32), Vector3(h_cx, FLOOR_Y + HALL_HEIGHT * 0.5, HALL_Z_MAX + 0.18)],
+		["Occ_Ctrl_East_N", Vector3(0.32, HALL_HEIGHT + 0.40, (-41.50 - HALL_Z_MIN)), Vector3(HALL_X_MAX, FLOOR_Y + HALL_HEIGHT * 0.5, (HALL_Z_MIN - 41.50) * 0.5)],
+		["Occ_Ctrl_East_S", Vector3(0.32, HALL_HEIGHT + 0.40, (HALL_Z_MAX - (-38.50))), Vector3(HALL_X_MAX, FLOOR_Y + HALL_HEIGHT * 0.5, (-38.50 + HALL_Z_MAX) * 0.5)],
+		["Occ_Ctrl_East_Hdr", Vector3(0.32, HALL_HEIGHT - 2.85, 3.00), Vector3(HALL_X_MAX, FLOOR_Y + 2.85 + (HALL_HEIGHT - 2.85) * 0.5, PORTAL_Z_CENTER)],
+		["Occ_Vest_North", Vector3(VEST_X_MAX - VEST_X_MIN, VEST_HEIGHT + 0.20, 0.24), Vector3((VEST_X_MIN + VEST_X_MAX) * 0.5, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MIN - 0.10)],
+		["Occ_Vest_South_W", Vector3(0.54 - VEST_X_MIN, VEST_HEIGHT + 0.20, 0.24), Vector3((VEST_X_MIN + 0.54) * 0.5, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.10)],
+		["Occ_Vest_South_E", Vector3(VEST_X_MAX - 1.86, VEST_HEIGHT + 0.20, 0.24), Vector3((1.86 + VEST_X_MAX) * 0.5, FLOOR_Y + VEST_HEIGHT * 0.5, VEST_Z_MAX + 0.10)],
+		["Occ_Vest_East_N", Vector3(0.44, VEST_HEIGHT + 0.20, (PORTAL_Z_MIN - 0.07) - VEST_Z_MIN), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, (VEST_Z_MIN + PORTAL_Z_MIN - 0.07) * 0.5)],
+		["Occ_Vest_East_S", Vector3(0.44, VEST_HEIGHT + 0.20, VEST_Z_MAX - (PORTAL_Z_MAX + 0.07)), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, (PORTAL_Z_MAX + 0.07 + VEST_Z_MAX) * 0.5)],
+		["Occ_Vest_East_Lintel", Vector3(0.44, VEST_HEIGHT - (PORTAL_HEIGHT + 0.07), PORTAL_WIDTH + 0.14), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + (PORTAL_HEIGHT + 0.07) + (VEST_HEIGHT - (PORTAL_HEIGHT + 0.07)) * 0.5, PORTAL_Z_CENTER)],
+		["Occ_Vest_Floor", Vector3(VEST_X_MAX - VEST_X_MIN, 0.20, VEST_Z_MAX - VEST_Z_MIN), Vector3((VEST_X_MIN + VEST_X_MAX) * 0.5, FLOOR_Y - 0.10, PORTAL_Z_CENTER)],
+		["Occ_Vest_Ceil", Vector3(VEST_X_MAX - VEST_X_MIN, 0.20, VEST_Z_MAX - VEST_Z_MIN), Vector3((VEST_X_MIN + VEST_X_MAX) * 0.5, FLOOR_Y + VEST_HEIGHT + 0.10, PORTAL_Z_CENTER)],
+	]
+	for sp: Array in occ_specs:
+		var oi: OccluderInstance3D = OccluderInstance3D.new()
+		oi.name = str(sp[0])
+		var bo: BoxOccluder3D = BoxOccluder3D.new()
+		bo.size = sp[1] as Vector3
+		oi.occluder = bo
+		oi.position = sp[2] as Vector3
+		occ_root.add_child(oi)
+		_control_occluders.append(oi)
 
 
 func _build_lighting_and_probe() -> void:
@@ -1466,97 +1698,113 @@ func _build_lighting_and_probe() -> void:
 	lroot.name = "ControlRoomLightingAndProbe"
 	add_child(lroot)
 
-	# 1. Dedicated Interior ReflectionProbe bounding Vestibule + Control Room (low ambient for 1984 chiaroscuro!)
+	# 1. Dedicated Interior ReflectionProbe bounding Vestibule + 29m x 20.8m x 6.4m Hall
 	var probe: ReflectionProbe = ReflectionProbe.new()
 	probe.name = "ControlRoomReflectionProbe"
-	probe.position = Vector3(-6.30, FLOOR_Y + 2.15, -40.00)
-	probe.size = Vector3(18.0, 5.2, 14.8)
+	probe.position = Vector3(-14.20, FLOOR_Y + 3.20, -41.60)
+	probe.size = Vector3(33.5, 7.2, 22.0)
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.intensity = 1.05
+	probe.intensity = 1.15
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color("#08120e")
-	probe.ambient_color_energy = 0.15
+	probe.ambient_color = Color("#0c1814")
+	probe.ambient_color_energy = 0.34
 	lroot.add_child(probe)
 
-	# 2. Primary Hero Shadow-Casting Overhead SpotLight3D illuminating Control Arc & Mimic Wall
+	# 2. Single Hero Shadow-Casting High-Bay Key SpotLight3D (sweeping Reserved Control Arc & Gantry Crane!)
 	var hero_spot: SpotLight3D = SpotLight3D.new()
-	hero_spot.name = "ControlArcHeroSpot"
-	hero_spot.position = Vector3(-7.90, FLOOR_Y + 4.00, -40.00)
-	hero_spot.look_at_from_position(hero_spot.position, Vector3(-11.40, FLOOR_Y + 0.85, -40.00), Vector3.UP)
-	hero_spot.light_color = Color("#8abdd4")
-	hero_spot.light_energy = 26.0
-	hero_spot.spot_range = 13.5
-	hero_spot.spot_angle = 58.0
-	hero_spot.spot_attenuation = 1.35
-	hero_spot.light_volumetric_fog_energy = 0.95
+	hero_spot.name = "ControlHallHeroKeySpot"
+	hero_spot.position = Vector3(-9.50, FLOOR_Y + 6.00, -40.00)
+	hero_spot.look_at_from_position(hero_spot.position, Vector3(-17.50, FLOOR_Y + 0.80, -40.00), Vector3.UP)
+	hero_spot.light_color = Color("#86bed6")
+	hero_spot.light_energy = 38.0
+	hero_spot.spot_range = 20.0
+	hero_spot.spot_angle = 62.0
+	hero_spot.spot_attenuation = 1.25
+	hero_spot.light_volumetric_fog_energy = 0.85
 	hero_spot.shadow_enabled = true
 	hero_spot.distance_fade_enabled = false
 	lroot.add_child(hero_spot)
-	_facility_lights.append({"light": hero_spot, "base": 26.0})
+	_facility_lights.append({"light": hero_spot, "base": 38.0})
 
-	# 3. Native Godot 4.7 AreaLight3D Emerald Phosphor Bounce off 8-Monitor CCTV Wall!
-	var cctv_bounce: AreaLight3D = AreaLight3D.new()
-	cctv_bounce.name = "CCTVWallPhosphorAreaLight"
-	cctv_bounce.position = Vector3(-8.175, FLOOR_Y + 1.85, -45.45)
-	cctv_bounce.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-	cctv_bounce.area_size = Vector2(6.60, 1.35)
-	cctv_bounce.light_color = Color("#44ff82")
-	cctv_bounce.light_energy = 13.5
-	cctv_bounce.area_normalize_energy = true
-	cctv_bounce.area_range = 7.8
-	cctv_bounce.area_attenuation = 1.50
-	cctv_bounce.light_volumetric_fog_energy = 0.55
-	cctv_bounce.shadow_enabled = false
-	lroot.add_child(cctv_bounce)
-	_facility_lights.append({"light": cctv_bounce, "base": 13.5})
+	# 3. Directional Emerald Phosphor Bounce SpotLight3Ds off 8-Monitor CCTV Wall (replaces heavy LTC AreaLight3D for 4K >= 60 FPS!)
+	for c_off: float in [-1.85, 1.85]:
+		var cctv_spot: SpotLight3D = SpotLight3D.new()
+		cctv_spot.name = "CCTVWallPhosphorSpot_%s" % ("W" if c_off < 0.0 else "E")
+		cctv_spot.position = Vector3(-16.125 + c_off, FLOOR_Y + 2.05, -50.65)
+		cctv_spot.look_at_from_position(cctv_spot.position, Vector3(-16.125 + c_off * 0.85, FLOOR_Y + 0.15, -45.20), Vector3.UP)
+		cctv_spot.light_color = Color("#44ff82")
+		cctv_spot.light_energy = 14.5
+		cctv_spot.spot_range = 10.5
+		cctv_spot.spot_angle = 72.0
+		cctv_spot.spot_attenuation = 1.40
+		cctv_spot.light_volumetric_fog_energy = 0.22
+		cctv_spot.shadow_enabled = false
+		lroot.add_child(cctv_spot)
+		_facility_lights.append({"light": cctv_spot, "base": 14.5})
 
-	# 4. Native Godot 4.7 AreaLight3D Bounce off West Mimic Mosaic Wall
-	var mimic_bounce: AreaLight3D = AreaLight3D.new()
-	mimic_bounce.name = "MimicWallAreaLight"
-	mimic_bounce.position = Vector3(-13.85, FLOOR_Y + 1.85, -40.00)
-	mimic_bounce.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-	mimic_bounce.area_size = Vector2(5.40, 1.65)
-	mimic_bounce.light_color = Color("#5ce296")
-	mimic_bounce.light_energy = 11.5
-	mimic_bounce.area_normalize_energy = true
-	mimic_bounce.area_range = 7.5
-	mimic_bounce.area_attenuation = 1.50
-	mimic_bounce.light_volumetric_fog_energy = 0.45
-	mimic_bounce.shadow_enabled = false
-	lroot.add_child(mimic_bounce)
-	_facility_lights.append({"light": mimic_bounce, "base": 11.5})
+	var vest_spot: SpotLight3D = SpotLight3D.new()
+	vest_spot.name = "VestibuleLspSpot"
+	vest_spot.position = Vector3(0.35, FLOOR_Y + VEST_HEIGHT - 0.14, PORTAL_Z_CENTER)
+	vest_spot.look_at_from_position(vest_spot.position, Vector3(0.35, FLOOR_Y, PORTAL_Z_CENTER), Vector3.FORWARD)
+	vest_spot.light_color = Color("#ffd598")
+	vest_spot.light_energy = 10.5
+	vest_spot.spot_range = 6.2
+	vest_spot.spot_angle = 72.0
+	vest_spot.spot_attenuation = 1.38
+	vest_spot.light_volumetric_fog_energy = 0.12
+	vest_spot.shadow_enabled = false
+	lroot.add_child(vest_spot)
+	_facility_lights.append({"light": vest_spot, "base": 10.5})
 
-	# 5. Tight Warm Tungsten/Sodium Work Task Spots over Console Arc, CCTV Desk & Supervisor Desk (brownout-linked!)
-	var task_targets: Array[Vector3] = [
-		Vector3(-10.80, FLOOR_Y + 0.90, -40.00),
-		Vector3(-10.10, FLOOR_Y + 0.90, -42.45),
-		Vector3(-10.10, FLOOR_Y + 0.90, -37.55),
-		Vector3(-8.15, FLOOR_Y + 0.90, -43.65),
-		Vector3(-4.85, FLOOR_Y + 0.85, -36.25),
+	# 4. Warm Tungsten/Sodium Work Task Pools (Reserved Control Bays, West Mimic Bay, Briefing Table)
+	var warm_spots: Array[Dictionary] = [
+		{"name": "ReservedArcWarmSpot_C", "pos": Vector3(-15.80, FLOOR_Y + 5.80, -40.00), "tgt": Vector3(-15.80, FLOOR_Y, -40.00), "e": 28.0, "r": 11.0, "ang": 48.0, "vf": 0.30},
+		{"name": "ReservedInspectorSpot", "pos": Vector3(-7.70, FLOOR_Y + 5.60, -35.90), "tgt": Vector3(-7.70, FLOOR_Y, -35.90), "e": 22.0, "r": 9.5, "ang": 44.0, "vf": 0.0},
+		{"name": "ShiftBriefingTableSpot", "pos": Vector3(-14.60, FLOOR_Y + 3.15, -34.25), "tgt": Vector3(-14.60, FLOOR_Y + 0.75, -34.25), "e": 18.5, "r": 7.0, "ang": 60.0, "vf": 0.0},
+		{"name": "WestMimicAlcoveSpot", "pos": Vector3(-24.80, FLOOR_Y + 5.30, -40.00), "tgt": Vector3(-30.10, FLOOR_Y + 1.50, -40.00), "e": 34.0, "r": 13.5, "ang": 76.0, "vf": 0.25},
 	]
-	for ti: int in range(task_targets.size()):
-		var tpos: Vector3 = task_targets[ti]
-		var tsp: SpotLight3D = SpotLight3D.new()
-		tsp.name = "ConsoleWarmTask_%d" % ti
-		tsp.position = Vector3(tpos.x, FLOOR_Y + 3.60, tpos.z)
-		tsp.look_at_from_position(tsp.position, tpos, Vector3.FORWARD)
-		tsp.light_color = Color("#ff9f3b")
-		tsp.light_energy = 16.5
-		tsp.spot_range = 6.2
-		tsp.spot_angle = 40.0
-		tsp.spot_attenuation = 1.55
-		tsp.light_volumetric_fog_energy = 0.68
-		tsp.shadow_enabled = false
-		lroot.add_child(tsp)
-		_facility_lights.append({"light": tsp, "base": 16.5})
+	for ws: Dictionary in warm_spots:
+		var wsp: SpotLight3D = SpotLight3D.new()
+		wsp.name = str(ws["name"])
+		wsp.position = ws["pos"] as Vector3
+		wsp.look_at_from_position(wsp.position, ws["tgt"] as Vector3, Vector3.FORWARD)
+		wsp.light_color = Color("#ffa446")
+		var be: float = float(ws["e"])
+		wsp.light_energy = be
+		wsp.spot_range = float(ws["r"])
+		wsp.spot_angle = float(ws["ang"])
+		wsp.spot_attenuation = 1.45
+		wsp.light_volumetric_fog_energy = float(ws["vf"])
+		wsp.shadow_enabled = false
+		lroot.add_child(wsp)
+		_facility_lights.append({"light": wsp, "base": be})
 
-	# 6. Controlled Low-Energy Ceiling Fills Preserving Deep Chiaroscuro Shadows + Dying Ballast Flicker
+	# 4b. Overhead Baffle Down-Pools (cold mercury-blue & sage architectural wash, zero shadows/fog -> 4K >= 60 FPS!)
+	for blx: float in [-24.60, -9.80]:
+		for blz: float in [-46.20, -37.00]:
+			var bsp: SpotLight3D = SpotLight3D.new()
+			bsp.name = "HallBaffleDown_%d_%d" % [int(-blx * 10.0), int(-blz * 10.0)]
+			bsp.position = Vector3(blx, FLOOR_Y + HALL_HEIGHT - 0.30, blz)
+			bsp.look_at_from_position(bsp.position, Vector3(blx, FLOOR_Y, blz), Vector3.RIGHT)
+			bsp.light_color = Color("#86c4d6")
+			bsp.light_energy = 24.0
+			bsp.spot_range = 11.2
+			bsp.spot_angle = 78.0
+			bsp.spot_attenuation = 1.28
+			bsp.light_volumetric_fog_energy = 0.0
+			bsp.shadow_enabled = false
+			lroot.add_child(bsp)
+			_facility_lights.append({"light": bsp, "base": 24.0})
+
+	# 5. Controlled Cold Mercury-Blue & Architectural Vault Fills (brownout-linked)
 	var fill_specs: Array[Dictionary] = [
-		{"name": "VestibuleLight", "pos": Vector3(0.30, FLOOR_Y + 2.95, PORTAL_Z_CENTER), "col": Color("#e8b670"), "e": 4.6, "r": 6.8, "vf": 0.08},
-		{"name": "NorthCCTVFrontFill", "pos": Vector3(-8.15, FLOOR_Y + 3.45, -43.20), "col": Color("#75acc6"), "e": 4.2, "r": 8.0, "vf": 0.0},
-		{"name": "SouthBayMercuryFill", "pos": Vector3(-7.60, FLOOR_Y + 3.55, -35.60), "col": Color("#709fb4"), "e": 3.8, "r": 8.5, "vf": 0.0},
-		{"name": "EastAisleFill", "pos": Vector3(-3.80, FLOOR_Y + 3.55, -40.00), "col": Color("#72a6b2"), "e": 3.6, "r": 8.0, "vf": 0.0},
+		{"name": "VestibuleLight", "pos": Vector3(0.30, FLOOR_Y + 2.95, PORTAL_Z_CENTER), "col": Color("#e8b670"), "e": 7.0, "r": 7.5, "vf": 0.05},
+		{"name": "HallVaultFill_NW", "pos": Vector3(-25.80, FLOOR_Y + 4.40, -47.20), "col": Color("#82bfd8"), "e": 13.5, "r": 14.5, "vf": 0.0},
+		{"name": "HallVaultFill_SW", "pos": Vector3(-25.80, FLOOR_Y + 4.40, -34.20), "col": Color("#7eb8d0"), "e": 13.0, "r": 14.5, "vf": 0.0},
+		{"name": "HallVaultFill_NE", "pos": Vector3(-8.40, FLOOR_Y + 5.10, -46.80), "col": Color("#86c4c6"), "e": 11.2, "r": 13.5, "vf": 0.0},
+		{"name": "HallVaultFill_SE", "pos": Vector3(-7.60, FLOOR_Y + 4.85, -35.80), "col": Color("#ebb576"), "e": 9.8, "r": 11.8, "vf": 0.0},
+		{"name": "MezzanineWalkFill", "pos": Vector3(-13.50, FLOOR_Y + 5.55, -32.60), "col": Color("#8ecae0"), "e": 10.6, "r": 12.8, "vf": 0.0},
 	]
 	for fs: Dictionary in fill_specs:
 		var om: OmniLight3D = OmniLight3D.new()
@@ -1566,36 +1814,48 @@ func _build_lighting_and_probe() -> void:
 		var base_e: float = float(fs["e"])
 		om.light_energy = base_e
 		om.omni_range = float(fs["r"])
-		om.omni_attenuation = 1.45
+		om.omni_attenuation = 1.42
 		om.light_volumetric_fog_energy = float(fs["vf"])
 		om.shadow_enabled = false
 		lroot.add_child(om)
 		_facility_lights.append({"light": om, "base": base_e})
-		if om.name == "SouthBayMercuryFill":
+		if om.name == "HallVaultFill_SW":
 			_flicker_light = om
 			_flicker_base_energy = base_e
 
-	# Surgical crimson pilot accent over armored portal
+	# Wall & Mezzanine Bulkhead Cage Sconces
+	var sconce_specs: Array[Dictionary] = [
+		{"pos": Vector3(-2.90, FLOOR_Y + 5.85, -49.50), "rot": Vector3(0.0, 0.0, 0.0)},
+		{"pos": Vector3(-2.90, FLOOR_Y + 5.85, -33.60), "rot": Vector3(0.0, 180.0, 0.0)},
+		{"pos": Vector3(-22.00, FLOOR_Y + 5.65, HALL_Z_MAX - 0.06), "rot": Vector3(0.0, 180.0, 0.0)},
+		{"pos": Vector3(-10.00, FLOOR_Y + 5.65, HALL_Z_MAX - 0.06), "rot": Vector3(0.0, 180.0, 0.0)},
+		{"pos": Vector3(HALL_X_MIN + 0.06, FLOOR_Y + 3.05, -43.80), "rot": Vector3(0.0, 90.0, 0.0)},
+		{"pos": Vector3(HALL_X_MIN + 0.06, FLOOR_Y + 3.05, -36.20), "rot": Vector3(0.0, 90.0, 0.0)},
+	]
+	for si: int in range(sconce_specs.size()):
+		var sd: Dictionary = sconce_specs[si]
+		_spawn_cage_lamp(lroot, "HallWallSconce_%d" % si, sd["pos"] as Vector3, sd["rot"] as Vector3, Vector3(1.15, 1.15, 1.15), _mat_lamp_bulb)
+
 	var arch_red: OmniLight3D = OmniLight3D.new()
 	arch_red.name = "ArchwayCrimsonPilot"
 	arch_red.position = Vector3(HALL_X_MAX - 0.24, FLOOR_Y + 3.05, PORTAL_Z_CENTER)
 	arch_red.light_color = Color("#ff2a2a")
-	arch_red.light_energy = 1.6
-	arch_red.omni_range = 3.2
+	arch_red.light_energy = 1.8
+	arch_red.omni_range = 3.6
 	arch_red.omni_attenuation = 1.6
 	arch_red.light_volumetric_fog_energy = 0.35
 	arch_red.shadow_enabled = false
 	lroot.add_child(arch_red)
 
-	# 7. Physical Ceiling Emergency Klaxon Rotor Unit (#ff2a2a redline / meltdown sweep)
+	# 6. Physical Ceiling Emergency Klaxon Rotor Unit (#ff2a2a redline / meltdown sweep)
 	var klaxon_mount: Node3D = Node3D.new()
 	klaxon_mount.name = "ControlRoomKlaxonUnit"
-	klaxon_mount.position = Vector3(-7.80, FLOOR_Y + HALL_HEIGHT - 0.04, -40.00)
+	klaxon_mount.position = Vector3(-15.80, FLOOR_Y + HALL_HEIGHT - 0.04, -40.00)
 	lroot.add_child(klaxon_mount)
 
 	var k_base_mesh: CylinderMesh = CylinderMesh.new()
-	k_base_mesh.top_radius = 0.14
-	k_base_mesh.bottom_radius = 0.16
+	k_base_mesh.top_radius = 0.15
+	k_base_mesh.bottom_radius = 0.17
 	k_base_mesh.height = 0.08
 	k_base_mesh.radial_segments = 16
 	var k_base: MeshInstance3D = MeshInstance3D.new()
@@ -1606,8 +1866,8 @@ func _build_lighting_and_probe() -> void:
 	klaxon_mount.add_child(k_base)
 
 	var k_cage_mesh: CylinderMesh = CylinderMesh.new()
-	k_cage_mesh.top_radius = 0.115
-	k_cage_mesh.bottom_radius = 0.115
+	k_cage_mesh.top_radius = 0.12
+	k_cage_mesh.bottom_radius = 0.12
 	k_cage_mesh.height = 0.03
 	k_cage_mesh.radial_segments = 16
 	var k_cage: MeshInstance3D = MeshInstance3D.new()
@@ -1618,8 +1878,8 @@ func _build_lighting_and_probe() -> void:
 	klaxon_mount.add_child(k_cage)
 
 	var k_dome_mesh: SphereMesh = SphereMesh.new()
-	k_dome_mesh.radius = 0.095
-	k_dome_mesh.height = 0.19
+	k_dome_mesh.radius = 0.10
+	k_dome_mesh.height = 0.20
 	k_dome_mesh.radial_segments = 16
 	k_dome_mesh.rings = 10
 	var k_dome: MeshInstance3D = MeshInstance3D.new()
@@ -1638,14 +1898,15 @@ func _build_lighting_and_probe() -> void:
 		var ksp: SpotLight3D = SpotLight3D.new()
 		ksp.name = "KlaxonSweepSpot_%s" % ("E" if dir_x > 0.0 else "W")
 		ksp.position = Vector3(dir_x * 0.12, 0.0, 0.0)
-		ksp.look_at_from_position(ksp.position, Vector3(dir_x * 4.0, -1.35, 0.0), Vector3.UP)
+		ksp.look_at_from_position(ksp.position, Vector3(dir_x * 5.0, -1.65, 0.0), Vector3.UP)
 		ksp.light_color = Color("#ff2a2a")
 		ksp.light_energy = 0.0
-		ksp.spot_range = 11.0
-		ksp.spot_angle = 44.0
+		ksp.spot_range = 16.0
+		ksp.spot_angle = 46.0
 		ksp.spot_attenuation = 1.40
-		ksp.light_volumetric_fog_energy = 0.90
+		ksp.light_volumetric_fog_energy = 0.85
 		ksp.shadow_enabled = false
+		ksp.visible = false
 		_klaxon_rotor.add_child(ksp)
 		_klaxon_spots.append(ksp)
 
@@ -1653,8 +1914,8 @@ func _build_lighting_and_probe() -> void:
 	_klaxon_core_omni.name = "KlaxonStandbyOmni"
 	_klaxon_core_omni.position = Vector3(0.0, -0.16, 0.0)
 	_klaxon_core_omni.light_color = Color("#ff2a2a")
-	_klaxon_core_omni.light_energy = 0.85
-	_klaxon_core_omni.omni_range = 4.5
+	_klaxon_core_omni.light_energy = 0.95
+	_klaxon_core_omni.omni_range = 5.5
 	_klaxon_core_omni.omni_attenuation = 1.65
 	_klaxon_core_omni.light_volumetric_fog_energy = 0.35
 	_klaxon_core_omni.shadow_enabled = false
@@ -1673,26 +1934,25 @@ func _build_volumetrics_and_dust() -> void:
 	vroot.name = "ControlRoomVolumetricsAndDust"
 	add_child(vroot)
 
-	# 1. Localized 3D-Noise FogVolumes (kept restrained so CCTV screens & dials stay razor sharp!)
 	var arc_fog: FogVolume = FogVolume.new()
-	arc_fog.name = "ControlArcHazeVolume"
+	arc_fog.name = "ControlHallHazeVolume"
 	arc_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
-	arc_fog.size = Vector3(6.80, 3.40, 7.60)
-	arc_fog.position = Vector3(-10.20, FLOOR_Y + 2.15, -40.00)
+	arc_fog.size = Vector3(11.5, 4.4, 9.5)
+	arc_fog.position = Vector3(-16.00, FLOOR_Y + 3.00, -40.50)
 	var arc_fog_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
 		Color("#8ab4a6"),
-		0.018,
+		0.014,
 		Vector3(0.22, 0.18, 0.22),
 		Vector3(0.42, 0.36, 0.42),
-		Vector3(0.015, 0.032, -0.012),
-		Vector3(-0.020, 0.048, 0.018),
-		Vector3(0.30, 0.26, 0.30),
+		Vector3(0.014, 0.026, -0.010),
+		Vector3(-0.018, 0.038, 0.014),
+		Vector3(0.28, 0.24, 0.28),
 		0.14,
-		0.52,
+		0.50,
 		1.15,
 		0.80,
-		0.22,
-		1.55
+		0.20,
+		1.50
 	)
 	arc_fog.material = arc_fog_mat
 	vroot.add_child(arc_fog)
@@ -1701,18 +1961,18 @@ func _build_volumetrics_and_dust() -> void:
 	var cctv_fog: FogVolume = FogVolume.new()
 	cctv_fog.name = "CCTVWallPhosphorHaze"
 	cctv_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
-	cctv_fog.size = Vector3(7.40, 3.00, 3.20)
-	cctv_fog.position = Vector3(-8.15, FLOOR_Y + 2.05, -44.60)
+	cctv_fog.size = Vector3(8.50, 3.60, 4.20)
+	cctv_fog.position = Vector3(-16.125, FLOOR_Y + 2.20, -49.50)
 	var cctv_fog_mat: ShaderMaterial = Sector84Volumetrics.create_fog_shader_material(
 		Color("#5ad88c"),
-		0.016,
+		0.015,
 		Vector3(0.24, 0.20, 0.24),
 		Vector3(0.46, 0.38, 0.46),
-		Vector3(-0.014, 0.028, 0.010),
-		Vector3(0.018, 0.042, -0.014),
-		Vector3(0.28, 0.26, 0.32),
+		Vector3(-0.012, 0.024, 0.010),
+		Vector3(0.016, 0.036, -0.012),
+		Vector3(0.28, 0.26, 0.30),
 		0.14,
-		0.50,
+		0.48,
 		1.15,
 		0.80,
 		0.20,
@@ -1722,38 +1982,19 @@ func _build_volumetrics_and_dust() -> void:
 	vroot.add_child(cctv_fog)
 	_owned_fog_mats.append(cctv_fog_mat)
 
-	# 2. Ultra-Lean Spotlight Dust Motes inside Console Cones & CCTV Phosphor Bounce
 	if ResourceLoader.exists(PATH_DUST_MOTE_SHADER):
 		var dsh: Shader = load(PATH_DUST_MOTE_SHADER) as Shader
 		_dust_material = ShaderMaterial.new()
 		_dust_material.shader = dsh
-		_dust_material.set_shader_parameter("brightness", 0.32)
+		_dust_material.set_shader_parameter("brightness", 0.30)
 
 		var dquad: QuadMesh = QuadMesh.new()
 		dquad.size = Vector2(1.0, 1.0)
 		dquad.material = _dust_material
 
 		var dust_specs: Array[Dictionary] = [
-			{
-				"name": "ControlArcWarmDust",
-				"pos": Vector3(-10.20, FLOOR_Y + 2.05, -40.00),
-				"ext": Vector3(2.80, 1.25, 3.40),
-				"cnt": 38,
-				"col": Color("#ffc97a"),
-				"grav": Vector3(0.008, 0.014, -0.006),
-				"smin": 0.018,
-				"smax": 0.036,
-			},
-			{
-				"name": "CCTVWallEmeraldDust",
-				"pos": Vector3(-8.15, FLOOR_Y + 1.95, -44.50),
-				"ext": Vector3(3.10, 1.10, 1.20),
-				"cnt": 26,
-				"col": Color("#6affaa"),
-				"grav": Vector3(-0.006, 0.012, 0.005),
-				"smin": 0.016,
-				"smax": 0.032,
-			},
+			{"name": "ControlHallWarmDust", "pos": Vector3(-16.00, FLOOR_Y + 2.80, -40.00), "ext": Vector3(6.80, 2.10, 5.20), "cnt": 48, "col": Color("#ffc97a"), "grav": Vector3(0.008, 0.014, -0.006), "smin": 0.018, "smax": 0.038},
+			{"name": "CCTVWallEmeraldDust", "pos": Vector3(-16.12, FLOOR_Y + 2.10, -49.50), "ext": Vector3(3.40, 1.30, 1.50), "cnt": 32, "col": Color("#6affaa"), "grav": Vector3(-0.006, 0.012, 0.005), "smin": 0.016, "smax": 0.032},
 		]
 		for ds: Dictionary in dust_specs:
 			var gp: GPUParticles3D = GPUParticles3D.new()
@@ -1772,12 +2013,7 @@ func _build_volumetrics_and_dust() -> void:
 			var col: Color = ds["col"] as Color
 			var grad: Gradient = Gradient.new()
 			grad.offsets = PackedFloat32Array([0.0, 0.18, 0.78, 1.0])
-			grad.colors = PackedColorArray([
-				Color(col.r, col.g, col.b, 0.0),
-				Color(col.r, col.g, col.b, 0.85),
-				Color(col.r, col.g, col.b, 0.75),
-				Color(col.r, col.g, col.b, 0.0),
-			])
+			grad.colors = PackedColorArray([Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.85), Color(col.r, col.g, col.b, 0.75), Color(col.r, col.g, col.b, 0.0)])
 			var ramp: GradientTexture1D = GradientTexture1D.new()
 			ramp.gradient = grad
 
@@ -1810,41 +2046,27 @@ func _build_atmosphere_decals() -> void:
 	var grime_tex: ImageTexture = _make_floor_grime_texture()
 	var st_bshu_tex: ImageTexture = _make_stencil_text_tex("БЩУ-4", "#cf9c28")
 	var st_zone_tex: ImageTexture = _make_stencil_text_tex("ЗОНА УПРАВЛЕНИЯ", "#b88922")
-	_decal_textures.append_array([scuff_tex, tide_tex, grime_tex, st_bshu_tex, st_zone_tex])
+	var st_res_tex: ImageTexture = _make_stencil_text_tex("РЕЗЕРВ", "#cf9c28")
+	_decal_textures.append_array([scuff_tex, tide_tex, grime_tex, st_bshu_tex, st_zone_tex, st_res_tex])
 
-	# 1. Chair Caster Rubber Scuff Marks beneath all 5 rolling operator chairs
-	var chair_spots: Array[Vector3] = [
-		Vector3(-9.25, FLOOR_Y + 0.04, -40.00),
-		Vector3(-8.95, FLOOR_Y + 0.04, -41.73),
-		Vector3(-8.95, FLOOR_Y + 0.04, -38.27),
-		Vector3(-8.15, FLOOR_Y + 0.04, -42.60),
-		Vector3(-5.55, FLOOR_Y + 0.04, -37.25),
-	]
-	for ci: int in range(chair_spots.size()):
-		_spawn_decal(droot, "ChairScuffDecal_%d" % ci, chair_spots[ci], Vector3(1.30, 0.22, 1.30), Vector3.ZERO, scuff_tex, 0.72)
+	for ci: int in range(3):
+		var cpos: Vector3 = [Vector3(-15.30, FLOOR_Y + 0.04, -35.25), Vector3(-13.85, FLOOR_Y + 0.04, -35.20), Vector3(-16.55, FLOOR_Y + 0.04, -34.20)][ci]
+		_spawn_decal(droot, "ChairScuffDecal_%d" % ci, cpos, Vector3(1.30, 0.22, 1.30), Vector3.ZERO, scuff_tex, 0.72)
 
-	# 2. Damp Capillary Grime Tide Lines along floor-wall seams
 	var wall_tides: Array[Dictionary] = [
-		{"name": "WallTide_N", "pos": Vector3(-8.20, FLOOR_Y + 0.14, HALL_Z_MIN + 0.02), "sz": Vector3(13.0, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
-		{"name": "WallTide_S", "pos": Vector3(-8.20, FLOOR_Y + 0.14, HALL_Z_MAX - 0.02), "sz": Vector3(13.0, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
-		{"name": "WallTide_W", "pos": Vector3(HALL_X_MIN + 0.02, FLOOR_Y + 0.14, -40.00), "sz": Vector3(13.4, 0.28, 0.30), "rot": Vector3(90.0, 90.0, 0.0)},
-		{"name": "WallTide_EN", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -44.20), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
-		{"name": "WallTide_ES", "pos": Vector3(HALL_X_MAX - 0.18, FLOOR_Y + 0.14, -35.80), "sz": Vector3(5.0, 0.28, 0.30), "rot": Vector3(90.0, -90.0, 0.0)},
-		{"name": "WallTide_VestN", "pos": Vector3(0.30, FLOOR_Y + 0.14, VEST_Z_MIN + 0.02), "sz": Vector3(3.6, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
-		{"name": "WallTide_VestS", "pos": Vector3(-0.52, FLOOR_Y + 0.14, VEST_Z_MAX - 0.02), "sz": Vector3(2.0, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "WallTide_N", "pos": Vector3(-16.10, FLOOR_Y + 0.14, HALL_Z_MIN + 0.02), "sz": Vector3(27.0, 0.28, 0.30), "rot": Vector3(90.0, 0.0, 0.0)},
+		{"name": "WallTide_S", "pos": Vector3(-16.10, FLOOR_Y + 0.14, HALL_Z_MAX - 0.02), "sz": Vector3(27.0, 0.28, 0.30), "rot": Vector3(90.0, 180.0, 0.0)},
+		{"name": "WallTide_W", "pos": Vector3(HALL_X_MIN + 0.02, FLOOR_Y + 0.14, -41.60), "sz": Vector3(19.5, 0.28, 0.30), "rot": Vector3(90.0, 90.0, 0.0)},
 	]
 	for wt: Dictionary in wall_tides:
-		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, tide_tex, 0.42)
+		_spawn_decal(droot, str(wt["name"]), wt["pos"] as Vector3, wt["sz"] as Vector3, wt["rot"] as Vector3, tide_tex, 0.44)
 
-	# 3. Cable Duct & Relay Cabinet Floor Seepage Grime Strips
-	_spawn_decal(droot, "FloorDuctGrime_N", Vector3(-10.75, FLOOR_Y + 0.04, -44.20), Vector3(5.60, 0.20, 0.72), Vector3.ZERO, grime_tex, 0.42)
-	_spawn_decal(droot, "FloorDuctGrime_S", Vector3(-10.75, FLOOR_Y + 0.04, -35.80), Vector3(5.60, 0.20, 0.72), Vector3.ZERO, grime_tex, 0.42)
-	_spawn_decal(droot, "FloorDuctGrime_E", Vector3(-8.05, FLOOR_Y + 0.04, -40.00), Vector3(0.72, 0.20, 8.60), Vector3.ZERO, grime_tex, 0.42)
-	_spawn_decal(droot, "RelayCabinetGrime_S", Vector3(-9.80, FLOOR_Y + 0.04, -33.95), Vector3(5.80, 0.20, 1.30), Vector3.ZERO, grime_tex, 0.38)
+	_spawn_decal(droot, "TrenchGrime_EW", Vector3(-15.90, FLOOR_Y + 0.04, -40.00), Vector3(27.50, 0.20, 1.35), Vector3.ZERO, grime_tex, 0.42)
+	_spawn_decal(droot, "TrenchGrime_NS", Vector3(-17.50, FLOOR_Y + 0.04, -41.60), Vector3(1.35, 0.20, 19.00), Vector3.ZERO, grime_tex, 0.42)
 
-	# 4. Weathered Soviet Ochre Floor Bay Stencils facing East->West entry path
-	_spawn_decal(droot, "FloorStencil_BShU4", Vector3(-5.60, FLOOR_Y + 0.04, -40.00), Vector3(2.20, 0.22, 0.74), Vector3(0.0, 90.0, 0.0), st_bshu_tex, 0.84)
-	_spawn_decal(droot, "FloorStencil_Zone", Vector3(-8.55, FLOOR_Y + 0.04, -40.00), Vector3(3.10, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), st_zone_tex, 0.80)
+	_spawn_decal(droot, "FloorStencil_BShU4", Vector3(-5.80, FLOOR_Y + 0.04, -38.30), Vector3(2.20, 0.22, 0.74), Vector3(0.0, 90.0, 0.0), st_bshu_tex, 0.86)
+	_spawn_decal(droot, "FloorStencil_Zone", Vector3(-10.20, FLOOR_Y + 0.04, -41.70), Vector3(3.10, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), st_zone_tex, 0.82)
+	_spawn_decal(droot, "FloorStencil_Reserved", Vector3(-15.50, FLOOR_Y + 0.04, -45.10), Vector3(2.80, 0.22, 0.72), Vector3(0.0, 0.0, 0.0), st_res_tex, 0.86)
 
 
 func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot_deg: Vector3, tex: Texture2D, mix: float) -> void:
@@ -1858,8 +2080,9 @@ func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot
 	d.normal_fade = 0.45
 	d.upper_fade = 0.16
 	d.lower_fade = 0.16
+	d.cull_mask = 1
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 26.0
+	d.distance_fade_begin = 28.0
 	d.distance_fade_length = 8.0
 	parent.add_child(d)
 	_all_decals.append(d)
@@ -1957,20 +2180,54 @@ func _make_stencil_text_tex(text_str: String, hex_col: String) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+func _make_safety_chart_texture() -> ImageTexture:
+	var w: int = 256
+	var h: int = 192
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var paper: Color = Color("#d9cfa8")
+	var border: Color = Color("#222824")
+	var red_hdr: Color = Color("#8f1c16")
+	var warn_yel: Color = Color("#d19a1c")
+	img.fill(paper)
+	for y: int in range(h):
+		for x: int in range(w):
+			if x < 6 or x >= w - 6 or y < 6 or y >= h - 6:
+				img.set_pixel(x, y, border)
+			elif y >= 10 and y < 38 and x >= 10 and x < w - 10:
+				img.set_pixel(x, y, red_hdr)
+			elif y >= 48 and y < 142 and x >= 16 and x < 110:
+				var dx: float = float(x) - 63.0
+				var dy: float = float(y) - 95.0
+				var r2: float = dx * dx + dy * dy
+				if r2 < 1444.0:
+					var ang: float = atan2(dy, dx)
+					var sector: int = posmod(int(floor((ang + PI) / (PI / 3.0))), 2)
+					if r2 < 64.0 or (r2 > 144.0 and r2 < 1156.0 and sector == 0):
+						img.set_pixel(x, y, border)
+					else:
+						img.set_pixel(x, y, warn_yel)
+			elif x >= 122 and x < w - 16 and y >= 50 and y < 168:
+				if (y - 50) % 14 < 4:
+					img.set_pixel(x, y, border)
+			elif y >= 152 and y < 176 and x >= 16 and x < 110:
+				img.set_pixel(x, y, red_hdr if y < 162 else border)
+	return ImageTexture.create_from_image(img)
+
+
 func _build_spatial_audio() -> void:
 	if Engine.is_editor_hint():
 		return
 	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
 		return
 	var aud_specs: Array[Dictionary] = [
-		{"name": "BShUConsoleHum", "path": PATH_AUDIO_HUM, "pos": Vector3(-10.50, FLOOR_Y + 1.2, -40.00), "db": -16.0, "dist": 14.0, "pitch": 0.96},
-		{"name": "CCTVWallRelayBuzz", "path": PATH_AUDIO_RELAY, "pos": Vector3(-8.15, FLOOR_Y + 1.8, -45.60), "db": -18.0, "dist": 12.0, "pitch": 1.12},
-		{"name": "BShUFluorescentBallastBuzz", "path": PATH_AUDIO_BALLAST, "pos": Vector3(-7.80, FLOOR_Y + 3.8, -37.00), "db": -21.0, "dist": 12.0, "pitch": 0.98},
-		{"name": "SubfloorTurbineRumble", "path": PATH_AUDIO_SUBFLOOR, "pos": Vector3(-10.50, FLOOR_Y + 0.2, -40.00), "db": -24.0, "dist": 15.0, "pitch": 0.68},
-		{"name": "ControlRoomDosimeterTick", "path": PATH_AUDIO_GEIGER, "pos": Vector3(-11.40, FLOOR_Y + 1.3, -42.45), "db": -25.0, "dist": 8.0, "pitch": 1.00},
+		{"name": "BShUHallVentHum", "path": PATH_AUDIO_HUM, "pos": Vector3(-16.00, FLOOR_Y + 3.2, -41.60), "db": -16.0, "dist": 24.0, "pitch": 0.94},
+		{"name": "CCTVWallRelayBuzz", "path": PATH_AUDIO_RELAY, "pos": Vector3(-16.12, FLOOR_Y + 1.8, -50.60), "db": -18.0, "dist": 14.0, "pitch": 1.12},
+		{"name": "BShUFluorescentBallastBuzz", "path": PATH_AUDIO_BALLAST, "pos": Vector3(-9.80, FLOOR_Y + 5.2, -37.00), "db": -21.0, "dist": 16.0, "pitch": 0.98},
+		{"name": "SubfloorTurbineRumble", "path": PATH_AUDIO_SUBFLOOR, "pos": Vector3(-15.80, FLOOR_Y + 0.2, -40.00), "db": -24.0, "dist": 20.0, "pitch": 0.68},
+		{"name": "ControlRoomDosimeterTick", "path": PATH_AUDIO_GEIGER, "pos": Vector3(-24.80, FLOOR_Y + 1.3, -46.80), "db": -25.0, "dist": 9.0, "pitch": 1.00},
 	]
 	for sp: Dictionary in aud_specs:
-		var p: String = str(sp["path"])
+		var p: String = str(sp.get("path_fix", sp["path"]))
 		if not ResourceLoader.exists(p):
 			continue
 		var stream: AudioStream = load(p) as AudioStream
@@ -2008,6 +2265,16 @@ func _build_slot_map() -> Dictionary:
 		"led_red": _mat_led_red,
 		"lamp_bulb": _mat_lamp_bulb,
 		"plaque_pad": _mat_plaque_pad,
+		"aged_paper": _mat_aged_paper,
+		"safety_chart": _mat_safety_chart,
+		"wood_walnut": _mat_wood_walnut,
+		"wooden_panels": _mat_wood_panels,
+		"vinyl_brown": _mat_vinyl_brown,
+		"terrazzo_stone": _mat_terrazzo,
+		"wool_cloth": _mat_wool_cloth,
+		"soil_dirt": _mat_soil,
+		"plant_foliage": _mat_plant_foliage,
+		"brushed_concrete": _mat_rib_cad,
 	}
 
 
@@ -2033,10 +2300,17 @@ func _spawn_shared_prop(parent: Node3D, p_name: String, path: String, pos: Vecto
 		"enamel_grey": _mat_forged_steel,
 		"bakelite": _mat_bakelite,
 		"alarm_red": _mat_alarm_red,
-		"leather": _mat_bakelite,
+		"leather": _mat_vinyl_brown,
 		"glass": _mat_glass,
+		"glass_window": _mat_clear_bay_glass,
+		"porcelain_white": _mat_ceramic,
+		"safety_chart": _mat_safety_chart,
 		"diffuser": _mat_lamp_bulb,
 		"phosphor": _mat_led_green,
+		"wood": _mat_wood_walnut,
+		"coat_wool": _mat_wool_cloth,
+		"fur_ushanka": _mat_vinyl_brown,
+		"copper_pipe": _mat_copper,
 	})
 	return inst
 
@@ -2094,6 +2368,37 @@ func _disable_shadow_on_slot(node: Node, slot_substr: String) -> void:
 		_disable_shadow_on_slot(ch, slot_substr)
 
 
+func _disable_all_shadows(node: Node) -> void:
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_all_shadows(ch)
+
+
+func _spawn_mm_boxes(parent: Node3D, m_name: String, xforms: Array[Transform3D], mat: Material, cast_shadow_on: bool = false) -> void:
+	if xforms.is_empty():
+		return
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = m_name
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3.ONE
+	mm.mesh = bm
+	mm.instance_count = xforms.size()
+	for i: int in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	parent.add_child(mmi)
+
+
+func _xf_box(center: Vector3, sz: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> Transform3D:
+	var b: Basis = Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
+	return Transform3D(b.scaled_local(sz), center)
+
+
 func _add_plaque(
 	parent: Node3D,
 	p_name: String,
@@ -2113,8 +2418,10 @@ func _add_plaque(
 	root.rotation_degrees = rot_deg
 	parent.add_child(root)
 
-	_add_box(root, "PlaqueBevelFrame", Vector3(pw + 0.032, ph + 0.032, 0.012), Vector3.ZERO, _mat_forged_steel)
-	_add_box(root, "BackingPlate", Vector3(pw, ph, 0.015), Vector3(0.0, 0.0, 0.001), _mat_plaque)
+	var f_mi: MeshInstance3D = _add_box(root, "PlaqueBevelFrame", Vector3(pw + 0.032, ph + 0.032, 0.012), Vector3.ZERO, _mat_forged_steel)
+	f_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var b_mi: MeshInstance3D = _add_box(root, "BackingPlate", Vector3(pw, ph, 0.015), Vector3(0.0, 0.0, 0.001), _mat_plaque)
+	b_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var r_mesh: CylinderMesh = CylinderMesh.new()
 	r_mesh.radial_segments = 6
@@ -2131,6 +2438,7 @@ func _add_plaque(
 		riv.name = "PlaqueRivet_%d" % ri
 		riv.mesh = r_mesh
 		riv.material_override = _mat_brass
+		riv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		riv.position = Vector3(sx, sy, 0.009)
 		riv.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		root.add_child(riv)
@@ -2140,7 +2448,9 @@ func _add_plaque(
 	t_lbl.text = title_txt
 	t_lbl.font = _get_eng_font() if use_kremlin else _get_cyr_font()
 	t_lbl.font_size = 24 if is_small else 32
-	t_lbl.pixel_size = clampf(ph * 0.011, 0.00045, 0.0018)
+	var max_w_t: float = (pw * 0.88) / maxf(float(title_txt.length()) * (16.0 if is_small else 22.0), 1.0)
+	var h_scale_t: float = ph * (0.016 if sub_txt.is_empty() else 0.011)
+	t_lbl.pixel_size = clampf(minf(h_scale_t, max_w_t), 0.00055, 0.0042)
 	t_lbl.modulate = title_col
 	t_lbl.outline_size = 0
 	t_lbl.position = Vector3(0.0, ph * 0.16 if not sub_txt.is_empty() else 0.0, 0.010)
@@ -2152,11 +2462,24 @@ func _add_plaque(
 		s_lbl.text = sub_txt
 		s_lbl.font = _get_cyr_font()
 		s_lbl.font_size = 18 if is_small else 24
-		s_lbl.pixel_size = clampf(ph * 0.008, 0.00038, 0.0013)
+		var max_w_s: float = (pw * 0.88) / maxf(float(sub_txt.length()) * (12.0 if is_small else 16.0), 1.0)
+		s_lbl.pixel_size = clampf(minf(ph * 0.0085, max_w_s), 0.00045, 0.0028)
 		s_lbl.modulate = Color("#e6dec3")
 		s_lbl.outline_size = 0
 		s_lbl.position = Vector3(0.0, -ph * 0.22, 0.010)
 		root.add_child(s_lbl)
+
+
+func _add_world_uv_box(parent: Node3D, m_name: String, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = m_name
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
 
 
 func _add_box(parent: Node3D, m_name: String, size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -2172,6 +2495,23 @@ func _add_box(parent: Node3D, m_name: String, size: Vector3, pos: Vector3, mat: 
 	return mi
 
 
+func _add_cyl(parent: Node3D, m_name: String, radius: float, height: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 16) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = m_name
+	var cm: CylinderMesh = CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = segs
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
 func _add_box_proxy(p_name: String, size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> void:
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.name = p_name
@@ -2180,6 +2520,18 @@ func _add_box_proxy(p_name: String, size: Vector3, pos: Vector3, rot_deg: Vector
 	cs.shape = bs
 	cs.position = pos
 	cs.rotation_degrees = rot_deg
+	_static_body.add_child(cs)
+	_proxy_count += 1
+
+
+func _add_cyl_proxy(p_name: String, radius: float, height: float, pos: Vector3) -> void:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	cs.name = p_name
+	var cy: CylinderShape3D = CylinderShape3D.new()
+	cy.radius = radius
+	cy.height = height
+	cs.shape = cy
+	cs.position = pos
 	_static_body.add_child(cs)
 	_proxy_count += 1
 
@@ -2221,13 +2573,11 @@ class _CCTVOSDOverlay extends Control:
 		var w: float = size.x
 		var h: float = size.y
 		var f: Font = _font if _font != null else ThemeDB.fallback_font
-		# Matched exactly by cctv_crt_monitor.gdshader OSD color-key!
 		var osd_green: Color = Color(0.05, 0.96, 0.20, 1.0)
 		var rec_red: Color = Color(0.98, 0.08, 0.08, 1.0)
 
-		# Corner viewfinder brackets
-		var pad: float = 8.0
-		var bl: float = 16.0
+		var pad: float = 16.0
+		var bl: float = 14.0
 		draw_line(Vector2(pad, pad), Vector2(pad + bl, pad), osd_green, 1.5)
 		draw_line(Vector2(pad, pad), Vector2(pad, pad + bl), osd_green, 1.5)
 		draw_line(Vector2(w - pad, pad), Vector2(w - pad - bl, pad), osd_green, 1.5)
@@ -2237,115 +2587,12 @@ class _CCTVOSDOverlay extends Control:
 		draw_line(Vector2(w - pad, h - pad), Vector2(w - pad - bl, h - pad), osd_green, 1.5)
 		draw_line(Vector2(w - pad, h - pad), Vector2(w - pad, h - pad - bl), osd_green, 1.5)
 
-		draw_string(f, Vector2(14.0, 22.0), "%s // %s" % [_cam_id, _cam_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, osd_green)
+		draw_string(f, Vector2(22.0, 29.0), "%s - %s" % [_cam_id, _cam_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, osd_green)
 		var sec_tot: int = 23 + int(floor(_sim_t)) + _seed_idx * 7
 		var mm: int = 23 + (sec_tot / 60)
 		var ss: int = sec_tot % 60
-		draw_string(f, Vector2(14.0, h - 13.0), "1984-04-26  01:%02d:%02d  CH%02d" % [mm, ss, _seed_idx + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, osd_green)
+		draw_string(f, Vector2(22.0, h - 21.0), "1984-04-26  01:%02d:%02d  CH%02d" % [mm, ss, _seed_idx + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, osd_green)
 
 		if (int(floor(_sim_t * 2.0)) + _seed_idx) % 2 == 0:
-			draw_circle(Vector2(w - 44.0, 17.0), 4.2, rec_red)
-			draw_string(f, Vector2(w - 36.0, 22.0), "REC", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rec_red)
-
-
-class _BShUDisplayDrawer extends Control:
-	var _font: Font
-	var _channel: int = 0
-	var _sim_t: float = 0.0
-
-	func _init(f: Font = null, ch: int = 0) -> void:
-		_font = f
-		_channel = ch
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func set_sim_time(t: float) -> void:
-		_sim_t = t
-		queue_redraw()
-
-	func _draw() -> void:
-		var w: float = size.x
-		var h: float = size.y
-		var is_amber: bool = _channel == 1 or _channel == 3
-		var bg: Color = Color("#120c05") if is_amber else Color("#05120a")
-		var fg: Color = Color("#ffb000") if is_amber else Color("#33ff66")
-		var dim: Color = Color(fg.r * 0.38, fg.g * 0.38, fg.b * 0.38, 1.0)
-		var warn: Color = Color("#ff2a2a")
-		var f: Font = _font if _font != null else ThemeDB.fallback_font
-
-		draw_rect(Rect2(0.0, 0.0, w, h), bg, true)
-		var sy: float = 0.0
-		while sy < h:
-			draw_line(Vector2(0.0, sy), Vector2(w, sy), Color(0.0, 0.0, 0.0, 0.25), 1.0)
-			sy += 4.0
-		draw_rect(Rect2(6.0, 6.0, w - 12.0, h - 12.0), dim, false, 2.0)
-
-		if _channel == 0:
-			# Hero RBMK-1000 Core Fuel & Control Rod Channel Matrix (~200 backlit mosaic cells)
-			draw_string(f, Vector2(20.0, 32.0), "RBMK-1000 ACTIVE ZONE  //  CH-24-41 NOMINAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, fg)
-			var cx: float = w * 0.5
-			var cy: float = h * 0.50
-			draw_arc(Vector2(cx, cy), 178.0, 0.0, TAU, 48, dim, 2.5)
-			var step_px: float = 19.0
-			for gy: int in range(-8, 9):
-				for gx: int in range(-8, 9):
-					if gx * gx + gy * gy <= 72:
-						var rx: float = cx + float(gx) * step_px - 6.0
-						var ry: float = cy + float(gy) * step_px - 6.0
-						var is_cr: bool = (abs(gx) % 3 == 0 and abs(gy) % 3 == 0)
-						var is_hot: bool = (gx == 2 and gy == -1) or (gx == -3 and gy == 2)
-						var c: Color = warn if is_hot else (Color("#ffb000") if is_cr else fg)
-						draw_rect(Rect2(rx, ry, 12.0, 12.0), c, true)
-			draw_string(f, Vector2(20.0, h - 22.0), "POWER: 1000 MW(t)  TEMP: 542 C  AZ-5 ARMED", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#e6dec3"))
-		elif _channel == 1:
-			# Turbine K-500 Steam & Condenser Loop Diagram
-			draw_string(f, Vector2(18.0, 30.0), "TURBINE K-500  //  STEAM TELEMETRY", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, fg)
-			var bars: Array[Array] = [
-				["HP STEAM PRESS", 0.78, "6.4 MPa"],
-				["K-500 ROTOR RPM", 0.92, "3000 RPM"],
-				["CONDENSER VAC", 0.84, "94.2 kPa"],
-				["OIL LUBRICATION", 0.70, "0.42 MPa"],
-				["GEN BUS LOAD", 0.65, "485 MW"],
-			]
-			for bi: int in range(bars.size()):
-				var y0: float = 70.0 + float(bi) * 58.0
-				draw_string(f, Vector2(20.0, y0), str(bars[bi][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6dec3"))
-				draw_rect(Rect2(20.0, y0 + 8.0, w - 40.0, 20.0), dim, false, 1.5)
-				var frac: float = float(bars[bi][1]) + 0.03 * sin(_sim_t * 2.1 + float(bi))
-				draw_rect(Rect2(23.0, y0 + 11.0, (w - 46.0) * frac, 14.0), fg, true)
-				draw_string(f, Vector2(w - 110.0, y0), str(bars[bi][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, fg)
-		elif _channel == 2:
-			# 6kV Electrical & GameState MW Rail Bus Diagram
-			draw_string(f, Vector2(18.0, 30.0), "SECTOR 84 6kV RAILS  //  SHIFT BUS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, fg)
-			var c_mw: float = GameState.cooling_mw if is_instance_valid(GameState) else 40.0
-			var d_mw: float = GameState.defense_mw if is_instance_valid(GameState) else 30.0
-			var f_mw: float = GameState.facility_mw if is_instance_valid(GameState) else 30.0
-			var rails: Array[Array] = [
-				["COOLING RAIL MW", c_mw, Color("#33ff66")],
-				["DEFENSE RAIL MW", d_mw, Color("#ffb000")],
-				["FACILITY RAIL MW", f_mw, Color("#33ff66") if f_mw >= 15.0 else warn],
-			]
-			for ri: int in range(rails.size()):
-				var ry0: float = 84.0 + float(ri) * 86.0
-				var mv: float = float(rails[ri][1])
-				draw_string(f, Vector2(20.0, ry0), "%s: %d MW" % [str(rails[ri][0]), int(mv)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, rails[ri][2] as Color)
-				draw_rect(Rect2(20.0, ry0 + 10.0, w - 40.0, 32.0), dim, false, 2.0)
-				draw_rect(Rect2(24.0, ry0 + 14.0, (w - 48.0) * clampf(mv / 100.0, 0.04, 1.0), 24.0), rails[ri][2] as Color, true)
-			draw_string(f, Vector2(20.0, h - 22.0), "ZERO-SUM LIMIT: 100 MW  //  GRID SYNC OK", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e6dec3"))
-		elif _channel == 3:
-			draw_string(f, Vector2(14.0, 28.0), "TG-1 SYNCHROSCOPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, fg)
-			draw_arc(Vector2(w * 0.5, h * 0.55), 48.0, 0.0, TAU, 28, fg, 2.0)
-			var ang: float = _sim_t * 1.4
-			draw_line(Vector2(w * 0.5, h * 0.55), Vector2(w * 0.5 + cos(ang) * 40.0, h * 0.55 + sin(ang) * 40.0), warn, 2.5)
-			draw_string(f, Vector2(14.0, h - 16.0), "50.00 Hz  PHASE LOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#e6dec3"))
-		elif _channel == 4:
-			draw_string(f, Vector2(14.0, 28.0), "K.O.M.R.A.D.-84 LINK", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, fg)
-			draw_string(f, Vector2(14.0, 68.0), "> CORE STATUS: EXEMPLARY", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, fg)
-			draw_string(f, Vector2(14.0, 96.0), "> RUMORS OF XENON: FALSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, fg)
-			draw_string(f, Vector2(14.0, 124.0), "> MELTDOWN IS PROPAGANDA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, warn if int(_sim_t * 2.0) % 2 == 0 else fg)
-			draw_string(f, Vector2(14.0, h - 16.0), "MAINFRAME F3 UPLINK: ACTIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#e6dec3"))
-		else:
-			draw_string(f, Vector2(14.0, 28.0), "CCTV MATRIX ROUTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, fg)
-			for ci: int in range(4):
-				var y_c: float = 56.0 + float(ci) * 28.0
-				draw_string(f, Vector2(16.0, y_c), "CAM-%02d [ONLINE]   CAM-%02d [ONLINE]" % [ci + 1, ci + 5], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, fg)
-			draw_string(f, Vector2(14.0, h - 16.0), "TAPE ARCHIVE: RECORDING", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#e6dec3"))
+			draw_circle(Vector2(w - 58.0, 25.0), 4.0, rec_red)
+			draw_string(f, Vector2(w - 50.0, 29.0), "REC", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, rec_red)

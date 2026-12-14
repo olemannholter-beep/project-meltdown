@@ -596,13 +596,15 @@ func _unload_upper_floor() -> void:
 
 
 func _attach_floor_occluders(floor_inst: Node3D, idx: int) -> void:
+	if idx == 2 or idx == 3:
+		return
 	var fy: float = float(FLOOR_DEFS[idx]["y"])
 	var occ_root: Node3D = Node3D.new()
 	occ_root.name = "FloorOccluderSlabs_%d" % idx
 	floor_inst.add_child(occ_root)
 
 	# Horizontal floor slab occluder (sits 6-14cm below walking surface so subfloor trenches remain unclipped)
-	var floor_y_off: float = -0.26 if idx == 3 else -0.14
+	var floor_y_off: float = -0.14
 	var slab_occ: OccluderInstance3D = OccluderInstance3D.new()
 	slab_occ.name = "FloorSlabOccluder_%d" % idx
 	var slab_box: BoxOccluder3D = BoxOccluder3D.new()
@@ -613,7 +615,7 @@ func _attach_floor_occluders(floor_inst: Node3D, idx: int) -> void:
 	_floor_occluders.append(slab_occ)
 
 	# Upper ceiling slab occluder
-	var ceil_h: float = 4.20 if idx == 2 else (5.40 if idx == 3 else 4.10)
+	var ceil_h: float = 4.20 if idx == 2 else 4.10
 	var ceil_occ: OccluderInstance3D = OccluderInstance3D.new()
 	ceil_occ.name = "CeilSlabOccluder_%d" % idx
 	var ceil_box: BoxOccluder3D = BoxOccluder3D.new()

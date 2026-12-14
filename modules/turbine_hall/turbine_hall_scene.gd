@@ -79,7 +79,9 @@ var _qa_batch4_shots: bool = false
 var _qa_batch5_shots: bool = false
 var _qa_batch6_shots: bool = false
 var _qa_server_room_shots: bool = false
+var _qa_server_room_test: bool = false
 var _qa_control_room_shots: bool = false
+var _qa_control_room_test: bool = false
 var _qa_lobby_shots: bool = false
 var _qa_lobby_test: bool = false
 var _qa_stairwell_test: bool = false
@@ -155,7 +157,9 @@ func _ready() -> void:
 	_qa_batch5_shots = user_args.has("--qa-batch5-shots") or sys_args.has("--qa-batch5-shots")
 	_qa_batch6_shots = user_args.has("--qa-batch6-shots") or sys_args.has("--qa-batch6-shots")
 	_qa_server_room_shots = user_args.has("--qa-server-room-shots") or sys_args.has("--qa-server-room-shots")
+	_qa_server_room_test = user_args.has("--qa-server-room-test") or sys_args.has("--qa-server-room-test")
 	_qa_control_room_shots = user_args.has("--qa-control-room-shots") or sys_args.has("--qa-control-room-shots")
+	_qa_control_room_test = user_args.has("--qa-control-room-test") or sys_args.has("--qa-control-room-test")
 	_qa_lobby_shots = user_args.has("--qa-lobby-shots") or sys_args.has("--qa-lobby-shots")
 	_qa_lobby_test = user_args.has("--qa-lobby-test") or sys_args.has("--qa-lobby-test")
 	_qa_stairwell_test = user_args.has("--qa-stairwell-test") or sys_args.has("--qa-stairwell-test")
@@ -174,7 +178,7 @@ func _ready() -> void:
 	_qa_taiga_phase4_shots = user_args.has("--qa-taiga-phase4-shots") or sys_args.has("--qa-taiga-phase4-shots")
 	if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_lobby_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots or _qa_outer_district_shots or _qa_valley_tunnel_shots or _qa_easter_egg_shots or _qa_taiga_phase3_shots or _qa_taiga_phase4_shots:
 		_qa_mode = true
-	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lobby_test or _qa_lada_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _trailer_mode:
+	if _qa_mode or _qa_elevator_test or _qa_stairwell_test or _qa_lobby_test or _qa_server_room_test or _qa_control_room_test or _qa_lada_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _trailer_mode:
 		GameState.qa_smoke_mode = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
@@ -242,6 +246,14 @@ func _ready() -> void:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
 		call_deferred("_run_qa_lobby_test")
+	elif _qa_server_room_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_server_room_test")
+	elif _qa_control_room_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_control_room_test")
 	elif _qa_lada_test:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
@@ -1946,6 +1958,11 @@ func set_cctv_capture_zones(zones: PackedStringArray) -> void:
 
 
 func _is_camera_exterior(cam_pos: Vector3) -> bool:
+	if cam_pos.y >= 13.6 and cam_pos.y <= 24.0 and cam_pos.x >= -32.2 and cam_pos.x <= 13.5 and cam_pos.z >= -53.6 and cam_pos.z <= -26.4:
+		return false
+	if elevator != null and elevator.get_loaded_upper_floor() == 2:
+		if cam_pos.y >= 8.6 and cam_pos.y <= 16.8 and cam_pos.x >= -31.2 and cam_pos.x <= 13.5 and cam_pos.z >= -52.6 and cam_pos.z <= -30.6:
+			return false
 	if cam_pos.x < -14.72:
 		return true
 	if cam_pos.y >= 4.2 and (cam_pos.z < -47.2 or cam_pos.z > -32.8 or cam_pos.x > 13.5):
@@ -1986,7 +2003,9 @@ func _update_floor_culling() -> void:
 	elif in_exterior:
 		cam_floor = 1
 	else:
-		if cam_y >= 13.6:
+		if elevator != null and elevator.get_loaded_upper_floor() == 2 and cam_y >= 8.6 and cam_y <= 16.8 and cam_pos.x < 2.25 and cam_pos.z >= -52.6 and cam_pos.z <= -30.6:
+			cam_floor = 2
+		elif cam_y >= 13.6:
 			cam_floor = 3
 		elif cam_y >= 8.6:
 			cam_floor = 2
@@ -2019,6 +2038,7 @@ func _update_floor_culling() -> void:
 			exterior_compound.visible = show_ext
 		if show_ext:
 			exterior_compound.set_indoor_vista_mode(not in_exterior and cam_floor == 1)
+		exterior_compound.set_indoor_building_proxies_enabled(in_exterior or cam_floor == 1)
 
 	# Cull interior Lobby/Elevator/Stairwell meshes when far outdoors (past front entrance plaza)
 	# so looking East across the valley toward the Power Plant doesn't render thousands of invisible indoor props!
@@ -2369,6 +2389,38 @@ func _run_qa_lobby_test() -> void:
 		print("[QA-LOBBY-TEST] ALL PASSED")
 	else:
 		print("[QA-LOBBY-TEST] FAILED count=", failures.size(), " details=", failures)
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
+
+
+func _run_qa_server_room_test() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var qa_script: GDScript = load("res://modules/server_room/qa_server_room_test.gd") as GDScript
+	var raw_res: Variant = await qa_script.call("run_all", elevator, operator_player, get_tree()) if qa_script != null else {"passed": false, "failures": ["missing_qa_server_room_test"]}
+	var res: Dictionary = raw_res as Dictionary if raw_res is Dictionary else {"passed": false, "failures": ["invalid_qa_server_room_test_result"]}
+	var passed: bool = bool(res.get("passed", false))
+	var failures: Array = res.get("failures", []) as Array
+	if passed:
+		print("[QA-SERVER-ROOM-TEST] ALL PASSED")
+	else:
+		print("[QA-SERVER-ROOM-TEST] FAILED count=", failures.size(), " details=", failures)
+	await get_tree().process_frame
+	get_tree().quit(0 if passed else 1)
+
+
+func _run_qa_control_room_test() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var qa_script: GDScript = load("res://modules/control_room/qa_control_room_test.gd") as GDScript
+	var raw_res: Variant = await qa_script.call("run_all", elevator, operator_player, get_tree()) if qa_script != null else {"passed": false, "failures": ["missing_qa_control_room_test"]}
+	var res: Dictionary = raw_res as Dictionary if raw_res is Dictionary else {"passed": false, "failures": ["invalid_qa_control_room_test_result"]}
+	var passed: bool = bool(res.get("passed", false))
+	var failures: Array = res.get("failures", []) as Array
+	if passed:
+		print("[QA-CONTROL-ROOM-TEST] ALL PASSED")
+	else:
+		print("[QA-CONTROL-ROOM-TEST] FAILED count=", failures.size(), " details=", failures)
 	await get_tree().process_frame
 	get_tree().quit(0 if passed else 1)
 
@@ -3492,14 +3544,71 @@ func _configure_qa_batch6_shots() -> void:
 
 
 func _configure_qa_server_room_shots() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_qa_stage = 0
 	_qa_warmup = 0
 	_qa_delay_acc = 0.0
 	_qa_shots = [
 		{
 			"file": "res://.qa_shots/server_room_01_elevator_reveal.png",
-			"pos": Vector3(1.65, 16.55, -40.00),
-			"target": Vector3(-8.60, 17.35, -40.00),
+			"pos": Vector3(1.55, 16.65, -40.00),
+			"target": Vector3(-16.60, 18.20, -40.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/server_room_02_core_monolith_closeup.png",
+			"pos": Vector3(-10.80, 16.95, -38.40),
+			"target": Vector3(-16.60, 18.55, -40.00),
+			"fov": 68.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/server_room_03_techno_nest_overhead.png",
+			"pos": Vector3(-8.40, 16.35, -40.00),
+			"target": Vector3(-16.60, 21.85, -40.00),
+			"fov": 78.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/server_room_04_tape_racks_and_floor_trench.png",
+			"pos": Vector3(-16.60, 16.65, -32.20),
+			"target": Vector3(-21.20, 16.55, -46.80),
+			"fov": 70.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/server_room_05_diagnostic_console_crts.png",
+			"pos": Vector3(-13.85, 16.62, -42.40),
+			"target": Vector3(-12.20, 16.05, -43.80),
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 3,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/server_room_06_cryo_chiller_and_sorter.png",
+			"pos": Vector3(-3.00, 17.05, -43.40),
+			"target": Vector3(-9.80, 16.20, -47.70),
 			"fov": 72.0,
 			"bh_open": 0.915,
 			"elev_floor": 3,
@@ -3508,81 +3617,26 @@ func _configure_qa_server_room_shots() -> void:
 			"delay_sec": 0.35,
 		},
 		{
-			"file": "res://.qa_shots/server_room_02_core_monolith_closeup.png",
-			"pos": Vector3(-4.80, 16.95, -38.80),
-			"target": Vector3(-8.60, 17.55, -40.00),
-			"fov": 64.0,
-			"bh_open": 0.915,
-			"elev_floor": 3,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.25,
-		},
-		{
-			"file": "res://.qa_shots/server_room_03_techno_nest_overhead.png",
-			"pos": Vector3(-3.60, 16.20, -40.00),
-			"target": Vector3(-9.20, 19.25, -40.00),
-			"fov": 76.0,
-			"bh_open": 0.915,
-			"elev_floor": 3,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.25,
-		},
-		{
-			"file": "res://.qa_shots/server_room_04_tape_racks_and_floor_trench.png",
-			"pos": Vector3(-8.60, 16.55, -34.60),
-			"target": Vector3(-12.60, 16.45, -43.50),
+			"file": "res://.qa_shots/server_room_07_west_cybernetics_bust_and_ferns.png",
+			"pos": Vector3(-24.40, 16.85, -40.00),
+			"target": Vector3(-29.90, 17.20, -40.00),
 			"fov": 66.0,
 			"bh_open": 0.915,
 			"elev_floor": 3,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.35,
 		},
 		{
-			"file": "res://.qa_shots/server_room_05_diagnostic_console_crts.png",
-			"pos": Vector3(-6.35, 16.62, -40.80),
-			"target": Vector3(-5.15, 16.18, -42.20),
-			"fov": 58.0,
+			"file": "res://.qa_shots/server_room_08_balcony_cathedral_overview.png",
+			"pos": Vector3(-7.40, 21.35, -50.30),
+			"target": Vector3(-17.60, 17.00, -39.20),
+			"fov": 76.0,
 			"bh_open": 0.915,
 			"elev_floor": 3,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.25,
-		},
-		{
-			"file": "res://.qa_shots/server_room_06_cryo_chiller_rear_core.png",
-			"pos": Vector3(-4.85, 16.45, -45.65),
-			"target": Vector3(-2.35, 16.10, -45.25),
-			"fov": 62.0,
-			"bh_open": 0.915,
-			"elev_floor": 3,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.25,
-		},
-		{
-			"file": "res://.qa_shots/server_room_07_wide_chamber_overview.png",
-			"pos": Vector3(-2.45, 19.20, -33.90),
-			"target": Vector3(-9.60, 16.80, -41.00),
-			"fov": 78.0,
-			"bh_open": 0.915,
-			"elev_floor": 3,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.25,
-		},
-		{
-			"file": "res://.qa_shots/server_room_08_reverse_to_elevator.png",
-			"pos": Vector3(-11.40, 17.05, -43.00),
-			"target": Vector3(1.20, 16.55, -40.00),
-			"fov": 72.0,
-			"bh_open": 0.915,
-			"elev_floor": 3,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.25,
+			"delay_sec": 0.35,
 		},
 	]
 	if _qa_shots.size() > 0:
@@ -3591,94 +3645,96 @@ func _configure_qa_server_room_shots() -> void:
 
 
 func _configure_qa_control_room_shots() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_qa_shots = [
 		{
 			"file": "res://.qa_shots/control_room_01_vestibule_entry.png",
 			"pos": Vector3(1.55, 11.65, -40.00),
-			"target": Vector3(-11.50, 11.55, -40.00),
-			"fov": 72.0,
+			"target": Vector3(-15.50, 11.75, -40.00),
+			"fov": 74.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.35,
 		},
 		{
 			"file": "res://.qa_shots/control_room_02_cctv_wall_wide.png",
-			"pos": Vector3(-5.80, 12.15, -40.20),
-			"target": Vector3(-8.55, 11.75, -46.15),
+			"pos": Vector3(-16.10, 12.10, -44.20),
+			"target": Vector3(-16.125, 11.95, -51.35),
 			"fov": 72.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.40,
 		},
 		{
 			"file": "res://.qa_shots/control_room_03_cctv_wall_closeup.png",
-			"pos": Vector3(-7.30, 11.85, -43.55),
-			"target": Vector3(-7.30, 11.82, -46.15),
-			"fov": 54.0,
+			"pos": Vector3(-16.125, 11.82, -47.90),
+			"target": Vector3(-16.125, 11.82, -51.35),
+			"fov": 58.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.40,
 		},
 		{
-			"file": "res://.qa_shots/control_room_04_reactor_console_panels.png",
-			"pos": Vector3(-9.25, 11.65, -39.45),
-			"target": Vector3(-11.15, 11.05, -40.10),
-			"fov": 60.0,
+			"file": "res://.qa_shots/control_room_04_reserved_bays_and_trenches.png",
+			"pos": Vector3(-10.20, 12.15, -36.80),
+			"target": Vector3(-19.20, 10.65, -41.00),
+			"fov": 74.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.35,
 		},
 		{
-			"file": "res://.qa_shots/control_room_05_west_mimic_wall.png",
-			"pos": Vector3(-7.80, 11.85, -40.00),
-			"target": Vector3(-14.30, 11.85, -40.00),
+			"file": "res://.qa_shots/control_room_05_west_mimic_alcove_and_arches.png",
+			"pos": Vector3(-18.80, 12.10, -40.00),
+			"target": Vector3(-30.20, 12.10, -40.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 2,
+			"elev_doors": 1.0,
+			"elev_clearance": 3,
+			"delay_sec": 0.35,
+		},
+		{
+			"file": "res://.qa_shots/control_room_06_briefing_lounge_and_plants.png",
+			"pos": Vector3(-10.40, 11.85, -37.10),
+			"target": Vector3(-16.20, 10.90, -33.20),
 			"fov": 72.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.35,
 		},
 		{
-			"file": "res://.qa_shots/control_room_06_wing_console_and_cctv_diag.png",
-			"pos": Vector3(-8.40, 11.65, -36.10),
-			"target": Vector3(-10.10, 11.65, -44.20),
-			"fov": 72.0,
-			"bh_open": 0.915,
-			"elev_floor": 2,
-			"elev_doors": 1.0,
-			"elev_clearance": 3,
-			"delay_sec": 0.30,
-		},
-		{
-			"file": "res://.qa_shots/control_room_07_wide_room_overview.png",
-			"pos": Vector3(-2.35, 13.55, -33.90),
-			"target": Vector3(-10.60, 11.45, -41.50),
+			"file": "res://.qa_shots/control_room_07_mezzanine_cathedral_overview.png",
+			"pos": Vector3(-2.80, 14.95, -32.45),
+			"target": Vector3(-20.00, 11.40, -43.50),
 			"fov": 78.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.35,
 		},
 		{
-			"file": "res://.qa_shots/control_room_08_reverse_to_elevator.png",
-			"pos": Vector3(-8.60, 11.75, -43.00),
-			"target": Vector3(1.50, 11.55, -40.00),
-			"fov": 72.0,
+			"file": "res://.qa_shots/control_room_08_reverse_to_mezz_and_elevator.png",
+			"pos": Vector3(-23.20, 12.15, -42.60),
+			"target": Vector3(-2.50, 12.25, -39.50),
+			"fov": 76.0,
 			"bh_open": 0.915,
 			"elev_floor": 2,
 			"elev_doors": 1.0,
 			"elev_clearance": 3,
-			"delay_sec": 0.30,
+			"delay_sec": 0.35,
 		},
 	]
 	if _qa_shots.size() > 0:

@@ -305,6 +305,13 @@ func _build_ui() -> void:
 	btn_tp_lobby.pressed.connect(_on_tp_lobby)
 	tp_row_2.add_child(btn_tp_lobby)
 
+	var btn_tp_server: Button = Button.new()
+	btn_tp_server.text = "TP: SERVER (F3)"
+	btn_tp_server.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_server)
+	btn_tp_server.pressed.connect(_on_tp_server_room)
+	tp_row_2.add_child(btn_tp_server)
+
 	var btn_tp_ext: Button = Button.new()
 	btn_tp_ext.text = "TP: EXTERIOR YARD"
 	btn_tp_ext.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -766,6 +773,13 @@ func _on_tp_lobby() -> void:
 	if _scene != null and _scene.elevator != null:
 		_scene.elevator.ensure_floor_loaded(1)
 	_warp_player(Vector3(-8.50, 5.02, -40.00), Vector3(-14.52, 6.20, -40.00))
+
+
+func _on_tp_server_room() -> void:
+	GameState.set_security_clearance_level(3)
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(3)
+	_warp_player(Vector3(-5.80, 15.02, -40.00), Vector3(-16.60, 18.20, -40.00))
 
 
 func _on_tp_exterior() -> void:

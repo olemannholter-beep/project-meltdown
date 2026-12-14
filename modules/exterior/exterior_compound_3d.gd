@@ -142,6 +142,7 @@ var _yard_cone_meshes: Array[MeshInstance3D] = []
 var _truck_cone_meshes: Array[MeshInstance3D] = []
 
 var _static_body: StaticBody3D = null
+var _indoor_overlap_proxies: Array[CollisionShape3D] = []
 var _proxy_count: int = 0
 var _anim_time: float = 0.0
 var _eng_font: Font = null
@@ -205,6 +206,7 @@ func _exit_tree() -> void:
 	_owned_materials.clear()
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
+	_indoor_overlap_proxies.clear()
 	_indoor_vista_active = false
 	_facility_lights.clear()
 	_beacon_lights.clear()
@@ -226,6 +228,7 @@ func _exit_tree() -> void:
 	_truck_cone_meshes.clear()
 	_dos_strobe_lights.clear()
 	_static_body = null
+	_indoor_overlap_proxies.clear()
 	_kpp_gatehouse = null
 	_eng_font = null
 	_cyr_font = null
@@ -252,6 +255,7 @@ func _exit_tree() -> void:
 	_lada_vehicle = null
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
+	_indoor_overlap_proxies.clear()
 	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
@@ -527,6 +531,7 @@ func _rebuild_exterior() -> void:
 	_lada_vehicle = null
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
+	_indoor_overlap_proxies.clear()
 	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
@@ -1424,8 +1429,8 @@ func _build_plant_megastructure() -> void:
 	_add_box(m_root, "ReactorBlock_LowerRoof", Vector3(31.40, 2.20, 47.40), Vector3(0.0, 38.40, -73.00), _mat_monolith_dark)
 	_add_box(m_root, "ReactorBlock_UpperCentralHall", Vector3(22.00, 16.00, 36.00), Vector3(0.0, 46.40, -73.00), _mat_monolith)
 	_add_box(m_root, "ReactorBlock_UpperRoofCap", Vector3(23.40, 1.60, 37.40), Vector3(0.0, 54.60, -73.00), _mat_monolith_dark)
-	_add_box_proxy("ReactorBlock_WestProxy", Vector3(1.60, 34.00, 46.40), Vector3(-14.40, GRADE_Y + 17.00, -73.00))
-	_add_box_proxy("ReactorBlock_NorthProxy", Vector3(30.40, 34.00, 1.80), Vector3(0.0, GRADE_Y + 17.00, -95.30))
+	_indoor_overlap_proxies.append(_add_box_proxy("ReactorBlock_WestProxy", Vector3(1.60, 34.00, 46.40), Vector3(-14.40, GRADE_Y + 17.00, -73.00)))
+	_indoor_overlap_proxies.append(_add_box_proxy("ReactorBlock_NorthProxy", Vector3(30.40, 34.00, 1.80), Vector3(0.0, GRADE_Y + 17.00, -95.30)))
 
 	# MultiMesh-Batched 102-Part Brutalist Facade Bays wrapping Reactor Block 4 & Turbine Hall!
 	var bay_transforms: Array[Transform3D] = []
@@ -2867,7 +2872,13 @@ func _add_cyl(
 	return mi
 
 
-func _add_box_proxy(p_name: String, size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> void:
+func set_indoor_building_proxies_enabled(enabled: bool) -> void:
+	for cs: CollisionShape3D in _indoor_overlap_proxies:
+		if is_instance_valid(cs):
+			cs.disabled = not enabled
+
+
+func _add_box_proxy(p_name: String, size: Vector3, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> CollisionShape3D:
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.name = p_name
 	var bs: BoxShape3D = BoxShape3D.new()
@@ -2877,6 +2888,7 @@ func _add_box_proxy(p_name: String, size: Vector3, pos: Vector3, rot_deg: Vector
 	cs.rotation_degrees = rot_deg
 	_static_body.add_child(cs)
 	_proxy_count += 1
+	return cs
 
 
 func _add_cyl_proxy(p_name: String, radius: float, height: float, pos: Vector3) -> void:

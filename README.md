@@ -44,13 +44,29 @@ Beyond the valley lies the concrete mouth of **`ТОННЕЛЬ №4`**, sealed b
 
 ---
 
+### 23:55 — Floor 1 Grand Lobby & Propusk Checkpoint
+
+![Floor 1 Grand Lobby & Security Checkpoint — Sector 84](docs/screenshots/lobby_cinematic.jpg)
+
+Beneath marble columns and brass globe chandeliers, the Soviet state displays its most reassuring face: oiled walnut paneling, brass turnstiles, and a glass **Propusk** guard booth whose radio never quite stops crackling.
+
+Against the south wall stands the Sector 84 Board of Honor, its enamel counter proudly bolted at *"Days Without Meltdown: 9999 — Reset Locked by KGB."* Pass through the checkpoint quietly, Comrade. Even the potted rubber plants feel audited.
+
+---
+
 ### 00:00 — Control Room A (Everything Is Optimal)
 
 ![Control Room A — Sector 84](docs/screenshots/control_room_cinematic.jpg)
 
-At midnight, the blast doors lock behind you and the outgoing operator slips past without meeting your eyes. He does not wish you a good shift. He only checks his pocket dosimeter one last time and steps into the lift.
+At midnight, the armored door locks behind you beneath the overhead gantry crane and steel observation gallery, while open floor trenches hum with live copper trunking toward the empty console bays. The outgoing operator slips into the lift without meeting your eyes—only checking his pocket dosimeter one last time.
 
-You are alone with the dials now. When the lights begin to dim and the crimson beacon wakes up overhead, nobody from Moscow is coming down before dawn—and not every order chattering off the Ministry printer was sent by Moscow.
+When the tungsten work lamps begin to dim and the crimson beacon wakes up overhead, nobody from Moscow is coming down before dawn—and not every order chattering off the Ministry printer was sent by Moscow.
+
+#### North Surveillance Bank — Live Sector 84 Feeds
+
+![Sector 84 Live 8-Monitor CCTV Wall](docs/screenshots/control_room_cctv_wall.jpg)
+
+Eight green-phosphor monitors watch every basement pump, Elena reactor cap, and spent fuel bay across the compound—always recording, never blinking, and never explaining why one corridor light just went out.
 
 ---
 
@@ -86,7 +102,11 @@ If a cap begins to dance, look away. Looking at it is unauthorized.
 
 ![K.O.M.R.A.D.-84 Neural Mainframe — Sector 84](docs/screenshots/server_room_mainframe.jpg)
 
-Locked behind Clearance Level 3, rows of humming steel cabinets bathe the dark in phosphor green. The automated overseer sees every camera, hears every alarm, and remains utterly serene.
+Locked behind Clearance Level 3, an octagonal mainframe monolith anchors two levels of braided high-voltage cabling, cryo-chiller towers, and phosphor-lit diagnostic racks. The automated overseer sees every camera, hears every alarm, and remains utterly serene.
+
+#### Clearance Level 3 — The Mainframe Cathedral
+
+![K.O.M.R.A.D.-84 Mainframe Cathedral Entry — Sector 84](docs/screenshots/server_room_entry.jpg)
 
 The core temperature is climbing. The lights are dying. And across the screen, in calm green letters, **K.O.M.R.A.D.-84** politely reminds you:
 
