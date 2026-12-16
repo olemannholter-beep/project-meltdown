@@ -32,10 +32,10 @@ const RAYCAST_MAX_DIST_M: float = 6.5
 const CLEAR_RADIUS_M: float = 1.45
 const PLUG_DROP_DOLLY_MAX_DIST_M: float = 2.40
 
-const HALL_CLAMP_X_MIN: float = -9.2
-const HALL_CLAMP_X_MAX: float = 7.6
-const HALL_CLAMP_Z_MIN: float = -67.5 + RBMKRefuelState.HALL_Z_SHIFT
-const HALL_CLAMP_Z_MAX: float = -39.5 + RBMKRefuelState.HALL_Z_SHIFT
+const HALL_CLAMP_X_MIN: float = -19.5
+const HALL_CLAMP_X_MAX: float = 19.5
+const HALL_CLAMP_Z_MIN: float = -102.0 + RBMKRefuelState.HALL_Z_SHIFT
+const HALL_CLAMP_Z_MAX: float = -37.0 + RBMKRefuelState.HALL_Z_SHIFT
 
 const VIEWMODEL_WRENCH_POS: Vector3 = Vector3(0.24, -0.14, -0.92)
 const VIEWMODEL_WRENCH_ROT_DEG: Vector3 = Vector3(104.0, -18.0, 12.0)
@@ -45,11 +45,13 @@ const DOLLY_PLUG_LOCAL_POS: Vector3 = Vector3(0.050, 0.300, 0.0)
 const DOLLY_PLUG_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, 90.0, 0.0)
 
 var _state: RBMKRefuelState = null
+var _reactor_hall: Node = null
 var _channel_socket: ElenaChannelSocket3D = null
 var _dolly_node: Node3D = null
 var _wrench_node: Node3D = null
 var _elena_root: Node3D = null
 var _rack_body: StaticBody3D = null
+var _plug_chalk_labels: Array[Label3D] = []
 
 var _wrench_orig_parent: Node3D = null
 var _dolly_orig_parent: Node3D = null
@@ -118,6 +120,7 @@ func _exit_tree() -> void:
 			_plug_carry_visual.get_parent().remove_child(_plug_carry_visual)
 		_plug_carry_visual.queue_free()
 	_plug_carry_visual = null
+	_plug_chalk_labels.clear()
 
 	for mi: MeshInstance3D in _owned_mesh_insts:
 		if is_instance_valid(mi):
@@ -146,6 +149,8 @@ func _exit_tree() -> void:
 	_wrench_orig_parent = null
 	_dolly_orig_parent = null
 	_state = null
+	_reactor_hall = null
+	_plug_chalk_labels.clear()
 	_channel_socket = null
 	_dolly_node = null
 	_wrench_node = null
@@ -185,10 +190,18 @@ func get_wrench_node() -> Node3D:
 	return _wrench_node
 
 
+func _get_active_channel_world_pos() -> Vector3:
+	if _state != null:
+		return _state.get_active_channel_world()
+	if is_instance_valid(_channel_socket):
+		return _channel_socket.global_position if _channel_socket.is_inside_tree() else RBMKRefuelState.CHANNEL_24_41_WORLD
+	return RBMKRefuelState.CHANNEL_24_41_WORLD
+
+
 func get_dolly_world_position() -> Vector3:
 	if is_instance_valid(_dolly_node):
 		return _dolly_node.global_position if _dolly_node.is_inside_tree() else _dolly_node.position
-	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(1.52, 0.0, -0.78)
+	return _get_active_channel_world_pos() + Vector3(1.52, 0.0, -0.78)
 
 
 func get_active_tool_world_position() -> Vector3:
@@ -198,13 +211,13 @@ func get_active_tool_world_position() -> Vector3:
 		or _state.stage == RBMKRefuelState.Stage.CLOSEUP_RELOCK_PLUG
 	):
 		if is_instance_valid(_channel_socket):
-			return _channel_socket.global_position if _channel_socket.is_inside_tree() else RBMKRefuelState.CHANNEL_24_41_WORLD
+			return _channel_socket.global_position if _channel_socket.is_inside_tree() else _get_active_channel_world_pos()
 	if is_instance_valid(_wrench_node) and (_state == null or not _state.wrench_equipped):
 		return _wrench_node.global_position if _wrench_node.is_inside_tree() else _wrench_node.position
 	var cam: Camera3D = _get_active_camera()
 	if cam != null and cam.is_inside_tree():
 		return cam.global_position + (-cam.global_transform.basis.z * 0.65)
-	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(0.0, 0.25, 0.0)
+	return _get_active_channel_world_pos() + Vector3(0.0, 0.25, 0.0)
 
 
 func setup(
@@ -236,6 +249,7 @@ func setup(
 	_player_rid = _find_player_rid()
 
 	var hall_node: Node = _elena_root.get_parent() if _elena_root != null else null
+	_reactor_hall = hall_node
 	if p_rack_body != null:
 		_rack_body = p_rack_body
 	elif hall_node != null and hall_node.has_method("get_wrench_rack_body"):
@@ -272,14 +286,7 @@ func setup(
 
 	_wrench_rack_local_xf = _world_to_parent_local(_wrench_orig_parent, _wrench_rack_world_xf)
 	_dolly_bay_local_xf = _world_to_parent_local(_dolly_orig_parent, _dolly_bay_world_xf)
-
-	var open_local: Vector3 = _channel_socket.position if _channel_socket != null else Vector3(2.25, 0.0, 3.75)
-	var elena_world_xf: Transform3D = _elena_root.global_transform if (_elena_root != null and _elena_root.is_inside_tree()) else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -54.50 + RBMKRefuelState.HALL_Z_SHIFT))
-	var dolly_clear_elena_xf: Transform3D = Transform3D(
-		Basis.from_euler(Vector3(0.0, deg_to_rad(-40.0), 0.0)),
-		open_local + Vector3(1.52, 0.010, -0.78)
-	)
-	_dolly_clear_local_xf = _world_to_parent_local(_dolly_orig_parent, elena_world_xf * dolly_clear_elena_xf)
+	_recompute_dolly_clear_xf()
 
 	_attach_analytical_colliders()
 	_rebuild_plug_visuals()
@@ -362,6 +369,8 @@ func qa_reset_to_staging_bay() -> void:
 
 	if _state != null:
 		_state.reset_state()
+		_channel_socket = _resolve_channel_socket(_state.active_channel_id)
+		_recompute_dolly_clear_xf()
 	if _dolly_node != null:
 		_dolly_node.transform = _dolly_bay_local_xf
 	_place_wrench_in_rack(false)
@@ -635,6 +644,14 @@ func try_interact_collider(col: Object, is_press: bool = true) -> bool:
 
 		if col == channel_body:
 			return _handle_channel_click()
+		if is_instance_valid(_reactor_hall) and _reactor_hall.has_method("get_hero_channel"):
+			for ch_id: String in RBMKRefuelState.HERO_CHANNEL_ORDER:
+				if ch_id == _state.active_channel_id:
+					continue
+				var other_sock: Variant = _reactor_hall.call("get_hero_channel", ch_id)
+				if other_sock is ElenaChannelSocket3D and (other_sock as ElenaChannelSocket3D).get_interact_body() == col:
+					_state.emit_interlock_fault("SELECT CH %s AT RZM BOOTH FIRST" % ch_id)
+					return true
 	else:
 		if _wrench_dragging:
 			_end_wrench_drag()
@@ -673,7 +690,16 @@ func _handle_channel_click() -> bool:
 			_channel_socket.rattle_cap(0.75)
 			_state.emit_interlock_fault("REMOVE T-BAR WRENCH FIRST")
 			return true
+		if _state.plug_relocked and str(_state.channel_status_map.get(_state.active_channel_id, "DEPLETED")) == "REFUELED":
+			_channel_socket.rattle_cap(0.75)
+			_state.emit_interlock_fault("CH %s ALREADY REFUELED" % _state.active_channel_id)
+			return true
 		return false
+
+	if str(_state.channel_status_map.get(_state.active_channel_id, "DEPLETED")) == "REFUELED":
+		_channel_socket.rattle_cap(0.75)
+		_state.emit_interlock_fault("CH %s ALREADY REFUELED" % _state.active_channel_id)
+		return true
 
 	# Initial Opening Prep (PLUG_LOCKED): unlock & lift plug
 	if not _state.plug_carried and not _state.plug_on_dolly and not _state.plug_removed:
@@ -893,6 +919,7 @@ func _rebuild_plug_visuals() -> void:
 			_plug_carry_visual.get_parent().remove_child(_plug_carry_visual)
 		_plug_carry_visual.queue_free()
 	_plug_carry_visual = null
+	_plug_chalk_labels.clear()
 
 	_plug_carry_visual = _build_matching_plug_visual("PlugCarryVisual")
 	_plug_carry_visual.position = VIEWMODEL_PLUG_POS
@@ -995,7 +1022,8 @@ func _build_matching_plug_visual(node_name: String) -> Node3D:
 
 	var chalk_lbl: Label3D = Label3D.new()
 	chalk_lbl.name = "SpentTargetChalkStencil"
-	chalk_lbl.text = "CH 24-41 • SPENT"
+	var ch_txt: String = _state.active_channel_id if _state != null else RBMKRefuelState.CHANNEL_ID_HERO
+	chalk_lbl.text = "CH %s • SPENT" % ch_txt
 	chalk_lbl.font_size = 34
 	chalk_lbl.pixel_size = 0.0014
 	chalk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1007,6 +1035,7 @@ func _build_matching_plug_visual(node_name: String) -> Node3D:
 	chalk_lbl.position = Vector3(0.0, 0.017, 0.0)
 	chalk_lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	root.add_child(chalk_lbl)
+	_plug_chalk_labels.append(chalk_lbl)
 
 	return root
 
@@ -1039,6 +1068,10 @@ func _connect_state_signals() -> void:
 		return
 	if not _state.stage_changed.is_connected(_on_state_stage_changed):
 		_state.stage_changed.connect(_on_state_stage_changed)
+	if not _state.active_channel_changed.is_connected(_on_active_channel_changed):
+		_state.active_channel_changed.connect(_on_active_channel_changed)
+	if not _state.cycle_reset.is_connected(_on_cycle_reset):
+		_state.cycle_reset.connect(_on_cycle_reset)
 
 
 func _disconnect_state_signals() -> void:
@@ -1046,6 +1079,88 @@ func _disconnect_state_signals() -> void:
 		return
 	if _state.stage_changed.is_connected(_on_state_stage_changed):
 		_state.stage_changed.disconnect(_on_state_stage_changed)
+	if _state.active_channel_changed.is_connected(_on_active_channel_changed):
+		_state.active_channel_changed.disconnect(_on_active_channel_changed)
+	if _state.cycle_reset.is_connected(_on_cycle_reset):
+		_state.cycle_reset.disconnect(_on_cycle_reset)
+
+
+func _resolve_channel_socket(channel_id: String) -> ElenaChannelSocket3D:
+	if is_instance_valid(_reactor_hall) and _reactor_hall.has_method("get_hero_channel"):
+		var found: Variant = _reactor_hall.call("get_hero_channel", channel_id)
+		if found is ElenaChannelSocket3D:
+			return found as ElenaChannelSocket3D
+	if is_instance_valid(_elena_root):
+		for child: Node in _elena_root.get_children():
+			if child is ElenaChannelSocket3D:
+				var sock: ElenaChannelSocket3D = child as ElenaChannelSocket3D
+				if sock.channel_id == channel_id:
+					return sock
+	return _channel_socket
+
+
+func _recompute_dolly_clear_xf() -> void:
+	var open_local: Vector3 = _channel_socket.position if is_instance_valid(_channel_socket) else Vector3(2.25, 0.0, 3.75)
+	var elena_world_xf: Transform3D = _elena_root.global_transform if (_elena_root != null and _elena_root.is_inside_tree()) else Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -54.50 + RBMKRefuelState.HALL_Z_SHIFT))
+	var dolly_clear_elena_xf: Transform3D = Transform3D(
+		Basis.from_euler(Vector3(0.0, deg_to_rad(-40.0), 0.0)),
+		open_local + Vector3(1.52, 0.010, -0.78)
+	)
+	_dolly_clear_local_xf = _world_to_parent_local(_dolly_orig_parent, elena_world_xf * dolly_clear_elena_xf)
+
+
+func _update_plug_chalk_labels(channel_id: String) -> void:
+	for lbl: Label3D in _plug_chalk_labels:
+		if is_instance_valid(lbl):
+			lbl.text = "CH %s • SPENT" % channel_id
+
+
+func _on_active_channel_changed(channel_id: String) -> void:
+	var next_sock: ElenaChannelSocket3D = _resolve_channel_socket(channel_id)
+	if is_instance_valid(next_sock):
+		_channel_socket = next_sock
+	_recompute_dolly_clear_xf()
+	_update_plug_chalk_labels(channel_id)
+	if _state != null and _state.stage == RBMKRefuelState.Stage.PLUG_LOCKED and not _state.plug_unlocked and not _state.plug_carried and not _state.plug_on_dolly and not _state.plug_removed and not _state.wrench_slotted:
+		_set_channel_collider_enabled(true)
+	_update_floor_clearance()
+
+
+func _on_cycle_reset(channel_id: String) -> void:
+	_kill_tweens()
+	_clear_all_hover_highlights()
+	_detach_viewmodel_cleanly()
+	_detach_plug_carry_cleanly()
+	_wrench_slotting_busy = false
+	_wrench_auto_turning = false
+	_wrench_relock_mode = false
+	_wrench_dragging = false
+	_dolly_pushing = false
+	_bayonet_deg = 0.0
+	_highest_detent_step = 0
+	_relock_detent_step = 0
+	_set_dolly_walk_enabled(true)
+
+	var next_sock: ElenaChannelSocket3D = _resolve_channel_socket(channel_id)
+	if is_instance_valid(next_sock):
+		_channel_socket = next_sock
+	_recompute_dolly_clear_xf()
+	_update_plug_chalk_labels(channel_id)
+	_place_wrench_in_rack(false)
+
+	if is_instance_valid(_channel_socket):
+		_channel_socket.set_cap_visible(true)
+		_channel_socket.set_cherenkov_extinguished(false)
+		_channel_socket.set_channel_state(ElenaChannelSocket3D.ChannelState.LOCKED, false)
+		_channel_socket.set_bayonet_rotation_deg(0.0)
+		_channel_socket.set_vapor_shimmer_enabled(false)
+		_channel_socket.set_seam_steam_enabled(true)
+		_set_channel_collider_enabled(true)
+
+	_sync_plug_visuals_visibility()
+	_sync_dolly_colliders_to_jolt()
+	_sync_wrench_collider_to_jolt()
+	_update_floor_clearance()
 
 
 func _on_state_stage_changed(new_stage: RBMKRefuelState.Stage) -> void:
@@ -1417,7 +1532,7 @@ func _drop_wrench_to_floor() -> void:
 		)
 	else:
 		_drop_wrench_at_surface(
-			RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(-1.6, 0.0, 0.8),
+			_get_active_channel_world_pos() + Vector3(-1.6, 0.0, 0.8),
 			Vector3.UP,
 			Vector3.FORWARD
 		)
@@ -1862,7 +1977,7 @@ func _apply_relock_bayonet_angle(deg: float) -> void:
 func _update_floor_clearance() -> void:
 	if _state == null:
 		return
-	var ch_pos: Vector3 = RBMKRefuelState.CHANNEL_24_41_WORLD
+	var ch_pos: Vector3 = _get_active_channel_world_pos()
 	var dolly_clear: bool = true
 	if is_instance_valid(_dolly_node):
 		var d_pos: Vector3 = _dolly_node.global_position if _dolly_node.is_inside_tree() else _dolly_node.position

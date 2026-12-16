@@ -1,16 +1,20 @@
-"""Blender 5.3 Hard-Surface CAD Forge: RZM-488 Option 2 Revolving-Cask Control Desk.
+"""Blender 5.3 Hard-Surface CAD Forge: RZM-488 Phase 5 Tactile Spaker & Elena Mimic Control Desk.
 
-110+ part beveled industrial CAD assembly in Sector 84 1984 Soviet palette.
+150+ part beveled industrial CAD assembly in Sector 84 1984 Soviet palette.
 Front faces -Y in Blender (+Z in Godot), height along +Z in Blender (+Y in Godot), width along X.
-Layout:
+Top height strictly <= 1.15m so the West Observation Booth East panoramic view stays unobstructed!
+
+Layout (2.74m wide x 0.94m deep):
   - Centered low-profile 17" CRT cradle above Zone 2 at Blender (0.0, 0.16, 1.01) -> Godot (0.0, 1.01, -0.16),
-    tilted CRT_TILT = -35 deg UPWARD toward Y=1.70m standing eyes (top edge Y <= 1.16m, clear window sightline!).
+    tilted CRT_TILT = -35 deg UPWARD toward Y=1.70m standing eyes.
   - Sloped 12 deg deck: DECK_ORIGIN = (0.0, -0.14, 0.87) -> Godot (0.0, 0.87, 0.14), rot_x = -78 deg.
-  - Zone 1 (X=-0.58): CRANE MOVEMENT 4-way green D-pad.
-  - Zone 2 (X=0.00): CHANNEL SEAL with Brass Analog Manometer (-0.078, +0.110), EQUALIZED lamp (+0.092, +0.110),
-    and 2 stacked button wells: ClampSeal (0.0, -0.015) and UnclampRaise (0.0, -0.125).
-  - Zone 3 (X=+0.58): FUEL HANDLING 2x2 numbered button wells (LoadFresh, ExtractSpent, InsertFresh, DropPool).
-  - Left rear wing (X=-0.74): RZM-488 REFUELING CONSOLE plaque; Right rear wing (X=+0.74): Hoist Drum window.
+  - Zone 1 (X=-0.82): CRANE MOVEMENT with 2 stainless quadrant spaker slots (BridgeLever X=-1.11,
+    TrolleyLever X=-0.94) + Fine-Jog 4-way green D-pad (X=-0.60).
+  - Zone 2 (X=0.00): CHANNEL SEAL with Brass Analog Manometer (-0.125, +0.110), EQUALIZED lamp (+0.035, +0.110),
+    2 stacked button wells (X=-0.06), and stainless SnoutSealLever quadrant slot (X=+0.19, Y=-0.045).
+  - Zone 3 (X=+0.72): FUEL HANDLING 2x2 numbered button wells (LoadFresh, ExtractSpent, InsertFresh, DropPool).
+  - Left Rear Wing: RZM-488 REFUELING CONSOLE plaque (X=-0.98) + 4-Lamp Fresh Magazine Stock Readout (X=-0.50).
+  - Right Rear Wing: 4-Channel Elena Mimic Selector panel (X=+0.60) + Hoist Drum window (X=+1.08).
 Output: res://assets/models/reactor/rzm_control_desk.glb
 """
 
@@ -115,69 +119,66 @@ root = bpy.data.objects.new("RZM488_ControlDesk", None)
 col.objects.link(root)
 
 # ============================================================================
-# 1. BASE KICKPLATE, TWIN PEDESTAL CABINETS & LOUVERED SERVICE HATCHES
+# 1. BASE KICKPLATE, TWIN PEDESTAL CABINETS & LOUVERED SERVICE HATCHES (2.74m wide)
 # ============================================================================
-add_box("Desk_BasePlinth", (2.34, 0.86, 0.07), (0.0, 0.02, 0.035), MAT_CAST_IRON, parent=root, bevel=0.006)
-for fx in (-1.08, -0.44, 0.44, 1.08):
-    for fy in (-0.35, 0.39):
+add_box("Desk_BasePlinth", (2.68, 0.88, 0.07), (0.0, 0.02, 0.035), MAT_CAST_IRON, parent=root, bevel=0.006)
+for fx in (-1.24, -0.52, 0.52, 1.24):
+    for fy in (-0.36, 0.40):
         add_cyl(f"Desk_LevelPad_{fx:.2f}_{fy:.2f}", 0.038, 0.03, (fx, fy, 0.015), MAT_DARK_STEEL, verts=12, parent=root, bevel=0.002)
 
-for side_tag, px in (("L", -0.78), ("R", 0.78)):
-    add_box(f"Desk_PedestalBody_{side_tag}", (0.74, 0.80, 0.67), (px, 0.03, 0.405), MAT_SOVIET_OLIVE, parent=root, bevel=0.008)
-    hatch_y = -0.38
-    add_box(f"Desk_HatchFrame_{side_tag}", (0.58, 0.024, 0.51), (px, hatch_y, 0.405), MAT_DARK_STEEL, parent=root, bevel=0.004)
+for side_tag, px in (("L", -0.92), ("R", 0.92)):
+    add_box(f"Desk_PedestalBody_{side_tag}", (0.80, 0.82, 0.67), (px, 0.03, 0.405), MAT_SOVIET_OLIVE, parent=root, bevel=0.008)
+    hatch_y = -0.39
+    add_box(f"Desk_HatchFrame_{side_tag}", (0.62, 0.024, 0.51), (px, hatch_y, 0.405), MAT_DARK_STEEL, parent=root, bevel=0.004)
     for li in range(5):
         lz = 0.24 + li * 0.075
-        add_box(f"Desk_HatchLouver_{side_tag}_{li}", (0.44, 0.022, 0.032), (px, hatch_y - 0.010, lz), MAT_SOVIET_OLIVE, rot=(math.radians(24.0), 0.0, 0.0), parent=root, bevel=0.002)
-    add_box(f"Desk_HatchLatch_{side_tag}", (0.045, 0.025, 0.08), (px + 0.22, hatch_y - 0.015, 0.44), MAT_STAINLESS, parent=root, bevel=0.002)
-    for bx_s in (-0.25, 0.25):
+        add_box(f"Desk_HatchLouver_{side_tag}_{li}", (0.48, 0.022, 0.032), (px, hatch_y - 0.010, lz), MAT_SOVIET_OLIVE, rot=(math.radians(24.0), 0.0, 0.0), parent=root, bevel=0.002)
+    add_box(f"Desk_HatchLatch_{side_tag}", (0.045, 0.025, 0.08), (px + 0.24, hatch_y - 0.015, 0.44), MAT_STAINLESS, parent=root, bevel=0.002)
+    for bx_s in (-0.27, 0.27):
         for bz_s in (-0.22, 0.22):
             add_cyl(f"Desk_HatchBolt_{side_tag}_{bx_s:.2f}_{bz_s:.2f}", 0.010, 0.018, (px + bx_s, hatch_y - 0.012, 0.405 + bz_s), MAT_CAST_IRON, rot=(math.pi * 0.5, 0.0, 0.0), verts=6, parent=root, bevel=0.001)
 
 # Center knee-well modesty panel & cable conduit trough
-add_box("Desk_ModestyPanel", (0.86, 0.14, 0.65), (0.0, 0.24, 0.395), MAT_DARK_STEEL, parent=root, bevel=0.005)
-add_cyl("Desk_CableConduit", 0.042, 0.65, (0.0, 0.34, 0.395), MAT_CAST_IRON, verts=16, parent=root, bevel=0.003)
-add_cyl("Desk_ConduitCollar", 0.062, 0.04, (0.0, 0.34, 0.10), MAT_STAINLESS, verts=16, parent=root, bevel=0.002)
+add_box("Desk_ModestyPanel", (1.06, 0.14, 0.65), (0.0, 0.24, 0.395), MAT_DARK_STEEL, parent=root, bevel=0.005)
+add_cyl("Desk_CableConduit", 0.044, 0.65, (0.0, 0.34, 0.395), MAT_CAST_IRON, verts=16, parent=root, bevel=0.003)
+add_cyl("Desk_ConduitCollar", 0.065, 0.04, (0.0, 0.34, 0.10), MAT_STAINLESS, verts=16, parent=root, bevel=0.002)
 
 # ============================================================================
 # 2. MAIN APRON, BAKELITE WRIST BOLSTER & SLOPED OPERATOR DECK (12 deg UPWARD)
 # ============================================================================
-add_box("Desk_MainApron", (2.40, 0.90, 0.12), (0.0, 0.01, 0.79), MAT_SOVIET_OLIVE, parent=root, bevel=0.008)
-add_box("Desk_ApronTrimFront", (2.42, 0.04, 0.09), (0.0, -0.44, 0.79), MAT_DARK_STEEL, parent=root, bevel=0.004)
-add_box("Desk_WristBolster", (2.36, 0.06, 0.045), (0.0, -0.45, 0.845), MAT_BAKELITE, parent=root, bevel=0.008)
-for sx in (-1.205, 1.205):
-    add_box(f"Desk_SideBumper_{sx:.2f}", (0.035, 0.92, 0.08), (sx, 0.01, 0.81), MAT_RZM_YELLOW, parent=root, bevel=0.004)
+add_box("Desk_MainApron", (2.74, 0.92, 0.12), (0.0, 0.01, 0.79), MAT_SOVIET_OLIVE, parent=root, bevel=0.008)
+add_box("Desk_ApronTrimFront", (2.76, 0.04, 0.09), (0.0, -0.45, 0.79), MAT_DARK_STEEL, parent=root, bevel=0.004)
+add_box("Desk_WristBolster", (2.70, 0.06, 0.045), (0.0, -0.46, 0.845), MAT_BAKELITE, parent=root, bevel=0.008)
+for sx in (-1.375, 1.375):
+    add_box(f"Desk_SideBumper_{sx:.2f}", (0.035, 0.94, 0.08), (sx, 0.01, 0.81), MAT_RZM_YELLOW, parent=root, bevel=0.004)
 
 DECK_SLOPE_RAD = math.radians(12.0)
 DECK_ORIGIN = Vector((0.0, -0.14, 0.87))
 DECK_ROT = Euler((DECK_SLOPE_RAD, 0.0, 0.0), "XYZ")
 DECK_MAT = DECK_ROT.to_matrix()
 
-add_box("Desk_SlopedDeck", (2.34, 0.58, 0.045), DECK_ORIGIN, MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.006)
+add_box("Desk_SlopedDeck", (2.68, 0.58, 0.045), DECK_ORIGIN, MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.006)
 
 # ============================================================================
 # 3. CENTERED LOW-PROFILE 17" CRT CRADLE (X=0.0, Y=0.16, Z=1.01, TILT -35 deg)
 # ============================================================================
 CRT_X = 0.0
-CRT_Y = 0.16   # Godot Z = -0.16
-CRT_Z = 1.01   # Godot Y = +1.01 -> top edge ~ 1.15m <= 1.16m (below window sightline!)
+CRT_Y = 0.16
+CRT_Z = 1.01
 CRT_TILT = math.radians(-35.0)
 CRT_CENTER = Vector((CRT_X, CRT_Y, CRT_Z))
 CRT_ROT = Euler((CRT_TILT, 0.0, 0.0), "XYZ")
 CRT_MAT = CRT_ROT.to_matrix()
 
-# Low steel cradle base supporting recessed CRT housing at rear deck
 add_box("Desk_CRTCradleBase", (0.50, 0.24, 0.06), (CRT_X, 0.22, 0.88), MAT_CAST_IRON, parent=root, bevel=0.004)
 for cy_x in (-0.21, 0.21):
     add_box(f"Desk_CRTCradleSide_{cy_x:.2f}", (0.04, 0.14, 0.14), (CRT_X + cy_x, 0.22, 0.96), MAT_SOVIET_OLIVE, parent=root, bevel=0.003)
 
-# Monitor body & tight 2.2cm Bakelite bezel framing 0.42m x 0.30m CRT quad
 add_box("Desk_CRTHousing", (0.49, 0.16, 0.36), CRT_CENTER + CRT_MAT @ Vector((0.0, 0.10, 0.0)), MAT_SOVIET_OLIVE, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.006)
 for rib_i in range(3):
     add_box(f"Desk_CRTRearRib_{rib_i}", (0.38, 0.020, 0.032), CRT_CENTER + CRT_MAT @ Vector((0.0, 0.185, -0.07 + rib_i * 0.07)), MAT_CAST_IRON, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.002)
 add_box("Desk_CRTBackplate", (0.44, 0.02, 0.32), CRT_CENTER + CRT_MAT @ Vector((0.0, 0.015, 0.0)), MAT_CAST_IRON, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.002)
 
-# Tight 2.2cm Bakelite bezel around 0.42m x 0.30m aperture
 add_box("Desk_CRTBezelTop", (0.464, 0.026, 0.022), CRT_CENTER + CRT_MAT @ Vector((0.0, -0.006, 0.161)), MAT_BAKELITE, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.002)
 add_box("Desk_CRTBezelBot", (0.464, 0.026, 0.024), CRT_CENTER + CRT_MAT @ Vector((0.0, -0.006, -0.162)), MAT_BAKELITE, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.002)
 add_box("Desk_CRTBezelL", (0.022, 0.026, 0.304), CRT_CENTER + CRT_MAT @ Vector((-0.221, -0.006, 0.0)), MAT_BAKELITE, rot=(CRT_TILT, 0.0, 0.0), parent=root, bevel=0.002)
@@ -185,16 +186,44 @@ add_box("Desk_CRTBezelR", (0.022, 0.026, 0.304), CRT_CENTER + CRT_MAT @ Vector((
 for ki, kx in enumerate((-0.15, 0.15)):
     add_cyl(f"Desk_CRTKnob_{ki}", 0.013, 0.018, CRT_CENTER + CRT_MAT @ Vector((kx, -0.020, -0.163)), MAT_STAINLESS, rot=(math.pi * 0.5 + CRT_TILT, 0.0, 0.0), verts=14, parent=root, bevel=0.002)
 
+
 # ============================================================================
-# 4. 3-ZONE ENGLISH DECK (ZONE 1: -0.58, ZONE 2: 0.00, ZONE 3: +0.58)
+# 4. 3-ZONE ENGLISH DECK + REAL STAINLESS QUADRANT SPAKER LEVER SLOTS
 # ============================================================================
 def deck_pt(dx, dy, dz):
     return DECK_ORIGIN + DECK_MAT @ Vector((dx, dy, dz))
 
-# ZONE 1 (X = -0.58): CRANE MOVEMENT 4-Way D-Pad
-Z1_X = -0.58
-add_box("Desk_Zone1Panel", (0.40, 0.40, 0.020), deck_pt(Z1_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
-add_box("Desk_Zone1Plaque", (0.38, 0.058, 0.012), deck_pt(Z1_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+
+def add_spaker_quadrant_slot(slot_name, sx, sy, accent_mat):
+    """Build a real recessed stainless quadrant slot bezel with slotted rails, ticks, and corner bolts."""
+    # Cast-iron outer mounting well
+    add_box(f"{slot_name}_WellBase", (0.115, 0.255, 0.018), deck_pt(sx, sy, 0.032), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
+    # Brushed stainless left & right slotted arch cheeks leaving a clean 0.024m center slot channel!
+    for cside, cx_off in (("L", -0.030), ("R", 0.030)):
+        add_box(f"{slot_name}_Rail_{cside}", (0.036, 0.228, 0.014), deck_pt(sx + cx_off, sy, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+    # Top & bottom end stop plates
+    for eside, ey_off in (("Top", 0.104), ("Bot", -0.104)):
+        add_box(f"{slot_name}_Stop_{eside}", (0.096, 0.020, 0.014), deck_pt(sx, sy + ey_off, 0.044), accent_mat, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+    # Dark interior slot recess floor + center neutral detent notch bar
+    add_box(f"{slot_name}_SlotChannel", (0.026, 0.192, 0.006), deck_pt(sx, sy, 0.038), MAT_BAKELITE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.001)
+    add_box(f"{slot_name}_DetentTick", (0.088, 0.008, 0.004), deck_pt(sx, sy, 0.052), MAT_ALARM_RED if accent_mat == MAT_RZM_YELLOW else MAT_RZM_YELLOW, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.001)
+    # 4 corner hex screws
+    for bx_o in (-0.046, 0.046):
+        for by_o in (-0.114, 0.114):
+            add_cyl(f"{slot_name}_Bolt_{bx_o:.3f}_{by_o:.3f}", 0.005, 0.008, deck_pt(sx + bx_o, sy + by_o, 0.046), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=6, parent=root, bevel=0.001)
+
+
+# ZONE 1 (X = -0.82, width 0.86m): CRANE MOVEMENT (BridgeLever + TrolleyLever + Fine-Jog D-Pad)
+Z1_X = -0.82
+add_box("Desk_Zone1Panel", (0.86, 0.40, 0.020), deck_pt(Z1_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_Zone1Plaque", (0.82, 0.058, 0.012), deck_pt(Z1_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+
+add_spaker_quadrant_slot("Desk_SlotBridge", -1.11, 0.005, MAT_RZM_YELLOW)
+add_spaker_quadrant_slot("Desk_SlotTrolley", -0.94, 0.005, MAT_RZM_YELLOW)
+add_box("Desk_LeverLblBridge", (0.115, 0.036, 0.008), deck_pt(-1.11, -0.155, 0.034), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.001)
+add_box("Desk_LeverLblTrolley", (0.115, 0.036, 0.008), deck_pt(-0.94, -0.155, 0.034), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.001)
+
+DPAD_CX = -0.60
 DPAD_OFFS = (
     ("Forward", 0.0, 0.105),
     ("Backward", 0.0, -0.105),
@@ -202,75 +231,102 @@ DPAD_OFFS = (
     ("Right", 0.110, 0.0),
 )
 for b_name, bx_o, by_o in DPAD_OFFS:
-    add_box(f"Desk_BtnBezel_{b_name}", (0.100, 0.098, 0.018), deck_pt(Z1_X + bx_o, -0.02 + by_o, 0.036), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
-    add_box(f"Desk_BtnCollar_{b_name}", (0.090, 0.088, 0.010), deck_pt(Z1_X + bx_o, -0.02 + by_o, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
-add_cyl("Desk_DPadCenterCap", 0.028, 0.016, deck_pt(Z1_X, -0.02, 0.038), MAT_BAKELITE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=16, parent=root, bevel=0.002)
+    add_box(f"Desk_BtnBezel_{b_name}", (0.100, 0.098, 0.018), deck_pt(DPAD_CX + bx_o, -0.02 + by_o, 0.036), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
+    add_box(f"Desk_BtnCollar_{b_name}", (0.090, 0.088, 0.010), deck_pt(DPAD_CX + bx_o, -0.02 + by_o, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+add_cyl("Desk_DPadCenterCap", 0.028, 0.016, deck_pt(DPAD_CX, -0.02, 0.038), MAT_BAKELITE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=16, parent=root, bevel=0.002)
 
-# ZONE 2 (X = 0.00, directly beneath CRT!): CHANNEL SEAL + Brass Manometer + EQUALIZED Lamp + 2 Stacked Buttons
+# ZONE 2 (X = 0.00, width 0.62m): CHANNEL SEAL + Manometer + EQUALIZED + Buttons + SnoutSealLever
 Z2_X = 0.00
-add_box("Desk_Zone2Panel", (0.38, 0.40, 0.020), deck_pt(Z2_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
-add_box("Desk_Zone2Plaque", (0.36, 0.056, 0.012), deck_pt(Z2_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+add_box("Desk_Zone2Panel", (0.62, 0.40, 0.020), deck_pt(Z2_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_Zone2Plaque", (0.58, 0.056, 0.012), deck_pt(Z2_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
 
-# Left top recessed Brass Analog Manometer well at (-0.078, +0.110)
-add_cyl("Desk_ManometerBrassBezel", 0.066, 0.024, deck_pt(-0.078, 0.110, 0.038), MAT_BRASS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=28, parent=root, bevel=0.003)
-add_cyl("Desk_ManometerInnerRim", 0.056, 0.026, deck_pt(-0.078, 0.110, 0.039), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=28, parent=root, bevel=0.002)
+# Brass Analog Manometer well at (-0.135, +0.110)
+add_cyl("Desk_ManometerBrassBezel", 0.066, 0.024, deck_pt(-0.135, 0.110, 0.038), MAT_BRASS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=28, parent=root, bevel=0.003)
+add_cyl("Desk_ManometerInnerRim", 0.056, 0.026, deck_pt(-0.135, 0.110, 0.039), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=28, parent=root, bevel=0.002)
 for mi in range(4):
     mang = mi * math.pi * 0.5 + math.pi * 0.25
-    add_cyl(f"Desk_ManometerScrew_{mi}", 0.005, 0.008, deck_pt(-0.078 + math.cos(mang) * 0.060, 0.110 + math.sin(mang) * 0.060, 0.052), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=8, parent=root, bevel=0.001)
+    add_cyl(f"Desk_ManometerScrew_{mi}", 0.005, 0.008, deck_pt(-0.135 + math.cos(mang) * 0.060, 0.110 + math.sin(mang) * 0.060, 0.052), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=8, parent=root, bevel=0.001)
 
-# Right top EQUALIZED jewel lamp bezel at (+0.092, +0.110)
-add_cyl("Desk_EqLampBezel", 0.036, 0.024, deck_pt(0.092, 0.110, 0.040), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=18, parent=root, bevel=0.003)
-add_cyl("Desk_EqLampRing", 0.028, 0.028, deck_pt(0.092, 0.110, 0.042), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=18, parent=root, bevel=0.002)
-add_box("Desk_EqLampPlaque", (0.145, 0.038, 0.010), deck_pt(0.092, 0.052, 0.034), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+# EQUALIZED jewel lamp bezel at (+0.025, +0.110)
+add_cyl("Desk_EqLampBezel", 0.036, 0.024, deck_pt(0.025, 0.110, 0.040), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=18, parent=root, bevel=0.003)
+add_cyl("Desk_EqLampRing", 0.028, 0.028, deck_pt(0.025, 0.110, 0.042), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=18, parent=root, bevel=0.002)
+add_box("Desk_EqLampPlaque", (0.145, 0.038, 0.010), deck_pt(0.025, 0.052, 0.034), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
 
-# 2 Stacked Button Bezels: ClampSeal at (0.0, -0.015) and UnclampRaise at (0.0, -0.125)
-add_box("Desk_BtnGuard_ClampSeal", (0.228, 0.088, 0.016), deck_pt(0.0, -0.015, 0.035), MAT_RZM_YELLOW, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
-add_box("Desk_BtnBezel_ClampSeal", (0.208, 0.076, 0.018), deck_pt(0.0, -0.015, 0.041), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
-add_box("Desk_BtnBezel_UnclampRaise", (0.208, 0.076, 0.018), deck_pt(0.0, -0.125, 0.036), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
-add_box("Desk_BtnCollar_UnclampRaise", (0.194, 0.068, 0.010), deck_pt(0.0, -0.125, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+# 2 Stacked Button Bezels at X = -0.06
+add_box("Desk_BtnGuard_ClampSeal", (0.228, 0.088, 0.016), deck_pt(-0.06, -0.015, 0.035), MAT_RZM_YELLOW, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
+add_box("Desk_BtnBezel_ClampSeal", (0.208, 0.076, 0.018), deck_pt(-0.06, -0.015, 0.041), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+add_box("Desk_BtnBezel_UnclampRaise", (0.208, 0.076, 0.018), deck_pt(-0.06, -0.125, 0.036), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
+add_box("Desk_BtnCollar_UnclampRaise", (0.194, 0.068, 0.010), deck_pt(-0.06, -0.125, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
 
-# ZONE 3 (X = +0.58): FUEL HANDLING 2x2 Numbered Button Bezels
-Z3_X = 0.58
-add_box("Desk_Zone3Panel", (0.44, 0.40, 0.020), deck_pt(Z3_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
-add_box("Desk_Zone3Plaque", (0.42, 0.058, 0.012), deck_pt(Z3_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
+# SnoutSealLever Stainless Quadrant Slot at X = +0.195, Y = -0.005
+add_spaker_quadrant_slot("Desk_SlotSnoutSeal", 0.195, -0.005, MAT_ALARM_RED)
+add_box("Desk_LeverLblSnoutSeal", (0.125, 0.036, 0.008), deck_pt(0.195, -0.165, 0.034), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.001)
+
+# ZONE 3 (X = +0.76, width 0.54m): FUEL HANDLING 2x2 Numbered Button Bezels
+Z3_X = 0.76
+add_box("Desk_Zone3Panel", (0.52, 0.40, 0.020), deck_pt(Z3_X, -0.02, 0.024), MAT_DARK_STEEL, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_Zone3Plaque", (0.48, 0.058, 0.012), deck_pt(Z3_X, 0.215, 0.028), MAT_PLAQUE, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
 Z3_BTNS = (
-    ("LoadFresh", -0.105, 0.075),
-    ("ExtractSpent", 0.105, 0.075),
-    ("InsertFresh", -0.105, -0.065),
-    ("DropPool", 0.105, -0.065),
+    ("LoadFresh", -0.115, 0.075),
+    ("ExtractSpent", 0.115, 0.075),
+    ("InsertFresh", -0.115, -0.065),
+    ("DropPool", 0.115, -0.065),
 )
 for zname, zx_o, zy_o in Z3_BTNS:
     add_box(f"Desk_BtnBezel_{zname}", (0.176, 0.108, 0.018), deck_pt(Z3_X + zx_o, -0.02 + zy_o, 0.036), MAT_CAST_IRON, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.003)
     add_box(f"Desk_BtnCollar_{zname}", (0.164, 0.098, 0.010), deck_pt(Z3_X + zx_o, -0.02 + zy_o, 0.044), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), parent=root, bevel=0.002)
 
 # ============================================================================
-# 5. LEFT REAR WING (RZM-488 PLAQUE, X=-0.74) & RIGHT REAR WING (HOIST DRUM, X=+0.74)
+# 5. LEFT REAR WING (RZM PLAQUE + 4-LAMP FRESH STOCK READOUT)
+#    & RIGHT REAR WING (4-CHANNEL ELENA MIMIC SELECTOR + HOIST DRUM)
 # ============================================================================
-add_box("Desk_WingLeft", (0.68, 0.24, 0.14), (-0.74, 0.24, 0.94), MAT_SOVIET_OLIVE, parent=root, bevel=0.006)
-add_box("Desk_WingRight", (0.68, 0.24, 0.14), (0.74, 0.24, 0.94), MAT_SOVIET_OLIVE, parent=root, bevel=0.006)
+add_box("Desk_WingLeft", (1.02, 0.26, 0.14), (-0.80, 0.24, 0.94), MAT_SOVIET_OLIVE, parent=root, bevel=0.006)
+add_box("Desk_WingRight", (1.02, 0.26, 0.14), (0.80, 0.24, 0.94), MAT_SOVIET_OLIVE, parent=root, bevel=0.006)
 
-# Left wing riveted RZM-488 REFUELING CONSOLE nameplate tilted -24 deg toward standing eyes
+# Left wing: RZM-488 REFUELING CONSOLE plaque at X = -1.00
 HDR_TILT = math.radians(-24.0)
-HDR_CENTER = Vector((-0.74, 0.16, 1.045))
+HDR_CENTER = Vector((-1.00, 0.16, 1.045))
 HDR_ROT = Euler((HDR_TILT, 0.0, 0.0), "XYZ")
 HDR_MAT = HDR_ROT.to_matrix()
-add_box("Desk_HeaderBacking", (0.62, 0.022, 0.125), HDR_CENTER + HDR_MAT @ Vector((0.0, 0.011, 0.0)), MAT_DARK_STEEL, rot=(HDR_TILT, 0.0, 0.0), parent=root, bevel=0.004)
-add_box("Desk_HeaderPlaque", (0.58, 0.018, 0.105), HDR_CENTER, MAT_PLAQUE, rot=(HDR_TILT, 0.0, 0.0), parent=root, bevel=0.003)
-for rx in (-0.26, 0.26):
+add_box("Desk_HeaderBacking", (0.56, 0.022, 0.125), HDR_CENTER + HDR_MAT @ Vector((0.0, 0.011, 0.0)), MAT_DARK_STEEL, rot=(HDR_TILT, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_HeaderPlaque", (0.52, 0.018, 0.105), HDR_CENTER, MAT_PLAQUE, rot=(HDR_TILT, 0.0, 0.0), parent=root, bevel=0.003)
+for rx in (-0.23, 0.23):
     for rz in (-0.038, 0.038):
         add_cyl(f"Desk_HeaderRivet_{rx:.2f}_{rz:.2f}", 0.007, 0.012, HDR_CENTER + HDR_MAT @ Vector((rx, -0.010, rz)), MAT_STAINLESS, rot=(math.pi * 0.5 + HDR_TILT, 0.0, 0.0), verts=8, parent=root, bevel=0.001)
 
+# Left inner wing (X = -0.49): Fresh Magazine 4-Lamp Stock Readout Panel tilted -26 deg
+STK_TILT = math.radians(-26.0)
+STK_CENTER = Vector((-0.49, 0.16, 1.045))
+STK_MAT = Euler((STK_TILT, 0.0, 0.0), "XYZ").to_matrix()
+add_box("Desk_StockPanelBase", (0.40, 0.026, 0.145), STK_CENTER + STK_MAT @ Vector((0.0, 0.012, 0.0)), MAT_DARK_STEEL, rot=(STK_TILT, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_StockHeaderPlaque", (0.36, 0.012, 0.030), STK_CENTER + STK_MAT @ Vector((0.0, -0.004, 0.048)), MAT_PLAQUE, rot=(STK_TILT, 0.0, 0.0), parent=root, bevel=0.002)
+for si in range(4):
+    lx_o = -0.12 + si * 0.062
+    add_cyl(f"Desk_StockLampBezel_{si}", 0.018, 0.018, STK_CENTER + STK_MAT @ Vector((lx_o, -0.008, 0.0)), MAT_CAST_IRON, rot=(math.pi * 0.5 + STK_TILT, 0.0, 0.0), verts=14, parent=root, bevel=0.002)
+add_cyl("Desk_RestockWarnBezel", 0.020, 0.020, STK_CENTER + STK_MAT @ Vector((0.145, -0.008, 0.0)), MAT_ALARM_RED, rot=(math.pi * 0.5 + STK_TILT, 0.0, 0.0), verts=14, parent=root, bevel=0.002)
+
+# Right inner wing (X = +0.58): 4-Channel Elena Mimic Selector Panel tilted -26 deg (top <= 1.13m!)
+ELN_TILT = math.radians(-26.0)
+ELN_CENTER = Vector((0.58, 0.16, 1.045))
+ELN_MAT = Euler((ELN_TILT, 0.0, 0.0), "XYZ").to_matrix()
+add_box("Desk_ElenaMimicBase", (0.56, 0.028, 0.155), ELN_CENTER + ELN_MAT @ Vector((0.0, 0.012, 0.0)), MAT_DARK_STEEL, rot=(ELN_TILT, 0.0, 0.0), parent=root, bevel=0.004)
+add_box("Desk_ElenaMimicHeader", (0.50, 0.012, 0.028), ELN_CENTER + ELN_MAT @ Vector((0.0, -0.004, 0.054)), MAT_PLAQUE, rot=(ELN_TILT, 0.0, 0.0), parent=root, bevel=0.002)
+for ci in range(4):
+    cx_o = -0.195 + ci * 0.130
+    add_box(f"Desk_ElenaBtnBezel_{ci}", (0.105, 0.016, 0.052), ELN_CENTER + ELN_MAT @ Vector((cx_o, -0.006, -0.008)), MAT_CAST_IRON, rot=(ELN_TILT, 0.0, 0.0), parent=root, bevel=0.002)
+    add_cyl(f"Desk_ElenaJewelBezel_{ci}", 0.013, 0.014, ELN_CENTER + ELN_MAT @ Vector((cx_o, -0.007, -0.048)), MAT_STAINLESS, rot=(math.pi * 0.5 + ELN_TILT, 0.0, 0.0), verts=12, parent=root, bevel=0.001)
+
+# Right outer wing (X = +1.08): Hoist Drum casing + viewing window
+add_cyl("Desk_HoistDrumCasing", 0.090, 0.28, (1.08, 0.22, 1.02), MAT_CAST_IRON, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.004)
+add_cyl("Desk_HoistDrumFlangeL", 0.108, 0.020, (0.93, 0.22, 1.02), MAT_SOVIET_OLIVE, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.003)
+add_cyl("Desk_HoistDrumFlangeR", 0.108, 0.020, (1.23, 0.22, 1.02), MAT_SOVIET_OLIVE, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.003)
+add_box("Desk_HoistDrumWindow", (0.22, 0.03, 0.062), (1.08, 0.130, 1.02), MAT_BAKELITE, parent=root, bevel=0.003)
+
 # Corner hex bolts on Zone 1/2/3 deck sub-panels (12 parts)
-for zc_x, zc_hw in ((-0.58, 0.18), (0.00, 0.17), (0.58, 0.20)):
+for zc_x, zc_hw in ((-0.82, 0.40), (0.00, 0.28), (0.76, 0.23)):
     for sx_b in (-zc_hw, zc_hw):
         for sy_b in (-0.195, 0.155):
             add_cyl(f"Desk_ZoneBolt_{zc_x:.2f}_{sx_b:.2f}_{sy_b:.2f}", 0.006, 0.010, deck_pt(zc_x + sx_b, sy_b, 0.036), MAT_STAINLESS, rot=(DECK_SLOPE_RAD, 0.0, 0.0), verts=6, parent=root, bevel=0.001)
-
-# Right wing Hoist Drum casing + viewing window at X = +0.74
-add_cyl("Desk_HoistDrumCasing", 0.090, 0.28, (0.74, 0.22, 1.02), MAT_CAST_IRON, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.004)
-add_cyl("Desk_HoistDrumFlangeL", 0.108, 0.020, (0.59, 0.22, 1.02), MAT_SOVIET_OLIVE, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.003)
-add_cyl("Desk_HoistDrumFlangeR", 0.108, 0.020, (0.89, 0.22, 1.02), MAT_SOVIET_OLIVE, rot=(0.0, math.pi * 0.5, 0.0), verts=24, parent=root, bevel=0.003)
-add_box("Desk_HoistDrumWindow", (0.22, 0.03, 0.062), (0.74, 0.130, 1.02), MAT_BAKELITE, parent=root, bevel=0.003)
 
 
 def apply_modifiers_and_project_box_uvs(cube_size=1.0):
@@ -361,9 +417,10 @@ def verify_glb_binary(glb_path):
                 missing_tan += 1
     ds_count = sum(1 for m in mats if m.get("doubleSided", False))
     print(
-        f"[VERIFY-GLB] {os.path.basename(glb_path)}: meshes={len(meshes)} prims={prim_count} "
+        f"[VERIFY-GLB] {os.path.basename(glb_path)}: parts={PART_COUNT} meshes={len(meshes)} prims={prim_count} "
         f"missing_uv={missing_uv} missing_tan={missing_tan} mats={len(mats)} doubleSided={ds_count}"
     )
+    assert PART_COUNT >= 120, f"Expected >= 120 CAD parts, got {PART_COUNT}"
     assert missing_uv == 0, f"Missing TEXCOORD_0 on {missing_uv} primitives!"
     assert missing_tan == 0, f"Missing TANGENT on {missing_tan} primitives!"
     assert ds_count == 0, f"Found {ds_count} doubleSided materials!"

@@ -179,6 +179,8 @@ var _south_door_wheel_pivot: Node3D = null
 var _south_door_collider: AnimatableBody3D = null
 var _south_wheel_interact_body: StaticBody3D = null
 var _south_door_open_frac: float = 0.0
+var _south_swing_sign: float = 1.0
+var _south_wants_solid: bool = false
 var _south_door_dragging: bool = false
 var _south_door_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
 var _prev_south_door_deg: float = 0.0
@@ -318,7 +320,8 @@ func _ready() -> void:
 	if is_instance_valid(_south_door_wheel_pivot):
 		batch_excl.append(_south_door_wheel_pivot)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
-	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 55.0)
 
 
 func get_south_door_assembly_node() -> Node3D:
@@ -357,9 +360,12 @@ func set_south_door_open_immediate(open_frac: float) -> void:
 	_south_auto_timer = 0.0
 	_south_auto_closing = false
 	_south_door_open_frac = clampf(open_frac, 0.0, 1.0)
+	_south_swing_sign = 1.0
+	_south_wants_solid = false
+	_set_south_leaf_solid(true)
 	_drag_seal_hiss_armed = _south_door_open_frac <= 0.02
 	if _south_door_pivot != null:
-		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac)
+		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac) * _south_swing_sign
 		_prev_south_door_deg = _south_door_pivot.rotation_degrees.y
 	if _south_door_wheel_pivot != null:
 		var latch_t: float = clampf(_south_door_open_frac / 0.14, 0.0, 1.0)
@@ -372,6 +378,8 @@ func _process(delta: float) -> void:
 	var cur_deg: float = _south_door_pivot.rotation_degrees.y
 	var ang_vel: float = absf(cur_deg - _prev_south_door_deg) / delta
 	_prev_south_door_deg = cur_deg
+	if _south_wants_solid and not _south_door_dragging:
+		_request_restore_south_solid()
 	_update_south_auto_close(delta)
 	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
 		return
@@ -1505,7 +1513,52 @@ func _is_player_blocking_south_door_close() -> bool:
 	if op == null:
 		return false
 	var p: Vector3 = op.global_position
-	return absf(p.x) < 0.92 and p.z > (Z_CORRIDOR_END - 1.55) and p.z < (Z_CORRIDOR_END + 0.65) and p.y < 2.55
+	return absf(p.x) < 0.92 and p.z > (Z_CORRIDOR_END - 1.55) and p.z < (Z_CORRIDOR_END + 1.55) and p.y < 2.55
+
+
+func _compute_south_away_swing_sign() -> float:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or _south_door_pivot == null or not is_instance_valid(_south_door_pivot):
+		return 1.0
+	var par: Node3D = _south_door_pivot.get_parent() as Node3D
+	var par_xf: Transform3D = par.global_transform if par != null else Transform3D.IDENTITY
+	var leaf_mid_local: Vector3 = Vector3(0.73, 0.0, 0.0)
+	var pos_plus: Vector3 = par_xf * (_south_door_pivot.position + Basis(Vector3.UP, deg_to_rad(35.0)) * leaf_mid_local)
+	var pos_minus: Vector3 = par_xf * (_south_door_pivot.position + Basis(Vector3.UP, deg_to_rad(-35.0)) * leaf_mid_local)
+	var p_pos: Vector3 = op.global_position
+	var d_plus: float = Vector2(pos_plus.x - p_pos.x, pos_plus.z - p_pos.z).length_squared()
+	var d_minus: float = Vector2(pos_minus.x - p_pos.x, pos_minus.z - p_pos.z).length_squared()
+	return 1.0 if d_plus >= d_minus else -1.0
+
+
+func _is_player_overlapping_south_leaf(op: CharacterBody3D) -> bool:
+	if _south_door_collider == null or not is_instance_valid(_south_door_collider) or op == null:
+		return false
+	var cs: CollisionShape3D = null
+	for ch: Node in _south_door_collider.get_children():
+		if ch is CollisionShape3D:
+			cs = ch as CollisionShape3D
+			break
+	if cs == null or not (cs.shape is BoxShape3D):
+		return false
+	var half_ext: Vector3 = (cs.shape as BoxShape3D).size * 0.5 + Vector3(0.42, 0.25, 0.42)
+	var local_p: Vector3 = cs.global_transform.affine_inverse() * (op.global_position + Vector3(0.0, 0.90, 0.0))
+	return absf(local_p.x) <= half_ext.x and absf(local_p.y) <= half_ext.y and absf(local_p.z) <= half_ext.z
+
+
+func _set_south_leaf_solid(solid: bool) -> void:
+	if _south_door_collider != null and is_instance_valid(_south_door_collider):
+		_south_door_collider.collision_layer = ((1 << 0) | (1 << 1)) if solid else (1 << 1)
+
+
+func _request_restore_south_solid() -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	if _is_player_overlapping_south_leaf(op):
+		_south_wants_solid = true
+		_set_south_leaf_solid(false)
+	else:
+		_south_wants_solid = false
+		_set_south_leaf_solid(true)
 
 
 func _is_south_door_interact_target(obj: Object) -> bool:
@@ -1527,7 +1580,7 @@ func toggle_south_door() -> void:
 	if not opening and _is_player_blocking_south_door_close():
 		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
 		var cur_deg: float = _south_door_pivot.rotation_degrees.y
-		var bump_deg: float = maxf(cur_deg - 4.5, 42.0)
+		var bump_deg: float = move_toward(cur_deg, 0.0, 4.5)
 		_south_door_tween = create_tween()
 		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", bump_deg, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", cur_deg, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1547,8 +1600,12 @@ func _open_south_door() -> void:
 	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
 		_south_wheel_tween.kill()
 	_south_auto_closing = false
+	if _south_door_open_frac < 0.08:
+		_south_swing_sign = _compute_south_away_swing_sign()
+	_south_wants_solid = false
+	_set_south_leaf_solid(false)
 	var target_frac: float = SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG
-	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac)
+	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac) * _south_swing_sign
 	_south_door_open_frac = target_frac
 	_arm_south_auto_close()
 
@@ -1562,7 +1619,12 @@ func _open_south_door() -> void:
 	else:
 		_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
 	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+	_south_door_tween.tween_callback(_on_south_open_finish)
+
+
+func _on_south_open_finish() -> void:
+	_play_door_sfx_pool(_door_stop_streams, -2.5, 0.96)
+	_request_restore_south_solid()
 
 
 func _arm_south_auto_close() -> void:
@@ -1582,6 +1644,8 @@ func _start_south_blast_close(is_auto: bool) -> void:
 	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
 		_south_wheel_tween.kill()
 	_south_door_open_frac = 0.0
+	_south_wants_solid = false
+	_set_south_leaf_solid(false)
 	_south_auto_armed = false
 	_south_passed_through = false
 	_south_auto_timer = 0.0
@@ -1604,6 +1668,7 @@ func _on_south_blast_close_finish() -> void:
 	_south_door_open_frac = 0.0
 	_drag_seal_hiss_armed = true
 	_play_door_sfx_pool(_door_slam_streams, 0.0, 0.96)
+	_request_restore_south_solid()
 
 
 func _update_south_auto_close(delta: float) -> void:
@@ -1697,7 +1762,7 @@ func _compute_south_door_open_screen_dir() -> Vector2:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null or _south_door_pivot == null:
 		return Vector2(-1.0, 0.0)
-	var open_world_dir: Vector3 = (-_south_door_pivot.global_transform.basis.z).normalized()
+	var open_world_dir: Vector3 = (-_south_door_pivot.global_transform.basis.z * _south_swing_sign).normalized()
 	var cam_right: Vector3 = cam.global_transform.basis.x
 	var cam_fwd: Vector3 = -cam.global_transform.basis.z
 	var right_dot: float = open_world_dir.dot(cam_right)
@@ -1713,6 +1778,10 @@ func _begin_south_door_drag() -> void:
 		_south_door_tween.kill()
 	if _south_wheel_tween != null and _south_wheel_tween.is_valid():
 		_south_wheel_tween.kill()
+	if _south_door_open_frac < 0.08:
+		_south_swing_sign = _compute_south_away_swing_sign()
+	_south_wants_solid = false
+	_set_south_leaf_solid(false)
 	_south_door_dragging = true
 	_drag_seal_hiss_armed = _south_door_open_frac <= 0.06
 	_south_door_drag_screen_dir = _compute_south_door_open_screen_dir()
@@ -1733,7 +1802,7 @@ func _update_south_door_drag(relative: Vector2) -> void:
 	elif _south_door_open_frac <= 0.02:
 		_drag_seal_hiss_armed = true
 	if _south_door_pivot != null:
-		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac)
+		_south_door_pivot.rotation_degrees.y = lerpf(0.0, SOUTH_DOOR_MAX_DEG, _south_door_open_frac) * _south_swing_sign
 	if _south_door_wheel_pivot != null:
 		var latch_t: float = clampf(_south_door_open_frac / 0.14, 0.0, 1.0)
 		_south_door_wheel_pivot.rotation_degrees.z = lerpf(0.0, 210.0, latch_t)
@@ -1750,17 +1819,19 @@ func _end_south_door_drag() -> void:
 	elif _south_door_open_frac > 0.88:
 		target_frac = SOUTH_DOOR_DEFAULT_DEG / SOUTH_DOOR_MAX_DEG
 	_south_door_open_frac = target_frac
-	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac)
+	var target_deg: float = lerpf(0.0, SOUTH_DOOR_MAX_DEG, target_frac) * _south_swing_sign
 	_south_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_south_door_tween.tween_property(_south_door_pivot, "rotation_degrees:y", target_deg, 0.28)
 	if target_frac <= 0.01:
 		_south_auto_armed = false
 		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
 		_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
+		_south_door_tween.tween_callback(_request_restore_south_solid)
 	else:
 		_arm_south_auto_close()
 		if absf(target_frac - prev_frac) > 0.04:
 			_south_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
+		_south_door_tween.tween_callback(_request_restore_south_solid)
 	if _south_door_wheel_pivot != null:
 		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
 		_south_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -3121,8 +3192,8 @@ func _spawn_decal(
 	d.albedo_mix = mix_val
 	d.normal_fade = 0.45
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 26.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 	_decal_count += 1

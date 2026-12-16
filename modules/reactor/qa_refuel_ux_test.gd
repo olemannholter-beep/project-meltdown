@@ -445,6 +445,155 @@ static func run_all(
 	_record_result(failures, "3A_BOOTH_10BUTTON_RAYCASTS", ray10_ok, ray10_detail)
 
 	# ------------------------------------------------------------------
+	# 3A2. Phase 5: 3 Pointer-Dragged Spaker Levers (<0.25 Reject vs >=0.25 Throw)
+	#      + 4-Channel Elena Selector Raycasts + Fresh Stock Readout
+	# ------------------------------------------------------------------
+	if head_pivot != null:
+		head_pivot.position = Vector3(0.0, BOOTH_EYE_HEIGHT_M, 0.0)
+	var lever_targets: Dictionary = booth_console.get_lever_targets()
+	var missing_levs: Array[String] = []
+	var shadowed_levs: Array[String] = []
+	for lid: String in ["bridge", "trolley", "snout_seal"]:
+		var lbody: CollisionObject3D = lever_targets.get(lid) as CollisionObject3D
+		if lbody == null:
+			missing_levs.append(lid)
+			continue
+		_sync_static_body_to_jolt(lbody)
+		var l_target_w: Vector3 = lbody.to_global(Vector3(0.0, 0.0, 0.085))
+		var hit_l: Dictionary = _raycast_from_standing_eye(
+			world, active_player, player_cam, BOOTH_CONSOLE_STAND_POS, l_target_w, BOOTH_RAY_MAX_M, BOOTH_EYE_HEIGHT_M
+		)
+		var col_l: CollisionObject3D = hit_l.get("collider") as CollisionObject3D
+		if col_l == null or (col_l.collision_layer & 2) == 0 or col_l != lbody:
+			var got_l: String = "%s(L%d)" % [col_l.name, col_l.collision_layer] if col_l != null else "NONE"
+			shadowed_levs.append("%s->%s" % [lid, got_l])
+
+	var ch_targets: Dictionary = booth_console.get_channel_selector_targets()
+	var missing_chs: Array[String] = []
+	var shadowed_chs: Array[String] = []
+	for ch_id: String in RBMKRefuelState.HERO_CHANNEL_ORDER:
+		var cbody: CollisionObject3D = ch_targets.get(ch_id) as CollisionObject3D
+		if cbody == null:
+			missing_chs.append(ch_id)
+			continue
+		_sync_static_body_to_jolt(cbody)
+		var c_target_w: Vector3 = cbody.to_global(Vector3(0.0, 0.0, 0.015))
+		var hit_c: Dictionary = _raycast_from_standing_eye(
+			world, active_player, player_cam, BOOTH_CONSOLE_STAND_POS, c_target_w, BOOTH_RAY_MAX_M, BOOTH_EYE_HEIGHT_M
+		)
+		var col_c: CollisionObject3D = hit_c.get("collider") as CollisionObject3D
+		if col_c == null or (col_c.collision_layer & 2) == 0 or col_c != cbody:
+			var got_c: String = "%s(L%d)" % [col_c.name, col_c.collision_layer] if col_c != null else "NONE"
+			shadowed_chs.append("%s->%s" % [ch_id, got_c])
+	if head_pivot != null:
+		head_pivot.position = Vector3(0.0, EYE_HEIGHT_M, 0.0)
+
+	# Test < 0.25 single-click rejection vs >= 0.25 physical throw on Bridge, Trolley & SnoutSeal levers
+	gantry.set_world_pose_immediate(0.0, RZMGantryKinematics3D.DEFAULT_ORIGIN_Z, 0.0, 0.0)
+	var b_z0: float = state.crane_world_z
+	booth_console.qa_begin_lever_drag("bridge")
+	booth_console.qa_update_lever_drag(-12.0)  # 0.133 < 0.25 -> must reject!
+	_step_gantry_physics(gantry, spent_fuel_rig, 8, 0.05)
+	booth_console.qa_end_lever_drag()
+	var bridge_rej_ok: bool = absf(state.crane_world_z - b_z0) < 0.01
+
+	booth_console.qa_begin_lever_drag("bridge")
+	booth_console.qa_update_lever_drag(-68.0)  # 0.755 >= 0.25 -> drive North (-Z)
+	_step_gantry_physics(gantry, spent_fuel_rig, 18, 0.05)
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 12, 0.05)
+	var bridge_throw_ok: bool = state.crane_world_z < b_z0 - 0.12
+
+	var t_x0: float = state.crane_world_x
+	booth_console.qa_begin_lever_drag("trolley")
+	booth_console.qa_update_lever_drag(-12.0)  # 0.133 < 0.25 -> must reject!
+	_step_gantry_physics(gantry, spent_fuel_rig, 8, 0.05)
+	booth_console.qa_end_lever_drag()
+	var trolley_rej_ok: bool = absf(state.crane_world_x - t_x0) < 0.01
+
+	booth_console.qa_begin_lever_drag("trolley")
+	booth_console.qa_update_lever_drag(-68.0)  # 0.755 >= 0.25 -> drive East (+X)
+	_step_gantry_physics(gantry, spent_fuel_rig, 18, 0.05)
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 12, 0.05)
+	var trolley_throw_ok: bool = state.crane_world_x > t_x0 + 0.12
+
+	# Test SnoutSealLever < 0.25 reject vs >= 0.25 clamp/unclamp (align over core with fresh rod temporarily)
+	booth_console.qa_align_to_core()
+	state.set_fresh_rod_in_cask(true)
+	booth_console.qa_begin_lever_drag("snout_seal")
+	booth_console.qa_update_lever_drag(12.0)   # 0.133 < 0.25 -> must reject!
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 10, 0.05)
+	var snout_rej_ok: bool = state.snout_seal < 0.05
+
+	var fault_mid: _FaultSpy = _FaultSpy.new()
+	var fault_mid_cb: Callable = Callable(fault_mid, "on_fault")
+	state.interlock_fault.connect(fault_mid_cb)
+	booth_console.qa_begin_lever_drag("snout_seal")
+	booth_console.qa_update_lever_drag(30.0)   # 0.333 (< 0.50 midpoint) -> must snap back cleanly with 0 faults!
+	booth_console.qa_end_lever_drag()
+	if state.interlock_fault.is_connected(fault_mid_cb):
+		state.interlock_fault.disconnect(fault_mid_cb)
+	_step_gantry_physics(gantry, spent_fuel_rig, 6, 0.05)
+	var snout_mid_clean_ok: bool = state.snout_seal < 0.05 and fault_mid.count == 0
+
+	booth_console.qa_begin_lever_drag("snout_seal")
+	booth_console.qa_update_lever_drag(74.0)   # 0.82 >= 0.25 -> clamp down!
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 30, 0.05)
+	var snout_clamp_ok: bool = state.snout_seal >= 0.95
+
+	booth_console.qa_begin_lever_drag("snout_seal")
+	booth_console.qa_update_lever_drag(-12.0)  # 0.133 < 0.25 -> must reject unclamp!
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 10, 0.05)
+	var snout_unclamp_rej_ok: bool = state.snout_seal >= 0.95
+
+	booth_console.qa_begin_lever_drag("snout_seal")
+	booth_console.qa_update_lever_drag(-74.0)  # 0.82 >= 0.25 -> vent & unclamp!
+	booth_console.qa_end_lever_drag()
+	_step_gantry_physics(gantry, spent_fuel_rig, 48, 0.05)
+	var snout_unclamp_ok: bool = state.snout_seal <= 0.05
+	state.set_fresh_rod_in_cask(false)
+
+	# Test 4-Channel Mimic Selector & Stock Lamp Readout (including 0/4 RESTOCK REQUIRED state)
+	var sel_22_ok: bool = booth_console.qa_select_channel("22-41") and state.active_channel_id == "22-41"
+	var sel_20_ok: bool = booth_console.qa_select_channel("20-37") and state.active_channel_id == "20-37"
+	var sel_back_ok: bool = booth_console.qa_select_channel("24-41") and state.active_channel_id == "24-41"
+	var prev_stock_cnt: int = state.fresh_well_stock_count
+	state.set_fresh_well_stock(0, state.fresh_well_capacity)
+	var zero_stock_info: Dictionary = booth_console.get_stock_lamp_states()
+	state.set_fresh_well_stock(prev_stock_cnt, state.fresh_well_capacity)
+	var stock_info: Dictionary = booth_console.get_stock_lamp_states()
+	var stock_ok: bool = (
+		int(zero_stock_info.get("count", -1)) == 0
+		and bool(zero_stock_info.get("restock_required", false))
+		and int(stock_info.get("count", 0)) >= 1
+		and not bool(stock_info.get("restock_required", true))
+	)
+
+	var c3a2_ok: bool = (
+		missing_levs.is_empty() and shadowed_levs.is_empty()
+		and missing_chs.is_empty() and shadowed_chs.is_empty()
+		and bridge_rej_ok and bridge_throw_ok
+		and trolley_rej_ok and trolley_throw_ok
+		and snout_rej_ok and snout_mid_clean_ok and snout_clamp_ok and snout_unclamp_rej_ok and snout_unclamp_ok
+		and sel_22_ok and sel_20_ok and sel_back_ok and stock_ok
+	)
+	_record_result(
+		failures,
+		"3A2_PHASE5_SPAKER_LEVERS_AND_4CH_SELECTOR",
+		c3a2_ok,
+		"lev_miss=%s lev_shad=%s ch_miss=%s ch_shad=%s br=%s/%s tr=%s/%s sn=%s/%s/%s/%s/%s ch=%s/%s/%s stk=%s" % [
+			str(missing_levs), str(shadowed_levs), str(missing_chs), str(shadowed_chs),
+			str(bridge_rej_ok), str(bridge_throw_ok), str(trolley_rej_ok), str(trolley_throw_ok),
+			str(snout_rej_ok), str(snout_mid_clean_ok), str(snout_clamp_ok), str(snout_unclamp_rej_ok), str(snout_unclamp_ok),
+			str(sel_22_ok), str(sel_20_ok), str(sel_back_ok), str(stock_ok),
+		]
+	)
+
+	# ------------------------------------------------------------------
 	# 3B. Window-Relative Drive, Bore Cam Orientation, & Steer Text Check
 	# ------------------------------------------------------------------
 	gantry.set_world_pose_immediate(0.0, RZMGantryKinematics3D.DEFAULT_ORIGIN_Z, 0.0, 0.0)
@@ -553,21 +702,28 @@ static func run_all(
 	booth_console.simulate_button_interaction("insert_fresh", false)
 	_step_gantry_physics(gantry, spent_fuel_rig, 100, 0.05)
 	var cherenkov_off: bool = bool(ch_24_41.get("_cherenkov_extinguished"))
+	var drum_rot_ok: bool = gantry.get_drum_angle_deg() >= 175.0
 	var fresh_inserted_ok: bool = (
 		state.fresh_rod_inserted
 		and not state.fresh_rod_in_cask
 		and cherenkov_off
+		and drum_rot_ok
 		and state.stage == RBMKRefuelState.Stage.FRESH_INSERTED
 	)
+	var ch24_status_saved: bool = false
+	if fresh_inserted_ok:
+		booth_console.qa_select_channel("22-41")
+		ch24_status_saved = state.get_channel_status("24-41") == "REFUELED" and state.get_channel_status("22-41") == "ACTIVE"
+		booth_console.qa_select_channel("24-41")
 
 	_record_result(
 		failures,
 		"3C_OPTION2_LOAD_FRESH_EQUALIZE_SWAP",
-		fresh_loaded_ok and pre_eq_blocked_ok and eq_ready_ok and spent_extracted_ok and fresh_inserted_ok,
-		"fresh=%s eq_block=%s(%s) eq=%s(%.1fbar) spent=%s insert=%s(cher_off=%s)" % [
+		fresh_loaded_ok and pre_eq_blocked_ok and eq_ready_ok and spent_extracted_ok and fresh_inserted_ok and ch24_status_saved,
+		"fresh=%s eq_block=%s(%s) eq=%s(%.1fbar) spent=%s insert=%s(cher_off=%s,drum=%.1f,ch_persist=%s)" % [
 			str(fresh_loaded_ok), str(pre_eq_blocked_ok), fault_eq.last_reason,
 			str(eq_ready_ok), state.seal_pressure_bar, str(spent_extracted_ok),
-			str(fresh_inserted_ok), str(cherenkov_off)
+			str(fresh_inserted_ok), str(cherenkov_off), gantry.get_drum_angle_deg(), str(ch24_status_saved)
 		]
 	)
 

@@ -300,8 +300,8 @@ func _build_glade_lighting() -> void:
 	_lantern_lt.omni_attenuation = 1.25
 	_lantern_lt.shadow_enabled = false
 	_lantern_lt.distance_fade_enabled = true
-	_lantern_lt.distance_fade_begin = 55.0
-	_lantern_lt.distance_fade_length = 20.0
+	_lantern_lt.distance_fade_begin = 110.0
+	_lantern_lt.distance_fade_length = 30.0
 	add_child(_lantern_lt)
 
 	# Warm Sculptural Key Light from lantern/front-left carving out face, emerald eyes, ginger hair, Toller & crisp 1-pass shadow
@@ -317,9 +317,9 @@ func _build_glade_lighting() -> void:
 	_key_spot.shadow_normal_bias = 1.20
 	_key_spot.shadow_blur = 1.35
 	_key_spot.distance_fade_enabled = true
-	_key_spot.distance_fade_begin = 55.0
-	_key_spot.distance_fade_shadow = 32.0
-	_key_spot.distance_fade_length = 20.0
+	_key_spot.distance_fade_begin = 110.0
+	_key_spot.distance_fade_shadow = 75.0
+	_key_spot.distance_fade_length = 30.0
 	add_child(_key_spot)
 	_key_spot.look_at_from_position(Vector3(-0.78, 2.08, 2.35), Vector3(0.24, 1.05, 0.05), Vector3.UP)
 
@@ -332,8 +332,8 @@ func _build_glade_lighting() -> void:
 	_fill_lt.omni_range = 4.5
 	_fill_lt.shadow_enabled = false
 	_fill_lt.distance_fade_enabled = true
-	_fill_lt.distance_fade_begin = 55.0
-	_fill_lt.distance_fade_length = 20.0
+	_fill_lt.distance_fade_begin = 110.0
+	_fill_lt.distance_fade_length = 30.0
 	add_child(_fill_lt)
 
 	# Cold Steel-Blue Moonlight Rim separating copper ginger braid & Toller fur against deep dark pines
@@ -346,8 +346,8 @@ func _build_glade_lighting() -> void:
 	_rim_spot.spot_attenuation = 1.15
 	_rim_spot.shadow_enabled = false
 	_rim_spot.distance_fade_enabled = true
-	_rim_spot.distance_fade_begin = 55.0
-	_rim_spot.distance_fade_length = 20.0
+	_rim_spot.distance_fade_begin = 110.0
+	_rim_spot.distance_fade_length = 30.0
 	add_child(_rim_spot)
 	_rim_spot.look_at_from_position(Vector3(1.85, 2.65, -2.40), Vector3(0.18, 1.00, 0.08), Vector3.UP)
 

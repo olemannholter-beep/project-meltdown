@@ -146,7 +146,7 @@ func _kill_tweens() -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or not is_visible_in_tree():
 		return
 	if _mat_ped_beacon != null:
 		var pulse: float = 1.4 if not _boom_open else (2.4 + 1.8 * sin(Time.get_ticks_msec() * 0.008))
@@ -454,7 +454,7 @@ func _build_console_and_crt() -> void:
 	_crt_viewport.name = "KPPGateCRTViewport"
 	_crt_viewport.size = Vector2i(512, 320)
 	_crt_viewport.disable_3d = true
-	_crt_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_crt_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_crt_viewport.transparent_bg = false
 	desk_root.add_child(_crt_viewport)
 
@@ -840,6 +840,8 @@ func _update_traffic_signal_colors() -> void:
 func _refresh_crt_readout() -> void:
 	if _crt_drawer != null and _crt_drawer.has_method("update_state"):
 		_crt_drawer.call("update_state", _boom_open, _floodlights_enabled, _alarm_test_active or _is_redline, _facility_mw, _crt_blink)
+		if is_instance_valid(_crt_viewport) and is_visible_in_tree():
+			_crt_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 class _KPPCRTDrawer extends Control:

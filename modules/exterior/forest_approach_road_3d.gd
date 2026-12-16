@@ -28,7 +28,7 @@ const WEST_EXT_WAYPOINTS: Array[Vector3] = [
 	Vector3(-1130.0, GRADE_Y, -132.0),
 	Vector3(-1320.0, GRADE_Y, -124.0),
 	Vector3(-1485.0, GRADE_Y, -114.0),
-	Vector3(-1624.0, GRADE_Y, -112.0),
+	Vector3(-1631.5, GRADE_Y, -112.0),
 ]
 
 const AZS_SPUR_WAYPOINTS: Array[Vector3] = [
@@ -951,7 +951,7 @@ func _build_sculpted_snow_terrain() -> void:
 				var trench_t: float = _smoothstep_f(7.4, 9.5, d_r)
 				ty = lerpf(GRADE_Y - 0.14, ty, trench_t)
 			elif sd_poi <= 0.0:
-				ty = GRADE_Y - 0.045
+				ty = GRADE_Y - 0.015
 			row_pts.append(Vector3(tx, ty, tz))
 		grid_v.append(row_pts)
 
@@ -1096,11 +1096,11 @@ func _build_sculpted_gravel_ribbon() -> void:
 	_build_gravel_ribbon_from_samples(_south_poi_samples, "SouthPOILoopRibbon", "SouthPOILoopProxy", false, false)
 	_build_gravel_ribbon_from_samples(_north_poi_samples, "NorthPOILoopRibbon", "NorthPOILoopProxy", false, false)
 
-	# Wide gravel turnaround pad at Blocked Tunnel Mouth (X=-1604, Z=-112) with centered radial UVs for feathered pad shader
+	# Wide gravel turnaround pad at Blocked Tunnel Mouth (X=-1609, Z=-112) with centered radial UVs for feathered pad shader
 	var tp_st: SurfaceTool = SurfaceTool.new()
 	tp_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var tp_segs: int = 28
-	var tp_rad: float = 15.8
+	var tp_rad: float = 21.5
 	for ti: int in range(tp_segs):
 		var a0: float = (float(ti) / float(tp_segs)) * TAU
 		var a1: float = (float(ti + 1) / float(tp_segs)) * TAU
@@ -1116,7 +1116,7 @@ func _build_sculpted_gravel_ribbon() -> void:
 	tp_mi.mesh = tp_st.commit()
 	tp_mi.material_override = _mat_road_pad
 	tp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tp_mi.position = Vector3(TURNAROUND_CENTER.x, GRADE_Y + 0.024, TURNAROUND_CENTER.z)
+	tp_mi.position = Vector3(-1609.0, GRADE_Y + 0.014, TURNAROUND_CENTER.z)
 	add_child(tp_mi)
 	_add_box_proxy("WestTurnaroundProxy", Vector3(30.0, 0.28, 30.0), Vector3(TURNAROUND_CENTER.x, GRADE_Y - 0.125, TURNAROUND_CENTER.z))
 
@@ -2455,36 +2455,63 @@ func _spawn_batched_glb_multimesh(
 		return
 	var mesh_entries: Array[Dictionary] = []
 	_collect_glb_mesh_entries(tmp, Transform3D.IDENTITY, mesh_entries)
-	for ei: int in range(mesh_entries.size()):
-		var entry: Dictionary = mesh_entries[ei]
-		var mesh_res: Mesh = entry["mesh"] as Mesh
-		var rel_xf: Transform3D = entry["xf"] as Transform3D
-		var mat_name: String = str(entry["mat_name"]).to_lower()
-		var mat_ovr: Material = null
-		for k_var: Variant in slot_map.keys():
-			var ks: String = str(k_var).to_lower()
-			if mat_name == ks or mat_name.contains(ks):
-				mat_ovr = slot_map[k_var] as Material
-				break
-		if mat_ovr == null:
-			mat_ovr = entry["orig_mat"] as Material
-		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		mmi.name = "%s_%d" % [batch_name, ei]
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if vis_range_end > 0.0:
-			mmi.visibility_range_end = vis_range_end
-			mmi.visibility_range_end_margin = 22.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh_res
-		mm.instance_count = transforms.size()
-		for ti: int in range(transforms.size()):
-			mm.set_instance_transform(ti, transforms[ti] * rel_xf)
-		mmi.multimesh = mm
-		if mat_ovr != null:
-			mmi.material_override = mat_ovr
-		parent.add_child(mmi)
+
+	# Spatially chunk roadside MultiMesh batches into 128m x 128m centroid-anchored cells so
+	# poles/lamps/stakes/fences NEVER pop out at the far ends of the 1km highway AND frustum-cull cleanly!
+	var chunk_buckets: Dictionary = {}
+	if vis_range_end > 0.0 and transforms.size() > 1:
+		for xf: Transform3D in transforms:
+			var cx: int = int(floor(xf.origin.x / 128.0))
+			var cz: int = int(floor(xf.origin.z / 128.0))
+			var ckey: String = "%d_%d" % [cx, cz]
+			if not chunk_buckets.has(ckey):
+				var arr: Array[Transform3D] = []
+				chunk_buckets[ckey] = arr
+			(chunk_buckets[ckey] as Array[Transform3D]).append(xf)
+	else:
+		chunk_buckets["all"] = transforms
+
+	var effective_vis_end: float = maxf(vis_range_end, 340.0) if vis_range_end > 0.0 else 0.0
+	for ckey_v: Variant in chunk_buckets.keys():
+		var ctag: String = str(ckey_v).replace("-", "m")
+		var cell_xfs: Array[Transform3D] = chunk_buckets[ckey_v] as Array[Transform3D]
+		var centroid: Vector3 = Vector3.ZERO
+		for cxf: Transform3D in cell_xfs:
+			centroid += cxf.origin
+		centroid /= float(cell_xfs.size())
+		for ei: int in range(mesh_entries.size()):
+			var entry: Dictionary = mesh_entries[ei]
+			var mesh_res: Mesh = entry["mesh"] as Mesh
+			var rel_xf: Transform3D = entry["xf"] as Transform3D
+			var mat_name: String = str(entry["mat_name"]).to_lower()
+			var mat_ovr: Material = null
+			for k_var: Variant in slot_map.keys():
+				var ks: String = str(k_var).to_lower()
+				if mat_name == ks or mat_name.contains(ks):
+					mat_ovr = slot_map[k_var] as Material
+					break
+			if mat_ovr == null:
+				mat_ovr = entry["orig_mat"] as Material
+			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi.name = "%s_%s_%d" % [batch_name, ctag, ei]
+			mmi.position = centroid
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if effective_vis_end > 0.0:
+				mmi.visibility_range_end = effective_vis_end
+				mmi.visibility_range_end_margin = 45.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh_res
+			mm.instance_count = cell_xfs.size()
+			for ti: int in range(cell_xfs.size()):
+				var local_t: Transform3D = cell_xfs[ti] * rel_xf
+				local_t.origin -= centroid
+				mm.set_instance_transform(ti, local_t)
+			mmi.multimesh = mm
+			if mat_ovr != null:
+				mmi.material_override = mat_ovr
+			parent.add_child(mmi)
 	tmp.free()
 
 

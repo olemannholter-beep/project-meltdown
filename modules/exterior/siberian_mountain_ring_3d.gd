@@ -183,14 +183,15 @@ static func _sample_massif_features(x: float, z: float, seed_off: float, scale_m
 
 static func _sample_inner_point(x: float, z: float) -> Dictionary:
 	var sd: float = signed_valley_dist(x, z)
-	# Keep tunnel approach apron clear East of X = -1635.0 while burying portal rear inside cliff!
+	# Keep tunnel approach & deep interior bore carved East of X=-1649 while mountain cliff shoulders hug flanks up to X=-1624!
 	var dz_tun: float = absf(z - TUNNEL_POS.z)
-	var mouth_z_t: float = 1.0 - _smoothstep_f(7.2, 14.0, dz_tun)
-	var tunnel_mouth_clear: float = _smoothstep_f(-1635.6, -1634.0, x) * mouth_z_t
+	var mouth_z_t: float = 1.0 - _smoothstep_f(11.5, 22.0, dz_tun)
+	var tunnel_mouth_clear: float = _smoothstep_f(-1664.0, -1655.0, x) * mouth_z_t
+	var near_tunnel_shoulders: bool = dz_tun < 148.0 and x < -1624.0
 
-	if sd <= 0.0 and x > -1636.0:
+	if sd <= 0.0 and not near_tunnel_shoulders:
 		return {
-			"y": GRADE_Y - 0.09 - 0.12 * tunnel_mouth_clear,
+			"y": GRADE_Y - 0.09,
 			"gully": 0.0,
 			"cliff": 0.0,
 		}
@@ -208,26 +209,30 @@ static func _sample_inner_point(x: float, z: float) -> Dictionary:
 	var back_slope: float = 1.0 - _smoothstep_f(540.0, 815.0, pos_sd) * 0.62
 
 	# Broad West & North massif prominence (without needle spikes!)
-	var west_boost: float = 1.0 + 0.20 * _smoothstep_f(-1150.0, -1720.0, x)
+	var west_boost: float = 1.0 + 0.24 * (1.0 - _smoothstep_f(-1720.0, -1150.0, x))
 	var foothill_h: float = (18.0 + 20.0 * massif_h) * foothill_rise * (1.0 - massif_rise * 0.45)
 	var peak_h: float = foothill_h + (56.0 + 168.0 * massif_h) * massif_rise * back_slope * west_boost
 
-	# Solid granite cliff shoulder rising steeply just behind ТОННЕЛЬ №4 headwall (X <= -1635.0)
-	# and wrapping tightly along the outer sides (dz_tun >= 7.2) of the tunnel wing-walls
-	if dz_tun < 78.0 and x < -1624.0:
-		var back_t: float = _smoothstep_f(-1634.6, -1638.2, x)
-		var side_t: float = _smoothstep_f(6.8, 12.8, dz_tun) * _smoothstep_f(-1625.5, -1634.0, x)
-		var cliff_env: float = 1.0 - _smoothstep_f(42.0, 78.0, dz_tun)
-		var headwall_rock: float = (19.0 * back_t + 15.0 * side_t) * cliff_env
+	# Broad continuous mountain shoulder behind ТОННЕЛЬ №4 bore (X <= -1645) and flanking foothills (X <= -1624)
+	# Blended broadly across 148m Z-span so distant valley vistas show a continuous snow slope, never an abrupt tooth!
+	if near_tunnel_shoulders:
+		var back_t: float = 1.0 - _smoothstep_f(-1668.0, -1656.0, x)
+		var deep_rise_t: float = 1.0 - _smoothstep_f(-1715.0, -1654.0, x)
+		var side_z: float = _smoothstep_f(14.0, 26.0, dz_tun)
+		var side_x: float = 1.0 - _smoothstep_f(-1646.0, -1626.0, x)
+		var side_t: float = side_z * side_x
+		var cliff_env: float = 1.0 - _smoothstep_f(58.0, 148.0, dz_tun)
+		var mtn_ridge_var: float = 0.88 + 0.24 * _mtn_fbm(x * 0.022 + 3.1, z * 0.022 - 7.4, 3)
+		var headwall_rock: float = (13.5 * back_t + 20.0 * deep_rise_t + 10.5 * side_t) * cliff_env * mtn_ridge_var
 		if headwall_rock > peak_h:
 			peak_h = headwall_rock
-		# Ensure the blasted granite rock cut behind & flanking the portal reads as dark fractured tiger_rock!
-		var cut_rock: float = maxf(back_t, side_t) * cliff_env * (1.0 - _smoothstep_f(32.0, 95.0, pos_sd))
+		var cut_rock: float = maxf(back_t, side_t) * (1.0 - _smoothstep_f(14.0, 34.0, dz_tun)) * (1.0 - _smoothstep_f(12.0, 42.0, pos_sd))
 		cliff = maxf(cliff, clampf(cut_rock * 1.15, 0.0, 1.0))
 
 	var h: float = peak_h * (1.0 - tunnel_mouth_clear)
+	var base_y: float = GRADE_Y - 0.65 if tunnel_mouth_clear > 0.05 else GRADE_Y - 0.05
 	return {
-		"y": GRADE_Y - 0.05 + h,
+		"y": base_y + h,
 		"gully": gully * (1.0 - tunnel_mouth_clear),
 		"cliff": cliff * (1.0 - tunnel_mouth_clear),
 	}
@@ -315,15 +320,15 @@ func _build_perimeter_samples(n_ew: int, n_ns: int, n_corner: int, include_tunne
 	for i: int in range(n_corner):
 		var a: float = lerpf(PI * 0.5, PI, float(i) / float(n_corner))
 		perimeter_pts.append({"base": Vector2(VALLEY_CENTER.x - ix, VALLEY_CENTER.y + iz), "n": Vector2(cos(a), sin(a))})
-	# 5. West straight edge (z: +iz -> -iz, normal = -X) with fine 3m Z-clustering around ТОННЕЛЬ №4
+	# 5. West straight edge (z: +iz -> -iz, normal = -X) with fine Z-clustering around ТОННЕЛЬ №4 rock cut
 	var west_z_vals: Array[float] = []
 	for i: int in range(n_ew):
 		var zw_c: float = lerpf(iz, -iz, float(i) / float(n_ew)) + VALLEY_CENTER.y
-		if (not include_tunnel_detail) or absf(zw_c - TUNNEL_POS.z) > 22.0:
+		if (not include_tunnel_detail) or absf(zw_c - TUNNEL_POS.z) > 40.0:
 			west_z_vals.append(zw_c)
 	if include_tunnel_detail:
 		var tun_z_local: PackedFloat32Array = PackedFloat32Array([
-			-90.0, -96.0, -101.0, -104.5, -108.0, -112.0, -116.0, -119.5, -123.0, -128.0, -134.0
+			-72.0, -80.0, -88.0, -94.0, -99.0, -103.0, -107.5, -112.0, -116.5, -121.0, -125.0, -130.0, -136.0, -144.0, -152.0
 		])
 		for tz: float in tun_z_local:
 			west_z_vals.append(tz)
@@ -352,7 +357,7 @@ func _build_mountain_ring_mesh() -> void:
 
 	# Dense radial rings capturing clean tunnel rock cut + broad smooth Ural/Siberian massif slopes
 	var sd_rings: PackedFloat32Array = PackedFloat32Array([
-		-26.0, -7.0, -1.5, 0.0, 2.5, 6.0, 12.0, 21.0, 32.0, 46.0, 62.0, 82.0,
+		-26.0, -14.0, -9.0, -5.0, -1.5, 0.0, 3.0, 7.0, 13.0, 17.5, 22.0, 26.5, 32.0, 46.0, 62.0, 82.0,
 		104.0, 128.0, 154.0, 182.0, 212.0, 244.0, 278.0, 314.0, 352.0, 392.0,
 		434.0, 478.0, 524.0, 574.0, 628.0, 686.0, 748.0, 815.0
 	])

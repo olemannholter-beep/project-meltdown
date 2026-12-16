@@ -46,6 +46,7 @@
   - Doors, hinged covers, switches, dials, and stamps must never snap instantaneously; animate them with smooth `Tween` curves or damped mechanical interpolation.
 - **ZERO Untextured Greyboxes & Flush Backing-Plate Grounding:**
   - Never drop bare `BoxMesh` / `CylinderMesh` greyboxes as finished props.
+  - **100% Poly Haven API PBR & High-Detail Organic/Sculpted CAD Mandate:** Never use plain solid-color `_make_std()` materials for visible world geometry, props, vehicles, or architecture—always bind Poly Haven API `nor_gl` + `arm` ORM textures (using object-space UVs on moving vehicles/props so textures never swim), and never ship simple boxy primitive assemblies where sculpted/organic Blender 5.3 CAD belongs.
   - Zero floating objects, zero Z-fighting, zero wall clipping. Every gauge, switch, plaque, and bracket must sit flush against its mounting surface with an explicit backing plate or flange. `Label3D` text must **NEVER** float in mid-air—always mount text onto physical stamped metal plates or recessed CRT bezels.
 - **Sector 84 Fixed Hex Palette & Typography:**
   - Bakelite Black: `#141414`
@@ -61,8 +62,8 @@
 - **Jolt Analytical Collision Proxy Law:**
   - Never call `create_trimesh_collision()` at runtime on high-poly CAD meshes. Use cached, shared analytical `BoxShape3D`, `CylinderShape3D`, or `SphereShape3D` proxy shapes.
 - **Autonomous Visual Self-Play Verification (`-- --qa-smoke`) & Zero-Leak Headless Lint Gate:**
-  - After any visual, shader, UI, or interaction change, launch live Vulkan/Forward+ QA (NEVER `--headless` for visual checks):
-    `godot --path . --no-focus --windowed --resolution 1920x1080 -- --qa-smoke`
+  - After any visual, shader, UI, or interaction change, launch live Vulkan/Forward+ QA off-screen (NEVER `--headless` for visual checks, and ALWAYS pass `--position 10000,10000` so live QA windows do not cover the user's desktop):
+    `godot --path . --no-focus --windowed --position 10000,10000 --resolution 1920x1080 -- --qa-smoke`
   - Keep `Input.MOUSE_MODE_VISIBLE` whenever `--qa-smoke` is passed so the OS cursor is never trapped.
   - Inspect EVERY captured `.png` in `res://.qa_shots/`, verifying zero bloom blowouts, zero overflowing `Label3D`, zero greybox bugs, `>= 60 FPS` at native 4K, and zero script/shader errors.
   - **Headless Zero-Leak Lint Gate:** `godot --path . --headless --quit <scene>` MUST exit `0` with **zero untyped warnings, zero ObjectDB leaks, zero leaked resources, and zero orphan StringNames** (gate runtime audio playback against headless/`Dummy` drivers, stop/clear audio players & disconnect `SignalBus` signals in `_exit_tree()`, and guard `@tool` scripts with `Engine.is_editor_hint()` so editor previews never load runtime SFX or mutate `AudioServer` buses).
@@ -87,6 +88,8 @@
    - Never leave wide empty staging floors. Ground every station/room with braided power cables routed cleanly *lengthwise* through bolted rubber cable ramps, authentic 1984 wall props (`ПОЖАРНЫЙ ЩИТ` fire boards, Bakelite `ДИСПЕТЧЕР` intercoms, alpha-scissored circular analog clocks), hazard signs, rags/clipboards/thermoses, and subtle kinetic life (physically synchronized rotating beacon reflector scoops + sweep beams, calibrated shaded water drips + puddle ripples—never glaring unshaded splash quads—low sump mist, backlit volumetric steam plumes, and synchronized flickering micro-lights for electrical arcs).
 5. **Native 4K `>= 60.0 FPS` Forward+ Performance Budget:**
    - Never stack redundant heavy GI/post passes (`SSIL` + `SDFGI` + `SSAO` + `SSR` + `VolumetricFog` all active at once at 4K). Prefer dual `ReflectionProbe`s + `SSAO` + `SSR` + `VolumetricFog` + ACES glow, restrict real-time shadow-casting lights to hero/midground pools, disable volumetric fog injection on distant rim lights, distance-fade decals, and early-skip expensive puddle/ripple ALU on dry concrete pixels.
+6. **Canonical Room Overhaul Benchmark (Floor 1 Lobby, Floor 3 Server Room & Floor 2 Control Room A):**
+   - Every architectural overhaul MUST match or exceed the density and mood established in Floor 1 Lobby (`7718619`), Floor 3 K.O.M.R.A.D.-84 Server Room (`a85e6d8`), and Floor 2 Control Room A (`a85e6d8`): custom Blender 5.3 CLI architectural shells + organic lived-in props (plants, seating, jackets, draped cables, utility carts), mandatory Poly Haven API CC0 PBR materials (`nor_gl` + `arm` ORM via `tools/polyhaven_forge_mcp/server.py`), tri-tone chiaroscuro lighting holding `>= 60.0 FPS` at 4K, dedicated 8-shot 4K visual + automated Jolt QA verification, and realistic external/Meshy assets (never procedural primitives) for organic humans or animals.
 
 ---
 

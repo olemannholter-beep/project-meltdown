@@ -12,6 +12,10 @@ const HEAVY_SLOTS: int = 1
 const INTERACT_RANGE_M: float = 4.2
 const THROW_HOLD_THRESHOLD_SEC: float = 0.24
 const THROW_FULL_CHARGE_SEC: float = 1.15
+const POUR_RATE_LPS: float = 3.2
+const PATH_POUR_GLUG_LOOP: String = "res://assets/audio/vehicles/fuel_pour_glug_loop.wav"
+const PATH_JERRYCAN_SLOSH_1: String = "res://assets/audio/vehicles/jerrycan_slosh_v01.wav"
+const PATH_JERRYCAN_SLOSH_2: String = "res://assets/audio/vehicles/jerrycan_slosh_v02.wav"
 
 var belt_container: InventoryContainer = null
 var satchel_container: InventoryContainer = null
@@ -36,6 +40,14 @@ var _satchel_open: bool = false
 var _vehicle_stowed: bool = false
 var _sfx_player: AudioStreamPlayer = null
 var _ui_click_wav: AudioStreamWAV = null
+var _pour_glug_player: AudioStreamPlayer3D = null
+var _pour_glug_stream: AudioStream = null
+var _slosh_streams: Array[AudioStream] = []
+var _pour_particles: GPUParticles3D = null
+var _pour_blend: float = 0.0
+var _is_pouring_now: bool = false
+var _fuel_hold_active: bool = false
+var _fuel_hold_via_lmb: bool = false
 
 
 func _exit_tree() -> void:
@@ -59,6 +71,19 @@ func _exit_tree() -> void:
 		_sfx_player.stream = null
 	_sfx_player = null
 	_ui_click_wav = null
+	if is_instance_valid(_pour_glug_player):
+		_pour_glug_player.stop()
+		_pour_glug_player.stream = null
+	_pour_glug_player = null
+	_pour_glug_stream = null
+	_slosh_streams.clear()
+	if is_instance_valid(_pour_particles):
+		_pour_particles.emitting = false
+		_pour_particles.process_material = null
+		_pour_particles.draw_pass_1 = null
+	_pour_particles = null
+	_fuel_hold_active = false
+	_is_pouring_now = false
 	_disconnect_container_signals(belt_container)
 	_disconnect_container_signals(satchel_container)
 	_disconnect_container_signals(heavy_container)
@@ -138,6 +163,53 @@ func _build_viewmodel() -> void:
 	_viewmodel_pivot.visible = false
 	cam.add_child(_viewmodel_pivot)
 
+	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless":
+		_pour_particles = GPUParticles3D.new()
+		_pour_particles.name = "JerrycanPourDroplets"
+		_pour_particles.position = Vector3(-0.02, 0.14, -0.18)
+		_pour_particles.amount = 16
+		_pour_particles.lifetime = 0.42
+		_pour_particles.emitting = false
+		_pour_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+		pm.direction = Vector3(0.0, -1.0, -0.35)
+		pm.spread = 10.0
+		pm.initial_velocity_min = 1.2
+		pm.initial_velocity_max = 1.9
+		pm.gravity = Vector3(0.0, -9.8, 0.0)
+		pm.scale_min = 0.012
+		pm.scale_max = 0.022
+		pm.color = Color(0.86, 0.54, 0.12, 0.85)
+		_pour_particles.process_material = pm
+		var drop_mesh: SphereMesh = SphereMesh.new()
+		drop_mesh.radius = 0.012
+		drop_mesh.height = 0.026
+		drop_mesh.radial_segments = 6
+		drop_mesh.rings = 4
+		var drop_mat: StandardMaterial3D = StandardMaterial3D.new()
+		drop_mat.albedo_color = Color("#d88a18")
+		drop_mat.roughness = 0.15
+		drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		drop_mat.albedo_color.a = 0.86
+		drop_mesh.material = drop_mat
+		_pour_particles.draw_pass_1 = drop_mesh
+		_viewmodel_pivot.add_child(_pour_particles)
+
+	if not Engine.is_editor_hint() and DisplayServer.get_name() != "headless" and AudioServer.get_driver_name() != "Dummy":
+		_pour_glug_player = AudioStreamPlayer3D.new()
+		_pour_glug_player.name = "JerrycanPourGlugAudio"
+		_pour_glug_player.position = Vector3(0.0, 0.05, -0.16)
+		_pour_glug_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+		_pour_glug_player.unit_size = 2.0
+		_pour_glug_player.max_distance = 14.0
+		_pour_glug_player.volume_db = -5.5
+		if ResourceLoader.exists(PATH_POUR_GLUG_LOOP):
+			_pour_glug_stream = load(PATH_POUR_GLUG_LOOP) as AudioStream
+			if _pour_glug_stream is AudioStreamWAV:
+				(_pour_glug_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_pour_glug_player.stream = _pour_glug_stream
+		_viewmodel_pivot.add_child(_pour_glug_player)
+
 
 func _setup_sfx() -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
@@ -149,6 +221,11 @@ func _setup_sfx() -> void:
 	_sfx_player.volume_db = -8.0
 	add_child(_sfx_player)
 	_ui_click_wav = _synth_click_wav()
+	for sp: String in [PATH_JERRYCAN_SLOSH_1, PATH_JERRYCAN_SLOSH_2]:
+		if ResourceLoader.exists(sp):
+			var st: AudioStream = load(sp) as AudioStream
+			if st != null:
+				_slosh_streams.append(st)
 
 
 func _synth_click_wav() -> AudioStreamWAV:
@@ -212,6 +289,8 @@ func _refresh_viewmodel() -> void:
 	if vis_root != null:
 		vis_root.scale = held.viewmodel_scale
 		_viewmodel_pivot.add_child(vis_root)
+	if held.id == "soviet_jerrycan_20l":
+		InventoryItemVisuals.update_jerrycan_visual_fuel(_vm_visual_dict, get_held_jerrycan_liters())
 	_viewmodel_pivot.position = held.viewmodel_pos
 	_viewmodel_pivot.rotation_degrees = held.viewmodel_rot_deg
 	_viewmodel_pivot.visible = true
@@ -231,6 +310,8 @@ func set_vehicle_stowed(stowed: bool) -> void:
 	_vehicle_stowed = stowed
 	_q_held = false
 	_q_hold_sec = 0.0
+	_fuel_hold_active = false
+	_is_pouring_now = false
 	if stowed and _satchel_open:
 		set_satchel_open(false)
 	_refresh_viewmodel()
@@ -289,6 +370,38 @@ func get_active_held_item() -> InventoryItemData:
 	return null
 
 
+func get_active_held_state() -> Dictionary:
+	var sl: InventorySlot = get_active_held_slot()
+	if sl != null and not sl.is_empty():
+		return sl.item_state.duplicate(true)
+	return {}
+
+
+func get_held_jerrycan_liters() -> float:
+	var sl: InventorySlot = get_active_held_slot()
+	if sl == null or sl.is_empty() or sl.item.id != "soviet_jerrycan_20l":
+		return -1.0
+	return clampf(float(sl.item_state.get("fuel_liters", 12.0)), 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+
+
+func set_held_jerrycan_liters(liters: float) -> void:
+	var sl: InventorySlot = get_active_held_slot()
+	if sl == null or sl.is_empty() or sl.item.id != "soviet_jerrycan_20l":
+		return
+	var clamped: float = clampf(liters, 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+	sl.item_state["fuel_liters"] = clamped
+	InventoryItemVisuals.update_jerrycan_visual_fuel(_vm_visual_dict, clamped)
+	SignalBus.jerrycan_fuel_changed.emit(clamped, GameState.JERRYCAN_FUEL_CAPACITY_L)
+
+
+func qa_get_held_jerrycan_liters() -> float:
+	return get_held_jerrycan_liters()
+
+
+func qa_set_held_jerrycan_liters(liters: float) -> void:
+	set_held_jerrycan_liters(liters)
+
+
 func has_item(item_id: String, qty: int = 1) -> bool:
 	var count: int = 0
 	if heavy_container != null:
@@ -331,24 +444,30 @@ func cycle_belt_slot(step: int) -> bool:
 	return select_belt_slot(active_belt_slot + step)
 
 
-func try_pickup_item(item: InventoryItemData, qty: int = 1) -> int:
+func try_pickup_item(item: InventoryItemData, qty: int = 1, p_state: Dictionary = {}) -> int:
 	if item == null or qty <= 0:
 		return qty
+
+	var eff_state: Dictionary = p_state.duplicate(true)
+	if item.id == "soviet_jerrycan_20l" and not eff_state.has("fuel_liters"):
+		eff_state["fuel_liters"] = 12.0
 
 	if item.is_heavy():
 		if heavy_container == null or not heavy_container.is_slot_empty(0):
 			return qty
-		var rem_h: int = heavy_container.add_item_prefer_slot(item, 1, 0)
+		var rem_h: int = heavy_container.add_item_with_state(item, 1, eff_state, 0)
 		if rem_h == 0:
 			_play_equip_raise_tween()
 			_play_click_sfx(0.85)
+			if item.id == "soviet_jerrycan_20l" and float(eff_state.get("fuel_liters", 0.0)) > 0.5:
+				_play_slosh_sfx()
 		return qty - (1 - rem_h)
 
 	var was_empty_hand: bool = (get_active_held_item() == null)
 	var remaining: int = qty
 	if belt_container != null:
 		var prev_slot_empty: bool = belt_container.is_slot_empty(active_belt_slot)
-		remaining = belt_container.add_item_prefer_slot(item, remaining, active_belt_slot)
+		remaining = belt_container.add_item_with_state(item, remaining, eff_state, active_belt_slot)
 		if was_empty_hand and prev_slot_empty and not belt_container.is_slot_empty(active_belt_slot):
 			_play_equip_raise_tween()
 		elif was_empty_hand and remaining < qty:
@@ -359,7 +478,7 @@ func try_pickup_item(item: InventoryItemData, qty: int = 1) -> int:
 				_sync_all_state()
 
 	if remaining > 0 and satchel_container != null:
-		remaining = satchel_container.add_item(item, remaining)
+		remaining = satchel_container.add_item_with_state(item, remaining, eff_state)
 
 	if remaining < qty:
 		_play_click_sfx(1.18)
@@ -369,7 +488,7 @@ func try_pickup_item(item: InventoryItemData, qty: int = 1) -> int:
 func try_pickup_world_item(wi: WorldItem3D) -> bool:
 	if not is_instance_valid(wi) or wi.item_data == null:
 		return false
-	var leftover: int = try_pickup_item(wi.item_data, wi.quantity)
+	var leftover: int = try_pickup_item(wi.item_data, wi.quantity, wi.item_state)
 	if leftover >= wi.quantity:
 		_play_click_sfx(0.65)
 		return false
@@ -398,6 +517,7 @@ func drop_active_item(
 	origin_override: Vector3 = Vector3.INF,
 	dir_override: Vector3 = Vector3.ZERO
 ) -> WorldItem3D:
+	var held_state: Dictionary = get_active_held_state()
 	var item_ref: InventoryItemData = consume_active_held_one()
 	if item_ref == null:
 		return null
@@ -415,7 +535,7 @@ func drop_active_item(
 		else:
 			spawn_pos = _compute_gentle_drop_pos(cam.global_position, aim_dir, item_ref)
 
-	var wi: WorldItem3D = spawn_world_item(item_ref.id, 1, spawn_pos, Vector3(0.0, _player.rotation_degrees.y if _player != null else 0.0, 0.0))
+	var wi: WorldItem3D = spawn_world_item(item_ref.id, 1, spawn_pos, Vector3(0.0, _player.rotation_degrees.y if _player != null else 0.0, 0.0), held_state)
 	if wi == null:
 		return null
 
@@ -439,6 +559,7 @@ func drop_slot_item(container: InventoryContainer, slot_idx: int) -> WorldItem3D
 	if sl == null or sl.is_empty():
 		return null
 	var item_ref: InventoryItemData = sl.item
+	var slot_state: Dictionary = sl.item_state.duplicate(true)
 	if container.remove_at(slot_idx, 1) <= 0:
 		return null
 	var cam: Camera3D = _player.get_camera() if _player != null else null
@@ -447,7 +568,7 @@ func drop_slot_item(container: InventoryContainer, slot_idx: int) -> WorldItem3D
 	if cam != null:
 		aim_dir = -cam.global_transform.basis.z.normalized()
 		spawn_pos = _compute_gentle_drop_pos(cam.global_position, aim_dir, item_ref)
-	var wi: WorldItem3D = spawn_world_item(item_ref.id, 1, spawn_pos, Vector3(0.0, _player.rotation_degrees.y if _player != null else 0.0, 0.0))
+	var wi: WorldItem3D = spawn_world_item(item_ref.id, 1, spawn_pos, Vector3(0.0, _player.rotation_degrees.y if _player != null else 0.0, 0.0), slot_state)
 	if wi != null:
 		wi.linear_velocity = Vector3(aim_dir.x * 1.1, 0.35, aim_dir.z * 1.1)
 		_play_click_sfx(0.92)
@@ -476,7 +597,8 @@ func spawn_world_item(
 	item_id: String,
 	qty: int,
 	world_pos: Vector3,
-	world_rot_deg: Vector3 = Vector3.ZERO
+	world_rot_deg: Vector3 = Vector3.ZERO,
+	p_state: Dictionary = {}
 ) -> WorldItem3D:
 	var item_data: InventoryItemData = InventoryItemRegistry.get_item(item_id)
 	if item_data == null:
@@ -489,7 +611,7 @@ func spawn_world_item(
 	parent_node.add_child(wi)
 	wi.global_position = world_pos
 	wi.rotation_degrees = world_rot_deg
-	wi.configure(item_data, qty)
+	wi.configure(item_data, qty, p_state)
 	return wi
 
 
@@ -499,6 +621,38 @@ func _process(delta: float) -> void:
 
 	if _q_held and not _vehicle_stowed and not _satchel_open:
 		_q_hold_sec += delta
+
+	_is_pouring_now = false
+	if _fuel_hold_active and not _vehicle_stowed and not _satchel_open and (_player == null or _player.is_controls_enabled()):
+		var still_held: bool = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) if _fuel_hold_via_lmb else Input.is_action_pressed("interact")
+		if not still_held:
+			_fuel_hold_active = false
+		else:
+			var cam_h: Camera3D = get_viewport().get_camera_3d()
+			if cam_h != null:
+				var scr: Vector2 = get_viewport().get_visible_rect().size * 0.5
+				if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
+					scr = get_viewport().get_mouse_position()
+				var rf: Vector3 = cam_h.project_ray_origin(scr)
+				var rt: Vector3 = rf + cam_h.project_ray_normal(scr) * INTERACT_RANGE_M
+				var hold_res: Dictionary = _step_fuel_hold_ray(delta, rf, rt)
+				_is_pouring_now = bool(hold_res.get("pouring", false))
+	else:
+		_fuel_hold_active = false
+
+	_pour_blend = move_toward(_pour_blend, 1.0 if _is_pouring_now else 0.0, delta * (5.5 if _is_pouring_now else 6.5))
+	_update_viewmodel_transform(delta)
+
+
+func _update_viewmodel_transform(delta: float) -> void:
+	if is_instance_valid(_pour_particles):
+		_pour_particles.emitting = _is_pouring_now and _pour_blend > 0.35
+	if is_instance_valid(_pour_glug_player):
+		if _is_pouring_now and _pour_glug_stream != null:
+			if not _pour_glug_player.playing:
+				_pour_glug_player.play()
+		elif _pour_glug_player.playing:
+			_pour_glug_player.stop()
 
 	if _viewmodel_pivot != null and _viewmodel_pivot.visible:
 		var held: InventoryItemData = get_active_held_item()
@@ -510,12 +664,13 @@ func _process(delta: float) -> void:
 			if _q_held and _q_hold_sec > 0.10:
 				charge_t = clampf((_q_hold_sec - 0.10) / (THROW_FULL_CHARGE_SEC - 0.10), 0.0, 1.0)
 			var sway: Vector3 = Vector3(
-				sin(_bob_t * 6.5) * bob_amp * 0.6 + charge_t * 0.035,
-				absf(cos(_bob_t * 6.5)) * bob_amp + sin(_bob_t * 1.8) * 0.002 + _vm_equip_offset_y + charge_t * 0.055,
-				charge_t * 0.11
+				sin(_bob_t * 6.5) * bob_amp * 0.6 + charge_t * 0.035 - _pour_blend * 0.04,
+				absf(cos(_bob_t * 6.5)) * bob_amp + sin(_bob_t * 1.8) * 0.002 + _vm_equip_offset_y + charge_t * 0.055 + _pour_blend * 0.07,
+				charge_t * 0.11 - _pour_blend * 0.04
 			)
+			var pour_rot: Vector3 = Vector3(-40.0, 52.0, 12.0) * _pour_blend
 			_viewmodel_pivot.position = held.viewmodel_pos + sway
-			_viewmodel_pivot.rotation_degrees = held.viewmodel_rot_deg + Vector3(charge_t * 18.0, charge_t * -8.0, 0.0)
+			_viewmodel_pivot.rotation_degrees = held.viewmodel_rot_deg + Vector3(charge_t * 18.0, charge_t * -8.0, 0.0) + pour_rot
 
 
 func _input(event: InputEvent) -> void:
@@ -583,6 +738,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				var scr_lmb: Vector2 = get_viewport().get_visible_rect().size * 0.5
+				if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
+					scr_lmb = mb.position
+				if _try_interact_at_screen_pos(scr_lmb, true):
+					get_viewport().set_input_as_handled()
+					return
+			else:
+				if _fuel_hold_active and _fuel_hold_via_lmb:
+					_fuel_hold_active = false
+					_is_pouring_now = false
 		if mb.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				cycle_belt_slot(-1)
@@ -597,19 +764,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ray_screen_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
 		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
 			ray_screen_pos = get_viewport().get_mouse_position()
-		if _try_interact_at_screen_pos(ray_screen_pos):
+		if _try_interact_at_screen_pos(ray_screen_pos, false):
 			get_viewport().set_input_as_handled()
+	elif event.is_action_released("interact"):
+		if _fuel_hold_active and not _fuel_hold_via_lmb:
+			_fuel_hold_active = false
+			_is_pouring_now = false
 
 
-func _try_interact_at_screen_pos(screen_pos: Vector2) -> bool:
+func _try_interact_at_screen_pos(screen_pos: Vector2, is_lmb: bool = false) -> bool:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null:
 		return false
+	var ray_from: Vector3 = cam.project_ray_origin(screen_pos)
+	var ray_to: Vector3 = ray_from + cam.project_ray_normal(screen_pos) * INTERACT_RANGE_M
+	return _try_interact_at_ray(ray_from, ray_to, is_lmb)
+
+
+func _try_interact_at_ray(ray_from: Vector3, ray_to: Vector3, is_lmb: bool) -> bool:
 	var world: World3D = get_world_3d()
 	if world == null:
 		return false
-	var ray_from: Vector3 = cam.project_ray_origin(screen_pos)
-	var ray_to: Vector3 = ray_from + cam.project_ray_normal(screen_pos) * INTERACT_RANGE_M
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1) | (1 << 5))
 	if _player != null:
 		query.exclude = [_player.get_rid()]
@@ -621,9 +796,70 @@ func _try_interact_at_screen_pos(screen_pos: Vector2) -> bool:
 		return false
 
 	if col is WorldItem3D:
+		if is_lmb:
+			return false
 		return try_pickup_world_item(col as WorldItem3D)
 
 	var node: Node = col as Node
+	if node.has_meta("lada_fuel_cap") and node.has_meta("lada_vehicle"):
+		var lada_f: Lada2106Vehicle3D = node.get_meta("lada_vehicle") as Lada2106Vehicle3D
+		if lada_f == null:
+			return false
+		if get_held_jerrycan_liters() > 0.01:
+			if not lada_f.is_fuel_cap_open():
+				lada_f.set_fuel_cap_open(true)
+			_fuel_hold_active = true
+			_fuel_hold_via_lmb = is_lmb
+			return true
+		lada_f.toggle_fuel_cap()
+		return true
+
+	if node.has_meta("forklift_fuel_cap") and node.has_meta("forklift_vehicle"):
+		var fl_f: SovietForklift3D = node.get_meta("forklift_vehicle") as SovietForklift3D
+		if fl_f == null:
+			return false
+		if get_held_jerrycan_liters() > 0.01:
+			if not fl_f.is_fuel_cap_open():
+				fl_f.set_fuel_cap_open(true)
+			_fuel_hold_active = true
+			_fuel_hold_via_lmb = is_lmb
+			return true
+		fl_f.toggle_fuel_cap()
+		return true
+
+	if node.has_meta("fuel_pump_id") and node.has_meta("gas_station"):
+		_fuel_hold_active = true
+		_fuel_hold_via_lmb = is_lmb
+		return true
+
+	if node.has_meta("azs_pump_tray_idx") and node.has_meta("gas_station"):
+		var tray_idx: int = int(node.get_meta("azs_pump_tray_idx"))
+		var gs: SovietGasStation3D = node.get_meta("gas_station") as SovietGasStation3D
+		if gs == null:
+			return false
+		var held: InventoryItemData = get_active_held_item()
+		if held != null and held.id == "soviet_jerrycan_20l" and gs.get_tray_jerrycan(tray_idx).is_empty():
+			var st: Dictionary = get_active_held_state()
+			if gs.place_jerrycan_on_tray(tray_idx, held, st):
+				consume_active_held_one()
+				_play_click_sfx(0.92)
+				if float(st.get("fuel_liters", 0.0)) > 0.5:
+					_play_slosh_sfx()
+				return true
+			return false
+		if not gs.get_tray_jerrycan(tray_idx).is_empty() and heavy_container != null and heavy_container.is_slot_empty(0):
+			var taken: Dictionary = gs.take_jerrycan_from_tray(tray_idx)
+			var taken_item: InventoryItemData = taken.get("item") as InventoryItemData
+			var taken_state: Dictionary = taken.get("state", {}) as Dictionary
+			if taken_item != null and try_pickup_item(taken_item, 1, taken_state) == 0:
+				return true
+			if taken_item != null:
+				gs.place_jerrycan_on_tray(tray_idx, taken_item, taken_state)
+		return false
+
+	if is_lmb:
+		return false
+
 	if node.has_meta("lada_trunk_slot_idx") and node.has_meta("lada_vehicle"):
 		var slot_idx: int = int(node.get_meta("lada_trunk_slot_idx"))
 		var lada: Lada2106Vehicle3D = node.get_meta("lada_vehicle") as Lada2106Vehicle3D
@@ -642,6 +878,148 @@ func _try_interact_at_screen_pos(screen_pos: Vector2) -> bool:
 		var cid: String = str(node.get_meta("hv_fuse_circuit_id"))
 		return interact_switchgear_fuse(cid) != "ignored"
 	return false
+
+
+func _step_fuel_hold_ray(delta: float, ray_from: Vector3, ray_to: Vector3) -> Dictionary:
+	var out: Dictionary = {"pouring": false, "pumping": false, "liters_transferred": 0.0}
+	var world: World3D = get_world_3d()
+	if world == null or delta <= 0.0:
+		return out
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to, (1 << 0) | (1 << 1))
+	if _player != null:
+		query.exclude = [_player.get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return out
+	var node: Node = hit.get("collider") as Node
+	if node == null:
+		return out
+
+	if node.has_meta("lada_fuel_cap") and node.has_meta("lada_vehicle"):
+		var lada: Lada2106Vehicle3D = node.get_meta("lada_vehicle") as Lada2106Vehicle3D
+		var can_l: float = get_held_jerrycan_liters()
+		if lada != null and can_l > 0.001:
+			var room_l: float = lada.get_fuel_capacity() - lada.get_fuel_liters()
+			if room_l > 0.001:
+				if not lada.is_fuel_cap_open():
+					lada.set_fuel_cap_open(true)
+				var want_l: float = minf(POUR_RATE_LPS * delta, minf(can_l, room_l))
+				var added: float = lada.add_fuel(want_l)
+				if added > 0.0:
+					set_held_jerrycan_liters(can_l - added)
+					out["pouring"] = true
+					out["liters_transferred"] = added
+		return out
+
+	if node.has_meta("forklift_fuel_cap") and node.has_meta("forklift_vehicle"):
+		var fl: SovietForklift3D = node.get_meta("forklift_vehicle") as SovietForklift3D
+		var can_f: float = get_held_jerrycan_liters()
+		if fl != null and can_f > 0.001:
+			var room_f: float = fl.get_fuel_capacity() - fl.get_fuel_liters()
+			if room_f > 0.001:
+				if not fl.is_fuel_cap_open():
+					fl.set_fuel_cap_open(true)
+				var want_f: float = minf(POUR_RATE_LPS * delta, minf(can_f, room_f))
+				var added_f: float = fl.add_fuel(want_f)
+				if added_f > 0.0:
+					set_held_jerrycan_liters(can_f - added_f)
+					out["pouring"] = true
+					out["liters_transferred"] = added_f
+		return out
+
+	if node.has_meta("fuel_pump_id") and node.has_meta("gas_station"):
+		var pump_id: int = int(node.get_meta("fuel_pump_id"))
+		var gs: SovietGasStation3D = node.get_meta("gas_station") as SovietGasStation3D
+		if gs == null:
+			return out
+		var held_l: float = get_held_jerrycan_liters()
+		if held_l >= 0.0:
+			if held_l < GameState.JERRYCAN_FUEL_CAPACITY_L - 0.001:
+				var dispensed_h: float = gs.dispense_fuel(pump_id, delta, GameState.JERRYCAN_FUEL_CAPACITY_L - held_l)
+				if dispensed_h > 0.0:
+					set_held_jerrycan_liters(held_l + dispensed_h)
+					out["pumping"] = true
+					out["liters_transferred"] = dispensed_h
+			return out
+
+		var tray_entry: Dictionary = gs.get_tray_jerrycan(pump_id)
+		if not tray_entry.is_empty():
+			var tst: Dictionary = tray_entry.get("state", {}) as Dictionary
+			var tray_l: float = float(tst.get("fuel_liters", 0.0))
+			if tray_l < GameState.JERRYCAN_FUEL_CAPACITY_L - 0.001:
+				var dispensed_t: float = gs.dispense_fuel(pump_id, delta, GameState.JERRYCAN_FUEL_CAPACITY_L - tray_l)
+				if dispensed_t > 0.0:
+					gs.set_tray_jerrycan_liters(pump_id, tray_l + dispensed_t)
+					out["pumping"] = true
+					out["liters_transferred"] = dispensed_t
+				return out
+
+		var near_lada: Lada2106Vehicle3D = gs.find_nearby_lada(pump_id, 3.6)
+		if near_lada != null:
+			var lroom: float = near_lada.get_fuel_capacity() - near_lada.get_fuel_liters()
+			if lroom > 0.001:
+				if not near_lada.is_fuel_cap_open():
+					near_lada.set_fuel_cap_open(true)
+				var dispensed_l: float = gs.dispense_fuel(pump_id, delta, lroom)
+				if dispensed_l > 0.0:
+					near_lada.add_fuel(dispensed_l)
+					out["pumping"] = true
+					out["liters_transferred"] = dispensed_l
+		return out
+	return out
+
+
+func qa_interact_raycast_at_world(world_target: Vector3, hold_sec: float = 0.0, keep_pour_pose: bool = false) -> bool:
+	var cam: Camera3D = _player.get_camera() if _player != null else get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var ray_from: Vector3 = cam.global_position
+	var dir: Vector3 = (world_target - ray_from).normalized()
+	if dir.length_squared() < 0.001:
+		dir = -cam.global_transform.basis.z.normalized()
+	var ray_to: Vector3 = ray_from + dir * INTERACT_RANGE_M
+
+	if hold_sec <= 0.0:
+		return _try_interact_at_ray(ray_from, ray_to, false)
+
+	var started: bool = _try_interact_at_ray(ray_from, ray_to, false)
+	var tree: SceneTree = get_tree()
+	var dt: float = 1.0 / 60.0
+	var steps: int = maxi(int(ceil(hold_sec / dt)), 1)
+	var any_transferred: bool = false
+	for _i: int in range(steps):
+		var cur_from: Vector3 = cam.global_position
+		var cur_dir: Vector3 = (world_target - cur_from).normalized()
+		var cur_to: Vector3 = cur_from + cur_dir * INTERACT_RANGE_M
+		var step_res: Dictionary = _step_fuel_hold_ray(dt, cur_from, cur_to)
+		_is_pouring_now = bool(step_res.get("pouring", false))
+		_pour_blend = move_toward(_pour_blend, 1.0 if _is_pouring_now else 0.0, dt * 6.0)
+		_update_viewmodel_transform(dt)
+		if float(step_res.get("liters_transferred", 0.0)) > 0.0:
+			any_transferred = true
+		if tree != null:
+			await tree.physics_frame
+	if not keep_pour_pose:
+		_is_pouring_now = false
+		_pour_blend = 0.0
+		_update_viewmodel_transform(dt)
+	return started or any_transferred
+
+
+func qa_clear_pour_pose() -> void:
+	_is_pouring_now = false
+	_pour_blend = 0.0
+	_update_viewmodel_transform(1.0 / 60.0)
+
+
+func _play_slosh_sfx() -> void:
+	if _sfx_player == null or _slosh_streams.is_empty():
+		return
+	var st: AudioStream = _slosh_streams[randi() % _slosh_streams.size()]
+	if st != null:
+		_sfx_player.pitch_scale = randf_range(0.94, 1.06)
+		_sfx_player.stream = st
+		_sfx_player.play()
 
 
 # ==============================================================================

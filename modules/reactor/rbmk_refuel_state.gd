@@ -25,7 +25,18 @@ const HALL_Z_SHIFT: float = -18.0
 const CHANNEL_ID_HERO: String = "24-41"
 const FRESH_WELL_WORLD: Vector3 = Vector3(-4.25, 0.0, -64.00 + HALL_Z_SHIFT)
 const CHANNEL_24_41_WORLD: Vector3 = Vector3(2.25, 0.0, -50.75 + HALL_Z_SHIFT)
+const CHANNEL_22_41_WORLD: Vector3 = Vector3(1.75, 0.0, -50.75 + HALL_Z_SHIFT)
+const CHANNEL_24_39_WORLD: Vector3 = Vector3(2.25, 0.0, -51.25 + HALL_Z_SHIFT)
+const CHANNEL_20_37_WORLD: Vector3 = Vector3(1.25, 0.0, -51.75 + HALL_Z_SHIFT)
 const POOL_DROP_WORLD: Vector3 = Vector3(9.55, 0.0, -54.50 + HALL_Z_SHIFT)
+
+const HERO_CHANNEL_ORDER: Array[String] = ["24-41", "22-41", "24-39", "20-37"]
+const HERO_CHANNEL_WORLDS: Dictionary = {
+	"24-41": CHANNEL_24_41_WORLD,
+	"22-41": CHANNEL_22_41_WORLD,
+	"24-39": CHANNEL_24_39_WORLD,
+	"20-37": CHANNEL_20_37_WORLD,
+}
 
 const FRESH_ALIGN_TOLERANCE_M: float = 0.24
 const CORE_ALIGN_TOLERANCE_M: float = 0.16
@@ -49,6 +60,10 @@ signal interlock_fault(reason: String)
 signal radiation_pulse_changed(level: float, world_pos: Vector3)
 signal rod_in_cask_changed(in_cask: bool)
 signal rod_submerged_completed(channel_id: String)
+signal active_channel_changed(channel_id: String)
+signal fresh_stock_changed(available_count: int, capacity: int)
+signal cycle_reset(channel_id: String)
+signal state_reset()
 
 var active_channel_id: String = CHANNEL_ID_HERO
 var stage: Stage = Stage.PLUG_LOCKED
@@ -74,6 +89,15 @@ var pressure_equalized: bool = false
 var grapple_extracting: bool = false
 var drum_indexing: bool = false
 
+var fresh_well_has_stock: bool = true
+var fresh_well_stock_count: int = 1
+var fresh_well_capacity: int = 4
+var channel_status_map: Dictionary = {
+	"24-41": "DEPLETED",
+	"22-41": "DEPLETED",
+	"24-39": "DEPLETED",
+	"20-37": "DEPLETED",
+}
 var fresh_rod_in_cask: bool = false
 var fresh_rod_inserted: bool = false
 var rod_in_cask: bool = false  # Slot A: Spent rod inside shielded RZM cask
@@ -106,6 +130,15 @@ func reset_state() -> void:
 	grapple_extracting = false
 	drum_indexing = false
 
+	fresh_well_has_stock = true
+	fresh_well_stock_count = 1
+	fresh_well_capacity = 4
+	channel_status_map = {
+		"24-41": "DEPLETED",
+		"22-41": "DEPLETED",
+		"24-39": "DEPLETED",
+		"20-37": "DEPLETED",
+	}
 	fresh_rod_in_cask = false
 	fresh_rod_inserted = false
 	rod_in_cask = false
@@ -127,6 +160,54 @@ func reset_state() -> void:
 	rod_in_cask_changed.emit(rod_in_cask)
 	crane_pose_changed.emit(crane_world_x, crane_world_z, snout_seal, hoist_norm)
 	radiation_pulse_changed.emit(radiation_pulse_level, radiation_pulse_pos)
+	active_channel_changed.emit(active_channel_id)
+	fresh_stock_changed.emit(fresh_well_stock_count, fresh_well_capacity)
+	state_reset.emit()
+
+
+func begin_next_channel_cycle() -> void:
+	wrench_equipped = false
+	wrench_slotted = false
+	wrench_in_rack = true
+	bayonet_angle_deg = 0.0
+	plug_unlocked = false
+	plug_carried = false
+	plug_on_dolly = false
+	dolly_clear_of_channel = true
+	wrench_clear_of_channel = true
+	plug_removed = false
+	plug_reinstalled = false
+	plug_relocked = false
+
+	snout_seal = 0.0
+	hoist_norm = 0.0
+	seal_pressure_bar = 0.0
+	pressure_equalized = false
+	grapple_extracting = false
+	drum_indexing = false
+
+	fresh_rod_in_cask = false
+	fresh_rod_inserted = false
+	rod_in_cask = false
+	rod_submerged = false
+	radiation_pulse_level = 0.0
+	radiation_pulse_pos = get_active_core_world()
+
+	_set_stage_internal(Stage.PLUG_LOCKED)
+	wrench_equipped_changed.emit(wrench_equipped)
+	wrench_slotted_changed.emit(wrench_slotted)
+	bayonet_angle_changed.emit(bayonet_angle_deg)
+	plug_unlocked_changed.emit(plug_unlocked)
+	plug_carried_changed.emit(plug_carried)
+	plug_on_dolly_changed.emit(plug_on_dolly)
+	floor_clearance_changed.emit(dolly_clear_of_channel, wrench_clear_of_channel)
+	plug_removed_changed.emit(plug_removed)
+	seal_pressure_changed.emit(seal_pressure_bar, pressure_equalized)
+	cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
+	rod_in_cask_changed.emit(rod_in_cask)
+	crane_pose_changed.emit(crane_world_x, crane_world_z, snout_seal, hoist_norm)
+	radiation_pulse_changed.emit(radiation_pulse_level, radiation_pulse_pos)
+	cycle_reset.emit(active_channel_id)
 
 
 func get_fresh_delta() -> Vector2:
@@ -137,8 +218,63 @@ func get_fresh_distance_m() -> float:
 	return get_fresh_delta().length()
 
 
+func get_active_core_world() -> Vector3:
+	if HERO_CHANNEL_WORLDS.has(active_channel_id):
+		return HERO_CHANNEL_WORLDS[active_channel_id] as Vector3
+	return CHANNEL_24_41_WORLD
+
+
+func get_active_channel_world() -> Vector3:
+	return get_active_core_world()
+
+
+func get_channel_world(channel_id: String) -> Vector3:
+	if HERO_CHANNEL_WORLDS.has(channel_id):
+		return HERO_CHANNEL_WORLDS[channel_id] as Vector3
+	return CHANNEL_24_41_WORLD
+
+
+func set_active_channel(channel_id: String) -> bool:
+	if not HERO_CHANNEL_WORLDS.has(channel_id):
+		return false
+	if active_channel_id == channel_id:
+		return true
+	var current_done: bool = (
+		stage == Stage.REFUEL_CYCLE_COMPLETE
+		or (str(channel_status_map.get(active_channel_id, "DEPLETED")) == "REFUELED" and plug_reinstalled and plug_relocked and not wrench_slotted)
+	)
+	var should_reset_cycle: bool = (
+		current_done
+		and str(channel_status_map.get(channel_id, "DEPLETED")) != "REFUELED"
+	)
+	active_channel_id = channel_id
+	active_channel_changed.emit(active_channel_id)
+	if should_reset_cycle:
+		begin_next_channel_cycle()
+	else:
+		crane_pose_changed.emit(crane_world_x, crane_world_z, snout_seal, hoist_norm)
+	return true
+
+
+func get_completed_channel_count() -> int:
+	var cnt: int = 0
+	for ch_id: String in HERO_CHANNEL_ORDER:
+		if str(channel_status_map.get(ch_id, "DEPLETED")) == "REFUELED":
+			cnt += 1
+	return cnt
+
+
+func get_channel_status(channel_id: String) -> String:
+	if str(channel_status_map.get(channel_id, "")) == "REFUELED":
+		return "REFUELED"
+	if channel_id == active_channel_id:
+		return "ACTIVE"
+	return str(channel_status_map.get(channel_id, "DEPLETED"))
+
+
 func get_core_delta() -> Vector2:
-	return Vector2(crane_world_x - CHANNEL_24_41_WORLD.x, crane_world_z - CHANNEL_24_41_WORLD.z)
+	var cw: Vector3 = get_active_core_world()
+	return Vector2(crane_world_x - cw.x, crane_world_z - cw.z)
 
 
 func get_core_distance_m() -> float:
@@ -179,6 +315,7 @@ func is_channel_clear_for_crane() -> bool:
 func can_load_fresh_rod() -> bool:
 	return (
 		is_channel_clear_for_crane()
+		and fresh_well_has_stock
 		and is_aligned_to_fresh_well()
 		and snout_seal <= 0.05
 		and not fresh_rod_in_cask
@@ -287,7 +424,7 @@ func get_active_target_world() -> Vector3:
 		"pool":
 			return POOL_DROP_WORLD
 		_:
-			return CHANNEL_24_41_WORLD
+			return get_active_core_world()
 
 
 func set_wrench_equipped(equipped: bool) -> void:
@@ -337,7 +474,7 @@ func set_plug_unlocked(unlocked: bool) -> void:
 
 func set_plug_carried(carried: bool) -> void:
 	if carried and not plug_unlocked and not rod_submerged:
-		emit_interlock_fault("UNLOCK CH 24-41 PLUG FIRST")
+		emit_interlock_fault("UNLOCK CH %s PLUG FIRST" % active_channel_id)
 		return
 	if plug_carried != carried:
 		plug_carried = carried
@@ -362,7 +499,7 @@ func set_floor_clearance(dolly_clear: bool, wrench_clear: bool) -> void:
 
 func set_plug_removed(removed: bool) -> void:
 	if removed and not plug_unlocked:
-		emit_interlock_fault("UNLOCK CH 24-41 PLUG FIRST")
+		emit_interlock_fault("UNLOCK CH %s PLUG FIRST" % active_channel_id)
 		return
 	if plug_removed != removed:
 		plug_removed = removed
@@ -400,11 +537,11 @@ func set_snout_seal(seal: float) -> bool:
 	var clamped: float = clampf(seal, 0.0, 1.0)
 	if clamped > 0.05 and snout_seal <= 0.05 and not can_clamp_snout():
 		if not is_channel_clear_for_crane():
-			emit_interlock_fault("FAULT: CLEAR CH 24-41 FLOOR FIRST")
+			emit_interlock_fault("FAULT: CLEAR CH %s FLOOR FIRST" % active_channel_id)
 		elif not fresh_rod_in_cask:
 			emit_interlock_fault("FAULT: LOAD FRESH ROD AT [F] WELL FIRST")
 		elif not is_aligned_to_core():
-			emit_interlock_fault("FAULT: ALIGN OVER [C] CH 24-41 FIRST")
+			emit_interlock_fault("FAULT: ALIGN OVER [C] CH %s FIRST" % active_channel_id)
 		else:
 			emit_interlock_fault("FAULT: INTERLOCK BLOCKED")
 		return false
@@ -455,6 +592,34 @@ func set_drum_indexing(active: bool) -> void:
 	_recompute_stage()
 
 
+func set_fresh_well_has_stock(has_stock: bool) -> void:
+	if fresh_well_has_stock != has_stock:
+		fresh_well_has_stock = has_stock
+		if not has_stock and fresh_well_stock_count > 0:
+			fresh_well_stock_count = 0
+		elif has_stock and fresh_well_stock_count <= 0:
+			fresh_well_stock_count = 1
+		fresh_stock_changed.emit(fresh_well_stock_count, fresh_well_capacity)
+		cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
+
+
+func set_fresh_well_stock(available_count: int, capacity: int) -> void:
+	var clamped_cap: int = maxi(capacity, 1)
+	var clamped_cnt: int = clampi(available_count, 0, clamped_cap)
+	var has_now: bool = clamped_cnt > 0
+	var changed: bool = (
+		fresh_well_stock_count != clamped_cnt
+		or fresh_well_capacity != clamped_cap
+		or fresh_well_has_stock != has_now
+	)
+	fresh_well_stock_count = clamped_cnt
+	fresh_well_capacity = clamped_cap
+	fresh_well_has_stock = has_now
+	if changed:
+		fresh_stock_changed.emit(fresh_well_stock_count, fresh_well_capacity)
+		cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
+
+
 func set_fresh_rod_in_cask(in_cask: bool) -> void:
 	if fresh_rod_in_cask != in_cask:
 		fresh_rod_in_cask = in_cask
@@ -466,9 +631,11 @@ func set_fresh_rod_in_cask(in_cask: bool) -> void:
 func set_fresh_rod_inserted(inserted: bool) -> void:
 	if fresh_rod_inserted != inserted:
 		fresh_rod_inserted = inserted
-		if inserted and fresh_rod_in_cask:
-			fresh_rod_in_cask = false
-			cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
+		if inserted:
+			channel_status_map[active_channel_id] = "REFUELED"
+			if fresh_rod_in_cask:
+				fresh_rod_in_cask = false
+				cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
 		crane_pose_changed.emit(crane_world_x, crane_world_z, snout_seal, hoist_norm)
 	_recompute_stage()
 
@@ -485,6 +652,7 @@ func set_rod_submerged(submerged: bool) -> void:
 	if rod_submerged != submerged:
 		rod_submerged = submerged
 		if rod_submerged:
+			channel_status_map[active_channel_id] = "REFUELED"
 			rod_in_cask = false
 			rod_in_cask_changed.emit(false)
 			cask_slots_changed.emit(rod_in_cask, fresh_rod_in_cask)
@@ -556,20 +724,21 @@ func _set_stage_internal(new_stage: Stage) -> void:
 
 
 func get_stage_label_english() -> String:
+	var ch: String = active_channel_id
 	match stage:
 		Stage.PLUG_LOCKED:
 			if plug_carried:
 				return "PLACE PLUG ON DOLLY"
 			if plug_on_dolly and not dolly_clear_of_channel:
-				return "ROLL DOLLY CLEAR OF CH 24-41"
+				return "ROLL DOLLY CLEAR OF CH %s" % ch
 			if plug_unlocked and (wrench_slotted or not wrench_clear_of_channel):
 				return "MOVE T-BAR WRENCH CLEAR"
 			if plug_unlocked:
-				return "ROLL DOLLY & LIFT CH 24-41 PLUG"
+				return "ROLL DOLLY & LIFT CH %s PLUG" % ch
 			if wrench_slotted:
 				return "TURN WRENCH 90 DEG TO UNLOCK"
 			if wrench_equipped:
-				return "SLOT WRENCH INTO CH 24-41"
+				return "SLOT WRENCH INTO CH %s" % ch
 			return "TAKE T-BAR WRENCH FROM RACK"
 		Stage.FLOOR_READY:
 			if grapple_extracting:
@@ -579,8 +748,8 @@ func get_stage_label_english() -> String:
 			return "DRIVE TO [F] FRESH WELL & LOAD FRESH"
 		Stage.FRESH_LOADED:
 			if is_aligned_to_core():
-				return "PRESS [▼ CLAMP & SEAL] ON CH 24-41"
-			return "DRIVE TO [C] CH 24-41 & CLAMP"
+				return "PRESS [▼ CLAMP & SEAL] ON CH %s" % ch
+			return "DRIVE TO [C] CH %s & CLAMP" % ch
 		Stage.CORE_SEALED_EQUALIZING:
 			return "EQUALIZING PRESSURE (0 -> 70 BAR)..."
 		Stage.CORE_READY_EXTRACT:
@@ -603,17 +772,17 @@ func get_stage_label_english() -> String:
 			return "DRIVE TO [P] POOL & DROP SPENT"
 		Stage.CLOSEUP_REINSTALL_PLUG:
 			if plug_carried:
-				return "PLACE PLUG INTO CH 24-41 SOCKET"
-			return "RE-INSTALL CH 24-41 SHIELD PLUG"
+				return "PLACE PLUG INTO CH %s SOCKET" % ch
+			return "RE-INSTALL CH %s SHIELD PLUG" % ch
 		Stage.CLOSEUP_RELOCK_PLUG:
 			if wrench_slotted:
 				return "TWIST WRENCH 90 -> 0 DEG TO LOCK"
 			if wrench_equipped:
-				return "SLOT WRENCH IN CH 24-41 (90 -> 0)"
-			return "TAKE WRENCH TO LOCK CH 24-41"
+				return "SLOT WRENCH IN CH %s (90 -> 0)" % ch
+			return "TAKE WRENCH TO LOCK CH %s" % ch
 		Stage.CLOSEUP_STOW_WRENCH:
 			if wrench_slotted:
-				return "PULL WRENCH FROM CH 24-41"
+				return "PULL WRENCH FROM CH %s" % ch
 			return "RETURN T-BAR WRENCH UPRIGHT TO RACK"
 		Stage.REFUEL_CYCLE_COMPLETE:
 			return "REFUELING COMPLETE"
@@ -621,25 +790,26 @@ func get_stage_label_english() -> String:
 
 
 func get_stage_label_cyrillic() -> String:
+	var ch: String = active_channel_id
 	match stage:
 		Stage.PLUG_LOCKED:
-			return "ПОДГОТОВКА ТК 24-41"
+			return "ПОДГОТОВКА ТК %s" % ch
 		Stage.FLOOR_READY:
 			return "ЗАГРУЗКА СВЕЖЕЙ ТВС [F]"
 		Stage.FRESH_LOADED:
-			return "НАВЕДЕНИЕ РЗМ НА ТК 24-41"
+			return "НАВЕДЕНИЕ РЗМ НА ТК %s" % ch
 		Stage.CORE_SEALED_EQUALIZING:
 			return "НАДДУВ КАМЕРЫ 0 -> 70 БАР"
 		Stage.CORE_READY_EXTRACT:
-			return "ИЗВЛЕЧЕНИЕ ОЯТ ИЗ ТК 24-41"
+			return "ИЗВЛЕЧЕНИЕ ОЯТ ИЗ ТК %s" % ch
 		Stage.SPENT_EXTRACTED:
-			return "ЗАГРУЗКА СВЕЖЕЙ ТВС В ТК 24-41"
+			return "ЗАГРУЗКА СВЕЖЕЙ ТВС В ТК %s" % ch
 		Stage.FRESH_INSERTED:
 			return "СБРОС ДАВЛЕНИЯ И РАССТЫКОВКА"
 		Stage.POOL_TRANSIT:
 			return "ПЕРЕГОН В БАССЕЙН ВЫДЕРЖКИ [P]"
 		Stage.CLOSEUP_REINSTALL_PLUG:
-			return "УСТАНОВКА ПРОБКИ ТК 24-41"
+			return "УСТАНОВКА ПРОБКИ ТК %s" % ch
 		Stage.CLOSEUP_RELOCK_PLUG:
 			return "ЗАПИРАНИЕ ПРОБКИ (90 -> 0)"
 		Stage.CLOSEUP_STOW_WRENCH:

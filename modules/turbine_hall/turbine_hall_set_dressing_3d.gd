@@ -45,6 +45,17 @@ const PATH_CRANE_PENDANT_GLB: String = "res://assets/models/shared/soviet_crane_
 const PATH_WALL_HOSE_GLB: String = "res://assets/models/shared/soviet_wall_coiled_hose.glb"
 const PATH_ANALOG_CLOCK_GLB: String = "res://assets/models/shared/soviet_analog_wall_clock.glb"
 const PATH_HATCH_KIT_GLB: String = "res://assets/models/shared/soviet_inspection_hatch_kit.glb"
+const PATH_WEST_PUMP_SKID_GLB: String = "res://assets/models/turbine_hall/th_west_condensate_pump_skid.glb"
+const PATH_FOREMAN_DESK_GLB: String = "res://assets/models/turbine_hall/th_shift_foreman_booth_desk.glb"
+const PATH_TARP_PALLET_GLB: String = "res://assets/models/turbine_hall/th_draped_tarp_maintenance_pallet.glb"
+const PATH_DRAPED_CHAIR_GLB: String = "res://assets/models/server_room/komrad_draped_operator_jacket_chair.glb"
+const PATH_RUBBER_PLANT_GLB: String = "res://assets/models/server_room/komrad_organic_rubber_plant.glb"
+const PATH_HESSIAN_TARP_MAT: String = "res://assets/materials/polyhaven/hessian_230/hessian_230.tres"
+const PATH_OAK_VENEER_MAT: String = "res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01.tres"
+const PATH_CONCRETE_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
+const PATH_BROWN_LEATHER_MAT: String = "res://assets/materials/polyhaven/brown_leather/brown_leather.tres"
+const PATH_PARK_DIRT_MAT: String = "res://assets/materials/polyhaven/park_dirt/park_dirt.tres"
+const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
 
 const HALL_HALF_W: float = 12.0
 const HALL_Z_NORTH: float = -30.0
@@ -68,6 +79,18 @@ var _mat_porcelain_white: StandardMaterial3D
 var _mat_forged_steel: Material
 var _mat_wood_cradle: StandardMaterial3D
 var _mat_oil_slick: StandardMaterial3D
+var _mat_hessian_tarp: Material
+var _mat_oak_veneer: Material
+var _mat_concrete_plinth: Material
+var _mat_brown_leather: Material
+var _mat_park_dirt: Material
+var _mat_plant_foliage: Material
+var _mat_aged_paper: StandardMaterial3D
+var _mat_bakelite_cad: StandardMaterial3D
+var _mat_cream_enamel: StandardMaterial3D
+var _mat_aluminum_trim: StandardMaterial3D
+var _mat_pit_concrete: StandardMaterial3D
+var _mat_armored_cable: StandardMaterial3D
 
 var _cyrillic_font: SystemFont
 var _kremlin_font: Font
@@ -88,6 +111,18 @@ func _exit_tree() -> void:
 			qm.emission_texture = null
 	_owned_quad_mats.clear()
 	_procedural_textures.clear()
+	_mat_hessian_tarp = null
+	_mat_oak_veneer = null
+	_mat_concrete_plinth = null
+	_mat_brown_leather = null
+	_mat_park_dirt = null
+	_mat_plant_foliage = null
+	_mat_aged_paper = null
+	_mat_bakelite_cad = null
+	_mat_cream_enamel = null
+	_mat_aluminum_trim = null
+	_mat_pit_concrete = null
+	_mat_armored_cable = null
 	Sector84MeshBatcher.cleanup_batches(self)
 
 
@@ -110,7 +145,8 @@ func _ready() -> void:
 	_flush_batched_hex_bolts()
 
 	var empty_excl: Array[Node] = []
-	Sector84MeshBatcher.batch_static_primitives(self, empty_excl, 16.0)
+	Sector84MeshBatcher.batch_static_primitives(self, empty_excl, 32.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, empty_excl, 32.0)
 	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
@@ -363,6 +399,77 @@ func _init_materials() -> void:
 	_mat_oil_slick.roughness = 0.08
 	_mat_oil_slick.metallic = 0.12
 
+	_mat_hessian_tarp = load(PATH_HESSIAN_TARP_MAT) as Material
+	_mat_oak_veneer = load(PATH_OAK_VENEER_MAT) as Material
+	var raw_plinth: Material = load(PATH_CONCRETE_PLINTH_MAT) as Material
+	if raw_plinth is ShaderMaterial:
+		var m_plinth: ShaderMaterial = (raw_plinth as ShaderMaterial).duplicate() as ShaderMaterial
+		m_plinth.set_shader_parameter("concrete_tint", Color(0.145, 0.155, 0.152, 1.0))
+		m_plinth.set_shader_parameter("dry_roughness", 0.88)
+		m_plinth.set_shader_parameter("oil_roughness", 0.56)
+		m_plinth.set_shader_parameter("base_grime_strength", 0.74)
+		m_plinth.set_shader_parameter("top_oil_strength", 0.0)
+		m_plinth.set_shader_parameter("streak_strength", 0.55)
+		_mat_concrete_plinth = m_plinth
+	else:
+		_mat_concrete_plinth = raw_plinth
+
+	if ResourceLoader.exists(PATH_BROWN_LEATHER_MAT):
+		var raw_lth: Material = load(PATH_BROWN_LEATHER_MAT) as Material
+		if raw_lth is StandardMaterial3D:
+			var lth: StandardMaterial3D = (raw_lth as StandardMaterial3D).duplicate() as StandardMaterial3D
+			lth.albedo_color = Color("#63402c")
+			lth.roughness = 0.64
+			lth.uv1_triplanar = true
+			lth.uv1_world_triplanar = true
+			lth.uv1_scale = Vector3(1.6, 1.6, 1.6)
+			_mat_brown_leather = lth
+		else:
+			_mat_brown_leather = raw_lth
+	if ResourceLoader.exists(PATH_PARK_DIRT_MAT):
+		_mat_park_dirt = load(PATH_PARK_DIRT_MAT) as Material
+	if ResourceLoader.exists(PATH_LEAF_SHADER):
+		var lsh: Shader = load(PATH_LEAF_SHADER) as Shader
+		if lsh != null:
+			var lmat: ShaderMaterial = ShaderMaterial.new()
+			lmat.shader = lsh
+			_mat_plant_foliage = lmat
+	_mat_aged_paper = StandardMaterial3D.new()
+	_mat_aged_paper.albedo_color = Color("#9b9177")
+	_mat_aged_paper.roughness = 0.92
+	_mat_aged_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_owned_quad_mats.append(_mat_aged_paper)
+
+	_mat_bakelite_cad = StandardMaterial3D.new()
+	_mat_bakelite_cad.albedo_color = Color("#141515")
+	_mat_bakelite_cad.roughness = 0.34
+	_mat_bakelite_cad.metallic = 0.08
+	_owned_quad_mats.append(_mat_bakelite_cad)
+
+	_mat_cream_enamel = StandardMaterial3D.new()
+	_mat_cream_enamel.albedo_color = Color("#c8c0a8")
+	_mat_cream_enamel.roughness = 0.56
+	_mat_cream_enamel.metallic = 0.08
+	_owned_quad_mats.append(_mat_cream_enamel)
+
+	_mat_aluminum_trim = StandardMaterial3D.new()
+	_mat_aluminum_trim.albedo_color = Color("#adb5ba")
+	_mat_aluminum_trim.metallic = 0.88
+	_mat_aluminum_trim.roughness = 0.30
+	_owned_quad_mats.append(_mat_aluminum_trim)
+
+	_mat_pit_concrete = StandardMaterial3D.new()
+	_mat_pit_concrete.albedo_color = Color("#121514")
+	_mat_pit_concrete.roughness = 0.68
+	_mat_pit_concrete.metallic = 0.04
+	_owned_quad_mats.append(_mat_pit_concrete)
+
+	_mat_armored_cable = StandardMaterial3D.new()
+	_mat_armored_cable.albedo_color = Color("#1d2123")
+	_mat_armored_cable.roughness = 0.44
+	_mat_armored_cable.metallic = 0.06
+	_owned_quad_mats.append(_mat_armored_cable)
+
 
 func _setup_collision_root() -> void:
 	_collision_body = StaticBody3D.new()
@@ -558,25 +665,13 @@ func _build_north_safety_banner_and_lamps() -> void:
 	# Three CAD Caged Gooseneck Sign Lamps spanning the full North Wall Banner (X = -3.15, 0.0, +3.15)
 	var banner_lamp_scene: PackedScene = load(PATH_BANNER_LAMP_GLB) as PackedScene
 	var lamp_xs: Array[float] = [-3.15, 0.0, 3.15]
+	var banner_lamp_xforms: Array[Transform3D] = []
 	for lamp_idx: int in range(lamp_xs.size()):
 		var lx: float = lamp_xs[lamp_idx]
 		var lamp_root: Node3D = Node3D.new()
 		lamp_root.name = "BannerGooseneckLamp_%d" % lamp_idx
 		root.add_child(lamp_root)
-
-		if banner_lamp_scene != null:
-			var bl_inst: Node3D = banner_lamp_scene.instantiate() as Node3D
-			bl_inst.name = "SovietBannerGooseneckLampGLB"
-			bl_inst.position = Vector3(lx, 8.65, -30.00)
-			lamp_root.add_child(bl_inst)
-			_apply_cad_material_slots(bl_inst, {
-				"cast_iron": _mat_dark_iron,
-				"forged_steel": _mat_forged_steel,
-				"brass": _mat_brass,
-				"enamel_shade_green": _mat_lamp_shade_green,
-				"porcelain_white": _mat_porcelain_white,
-				"lamp_bulb": _mat_lamp_bulb,
-			})
+		banner_lamp_xforms.append(Transform3D(Basis.IDENTITY, Vector3(lx, 8.65, -30.00)))
 
 		# Warm downward SpotLight3D illuminating left, center & right spans of the crimson banner
 		var spot: SpotLight3D = SpotLight3D.new()
@@ -587,11 +682,22 @@ func _build_north_safety_banner_and_lamps() -> void:
 		spot.spot_range = 7.2
 		spot.spot_angle = 62.0
 		spot.spot_attenuation = 1.25
-		spot.light_volumetric_fog_energy = 1.0
+		spot.light_volumetric_fog_energy = 0.25
 		spot.light_specular = 0.55
 		spot.distance_fade_enabled = false
 		spot.look_at_from_position(Vector3(lx, 8.52, -29.02), Vector3(lx, SIGN_Y, SIGN_FRONT_Z), Vector3.UP)
 		lamp_root.add_child(spot)
+
+	if banner_lamp_scene != null:
+		_spawn_glb_multimesh_group(root, "BannerGooseneckLamps", banner_lamp_scene, banner_lamp_xforms, {
+			"cast_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"enamel_shade_green": _mat_lamp_shade_green,
+			"porcelain_white": _mat_porcelain_white,
+			"lamp_bulb": _mat_lamp_bulb,
+		})
+	_disable_shadows_recursive(root)
 
 	_add_box_proxy("NorthBannerProxy", Vector3(SIGN_W + 0.08, SIGN_H + 0.08, 0.24), Vector3(0.0, SIGN_Y, -29.88))
 
@@ -737,11 +843,6 @@ func _build_bridge_crane_festoon_and_pendant() -> void:
 	pendant.rotation_degrees = Vector3(0.0, 22.0, 0.0)
 	crane_dressing.add_child(pendant)
 
-	var pend_bakelite: StandardMaterial3D = StandardMaterial3D.new()
-	pend_bakelite.albedo_color = Color("#121212")
-	pend_bakelite.roughness = 0.36
-	pend_bakelite.metallic = 0.08
-	_owned_quad_mats.append(pend_bakelite)
 	var pend_jgrn: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#1e9c44"), Color("#24cc55"), 1.15, 1.0)
 	var pendant_scene: PackedScene = load(PATH_CRANE_PENDANT_GLB) as PackedScene
 	if pendant_scene != null:
@@ -750,7 +851,7 @@ func _build_bridge_crane_festoon_and_pendant() -> void:
 		pendant.add_child(pd_inst)
 		_apply_cad_material_slots(pd_inst, {
 			"alarm_red": _mat_alarm_red,
-			"bakelite": pend_bakelite,
+			"bakelite": _mat_bakelite_cad,
 			"brass": _mat_brass,
 			"cast_iron": _mat_dark_iron,
 			"chrome_bezel": _mat_forged_steel,
@@ -961,6 +1062,8 @@ func _build_grounded_maintenance_clutter() -> void:
 	_build_soviet_fire_station_board(clutter)
 	_build_intercom_clock_and_dosimeter(clutter)
 	_build_night_shift_human_traces(clutter)
+	_build_west_aisle_machinery_and_shift_booth(clutter)
+	_disable_shadows_recursive(clutter)
 
 
 func _build_oil_drums(parent: Node3D) -> void:
@@ -1042,16 +1145,6 @@ func _build_mechanics_cart(parent: Node3D) -> void:
 		var c_inst: Node3D = cart_scene.instantiate() as Node3D
 		c_inst.name = "MechanicsToolCartGLB"
 		cart.add_child(c_inst)
-		var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
-		mat_paper.albedo_color = Sector84Types.COLOR_TRACTOR_PAPER
-		mat_paper.roughness = 0.86
-		mat_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		_owned_quad_mats.append(mat_paper)
-		var mat_aluminum: StandardMaterial3D = StandardMaterial3D.new()
-		mat_aluminum.albedo_color = Color("#adb5ba")
-		mat_aluminum.metallic = 0.88
-		mat_aluminum.roughness = 0.30
-		_owned_quad_mats.append(mat_aluminum)
 		_apply_cad_material_slots(c_inst, {
 			"olive_enamel": _mat_soviet_olive,
 			"dark_iron": _mat_dark_iron,
@@ -1062,8 +1155,8 @@ func _build_mechanics_cart(parent: Node3D) -> void:
 			"porcelain_white": _mat_porcelain_white,
 			"rubber_black": _mat_rubber_black,
 			"wood_cradle": _mat_wood_cradle,
-			"paper_white": mat_paper,
-			"aluminum": mat_aluminum,
+			"paper_white": _mat_aged_paper,
+			"aluminum": _mat_aluminum_trim,
 			"alarm_red": _mat_alarm_red,
 		})
 
@@ -1261,15 +1354,15 @@ func _make_fire_board_panel_texture() -> ImageTexture:
 
 
 func _build_soviet_fire_station_board(parent: Node3D) -> void:
-	# Mounted flush on West face of East Concrete Pillar b_idx=1 (X = 10.94, Y = 1.94, Z = 19.0)
-	# Uses the new 128-Part Blender 5.3 CAD SovietFireStation3D (BasisU =2, battle-worn crimson PBR!)
+	# Mounted flush on West face of East Monumental Pilaster b_idx=1 (FrontFlutePillar at X=11.08, Z=19.0)
 	var board: SovietFireStation3D = SovietFireStation3D.new()
 	board.name = "SovietFireStationBoard"
-	board.position = Vector3(10.94, 1.94, 19.00)
+	board.position = Vector3(11.06, 1.94, 19.00)
 	parent.add_child(board)
+	_disable_shadows_recursive(board)
 	_bolt_count += board.get_bolt_instance_count()
 
-	_add_box_proxy("FireStationBoardProxy", Vector3(0.28, 1.08, 0.98), Vector3(10.84, 1.94, 19.00))
+	_add_box_proxy("FireStationBoardProxy", Vector3(0.28, 1.08, 0.98), Vector3(10.96, 1.94, 19.00))
 
 
 func _make_dp64_meter_texture() -> ImageTexture:
@@ -1422,24 +1515,6 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 	panel_root.position = Vector3(11.955, 0.0, 12.86)
 	parent.add_child(panel_root)
 
-	var mat_bakelite: StandardMaterial3D = StandardMaterial3D.new()
-	mat_bakelite.albedo_color = Color("#161717")
-	mat_bakelite.roughness = 0.28
-	mat_bakelite.metallic = 0.06
-	_owned_quad_mats.append(mat_bakelite)
-
-	var mat_cream: StandardMaterial3D = StandardMaterial3D.new()
-	mat_cream.albedo_color = Color("#c8c0a8")
-	mat_cream.roughness = 0.56
-	mat_cream.metallic = 0.08
-	_owned_quad_mats.append(mat_cream)
-
-	var mat_paper: StandardMaterial3D = StandardMaterial3D.new()
-	mat_paper.albedo_color = Color("#d9d0b4")
-	mat_paper.roughness = 0.88
-	mat_paper.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	_owned_quad_mats.append(mat_paper)
-
 	var mat_glass: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.22))
 	var mat_jewel_green: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#1e9c44"), Color("#24cc55"), 1.15, 1.0)
 	var mat_jewel_amber: StandardMaterial3D = _make_clearcoat_glass_mat(Color("#b87c14"), Color("#ffb000"), 1.10, 1.0)
@@ -1460,14 +1535,14 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 		ic.add_child(phone_inst)
 		_apply_cad_material_slots(phone_inst, {
 			"cast_iron": _mat_dark_iron,
-			"bakelite": mat_bakelite,
+			"bakelite": _mat_bakelite_cad,
 			"brass": _mat_brass,
 			"chrome": _mat_forged_steel,
 			"rubber_cord": _mat_rubber_black,
-			"enamel_cream": mat_cream,
+			"enamel_cream": _mat_cream_enamel,
 			"enamel_mug": _mat_drum_blue,
 			"wood_pencil": _mat_wood_cradle,
-			"paper_logbook": mat_paper,
+			"paper_logbook": _mat_aged_paper,
 		})
 
 	var ic_plate: MeshInstance3D = _add_mesh_box(ic, "IntercomNamePlate", Vector3(0.010, 0.052, 0.24), Vector3(-0.005, 0.255, 0.0), _mat_dark_iron)
@@ -1514,7 +1589,7 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 			"cast_iron": _mat_dark_iron,
 			"chrome_bezel": _mat_forged_steel,
 			"brass": _mat_brass,
-			"bakelite": mat_bakelite,
+			"bakelite": _mat_bakelite_cad,
 			"armored_cable": _mat_dark_iron,
 			"meter_dial": mat_dos_dial,
 			"glass_window": mat_glass,
@@ -1570,7 +1645,7 @@ func _build_intercom_clock_and_dosimeter(parent: Node3D) -> void:
 			"forged_steel": _mat_forged_steel,
 			"chrome_bezel": _mat_forged_steel,
 			"brass": _mat_brass,
-			"bakelite": mat_bakelite,
+			"bakelite": _mat_bakelite_cad,
 			"rubber_black": _mat_rubber_black,
 			"glass_window": mat_glass,
 			"clock_dial": mat_clock_face,
@@ -1655,25 +1730,15 @@ func _build_night_shift_human_traces(parent: Node3D) -> void:
 
 	const HW: float = 0.68
 	const PIT_D: float = 0.34
-	var mat_pit_wall: StandardMaterial3D = StandardMaterial3D.new()
-	mat_pit_wall.albedo_color = Color("#121514")
-	mat_pit_wall.roughness = 0.68
-	mat_pit_wall.metallic = 0.04
 
 	# Real 0.34m-deep dark concrete utility pit (4 concrete walls + oily sump floor BELOW Y=0!)
 	_add_mesh_box(hatch, "HatchPitFloor", Vector3(0.60, 0.04, 0.60), Vector3(0.0, -PIT_D, 0.0), _mat_oil_slick)
-	_add_mesh_box(hatch, "HatchPitWallN", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, -0.29), mat_pit_wall)
-	_add_mesh_box(hatch, "HatchPitWallS", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, 0.29), mat_pit_wall)
-	_add_mesh_box(hatch, "HatchPitWallW", Vector3(0.04, PIT_D, 0.56), Vector3(-0.29, -PIT_D * 0.5, 0.0), mat_pit_wall)
-	_add_mesh_box(hatch, "HatchPitWallE", Vector3(0.04, PIT_D, 0.56), Vector3(0.29, -PIT_D * 0.5, 0.0), mat_pit_wall)
+	_add_mesh_box(hatch, "HatchPitWallN", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, -0.29), _mat_pit_concrete)
+	_add_mesh_box(hatch, "HatchPitWallS", Vector3(0.60, PIT_D, 0.04), Vector3(0.0, -PIT_D * 0.5, 0.29), _mat_pit_concrete)
+	_add_mesh_box(hatch, "HatchPitWallW", Vector3(0.04, PIT_D, 0.56), Vector3(-0.29, -PIT_D * 0.5, 0.0), _mat_pit_concrete)
+	_add_mesh_box(hatch, "HatchPitWallE", Vector3(0.04, PIT_D, 0.56), Vector3(0.29, -PIT_D * 0.5, 0.0), _mat_pit_concrete)
 
-	var hatch_bakelite: StandardMaterial3D = StandardMaterial3D.new()
-	hatch_bakelite.albedo_color = Color("#121212")
-	hatch_bakelite.roughness = 0.36
-	hatch_bakelite.metallic = 0.08
-	_owned_quad_mats.append(hatch_bakelite)
 	var hatch_glass: StandardMaterial3D = _make_clearcoat_glass_mat(Color(0.74, 0.84, 0.80, 0.24))
-	_owned_quad_mats.append(hatch_glass)
 	var hatch_scene: PackedScene = load(PATH_HATCH_KIT_GLB) as PackedScene
 	if hatch_scene != null:
 		var hk_inst: Node3D = hatch_scene.instantiate() as Node3D
@@ -1681,7 +1746,7 @@ func _build_night_shift_human_traces(parent: Node3D) -> void:
 		hatch.add_child(hk_inst)
 		_apply_cad_material_slots(hk_inst, {
 			"alarm_red": _mat_alarm_red,
-			"bakelite": hatch_bakelite,
+			"bakelite": _mat_bakelite_cad,
 			"brass": _mat_brass,
 			"cast_iron": _mat_dark_iron,
 			"chrome_bezel": _mat_forged_steel,
@@ -1693,6 +1758,180 @@ func _build_night_shift_human_traces(parent: Node3D) -> void:
 		})
 
 	_add_box_proxy("InspectionHatchLidProxy", Vector3(0.70, 0.46, 0.70), Vector3(4.78, 0.23, 12.80))
+
+
+func _build_west_aisle_machinery_and_shift_booth(parent: Node3D) -> void:
+	var west: Node3D = Node3D.new()
+	west.name = "WestAisleMachineryAndBooth"
+	parent.add_child(west)
+
+	# 1. Twin 132-Part Blender 5.3 КЭН-84 Condensate & Oil-Cooler Pump Skids flanking West Aisle (MultiMesh batched)
+	var pump_scene: PackedScene = load(PATH_WEST_PUMP_SKID_GLB) as PackedScene
+	var pump_zs: Array[float] = [8.40, -9.40]
+	var pump_xforms: Array[Transform3D] = []
+	for pi: int in range(pump_zs.size()):
+		var pz: float = pump_zs[pi]
+		pump_xforms.append(Transform3D(Basis.IDENTITY, Vector3(-8.65, 0.0, pz)))
+		var skid_root: Node3D = Node3D.new()
+		skid_root.name = "WestCondensatePumpSkid_%d" % (pi + 1)
+		skid_root.position = Vector3(-8.65, 0.0, pz)
+		west.add_child(skid_root)
+		var skid_lbl: Label3D = Label3D.new()
+		skid_lbl.name = "PumpSkidPlateLabel"
+		skid_lbl.text = "КЭН-84 № %d" % (pi + 1)
+		skid_lbl.font = _get_cyrillic_font()
+		skid_lbl.font_size = 32
+		skid_lbl.pixel_size = 0.00095
+		skid_lbl.modulate = Color("#efe2c2")
+		skid_lbl.outline_size = 2
+		skid_lbl.outline_modulate = Color("#121413")
+		skid_lbl.shaded = true
+		skid_lbl.position = Vector3(0.885, 0.54, -0.72)
+		skid_lbl.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		skid_root.add_child(skid_lbl)
+		_add_box_proxy("WestPumpSkidProxy_%d" % (pi + 1), Vector3(2.04, 2.08, 4.30), Vector3(-8.65, 1.04, pz))
+	if pump_scene != null:
+		_spawn_glb_multimesh_group(west, "KEN84PumpSkids", pump_scene, pump_xforms, {
+			"th_sovietolive": _mat_soviet_olive,
+			"th_slatemachinery": _mat_drum_blue,
+			"th_castiron": _mat_dark_iron,
+			"th_forgedsteel": _mat_forged_steel,
+			"th_concreteplinth": _mat_concrete_plinth,
+			"th_brass": _mat_brass,
+			"th_copper": _mat_copper,
+			"th_alarmred": _mat_alarm_red,
+			"th_hazardyellow": _mat_hazard_yellow,
+		})
+
+	# 2. 100-Part Sculpted Pleated Canvas Tarpaulin Maintenance Pallet (hessian_230 CC0 PBR) + Gas Bottles
+	var pallet_root: Node3D = Node3D.new()
+	pallet_root.name = "DrapedTarpMaintenancePallet_W"
+	pallet_root.position = Vector3(-8.75, 0.0, 13.80)
+	pallet_root.rotation_degrees = Vector3(0.0, 14.0, 0.0)
+	west.add_child(pallet_root)
+	var pallet_scene: PackedScene = load(PATH_TARP_PALLET_GLB) as PackedScene
+	if pallet_scene != null:
+		var pal_inst: Node3D = pallet_scene.instantiate() as Node3D
+		pal_inst.name = "TarpPalletGLB"
+		pallet_root.add_child(pal_inst)
+		_apply_cad_material_slots(pal_inst, {
+			"th_canvastarp": _mat_hessian_tarp,
+			"th_woodpallet": _mat_wood_cradle,
+			"th_castiron": _mat_dark_iron,
+			"th_forgedsteel": _mat_forged_steel,
+			"th_rustedsteel": _mat_rusted_steel,
+			"th_sovietolive": _mat_soviet_olive,
+			"th_brass": _mat_brass,
+			"th_alarmred": _mat_alarm_red,
+			"th_cablerubber": _mat_rubber_black,
+		})
+		_disable_shadows_recursive(pal_inst)
+	_add_box_proxy("TarpMaintPalletProxy", Vector3(1.86, 1.66, 1.50), Vector3(-8.75, 0.83, 13.80), Vector3(0.0, 14.0, 0.0))
+
+	# 3. South-West Turbine Machinist Shift Desk (oak_veneer_01 PBR) + Draped Jacket Chair + Organic Rubber Plant
+	var desk_root: Node3D = Node3D.new()
+	desk_root.name = "ForemanShiftDesk_SW"
+	desk_root.position = Vector3(-9.10, 0.0, 18.15)
+	desk_root.rotation_degrees = Vector3(0.0, -112.0, 0.0)
+	west.add_child(desk_root)
+	var desk_scene: PackedScene = load(PATH_FOREMAN_DESK_GLB) as PackedScene
+	if desk_scene != null:
+		var d_inst: Node3D = desk_scene.instantiate() as Node3D
+		d_inst.name = "ForemanDeskGLB"
+		desk_root.add_child(d_inst)
+		_apply_cad_material_slots(d_inst, {
+			"th_woodoak": _mat_oak_veneer,
+			"th_woodpallet": _mat_wood_cradle,
+			"th_agedpaper": _mat_aged_paper,
+			"th_slatemachinery": _mat_drum_blue,
+			"th_sovietolive": _mat_soviet_olive,
+			"th_castiron": _mat_dark_iron,
+			"th_forgedsteel": _mat_forged_steel,
+			"th_brass": _mat_brass,
+			"th_alarmred": _mat_alarm_red,
+			"th_cablerubber": _mat_rubber_black,
+		})
+		_disable_shadows_recursive(d_inst)
+	_add_box_proxy("ForemanDeskProxy", Vector3(1.74, 0.82, 0.90), Vector3(-9.10, 0.41, 18.15), Vector3(0.0, -112.0, 0.0))
+
+	var chair_scene: PackedScene = load(PATH_DRAPED_CHAIR_GLB) as PackedScene
+	if chair_scene != null:
+		var ch_inst: Node3D = chair_scene.instantiate() as Node3D
+		ch_inst.name = "ForemanDrapedJacketChair_SW"
+		ch_inst.position = Vector3(-9.98, 0.0, 17.65)
+		ch_inst.rotation_degrees = Vector3(0.0, 68.0, 0.0)
+		west.add_child(ch_inst)
+		_apply_cad_material_slots(ch_inst, {
+			"vinyl_brown": _mat_brown_leather,
+			"enamel_olive": _mat_soviet_olive,
+			"cast_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"chrome_bezel": _mat_forged_steel,
+			"bakelite": _mat_rubber_black,
+			"brass": _mat_brass,
+			"aged_paper": _mat_aged_paper,
+		})
+		_disable_shadows_recursive(ch_inst)
+		_add_cyl_proxy("ForemanChairProxy", 0.36, 0.95, Vector3(-9.98, 0.475, 17.65))
+
+	var plant_scene: PackedScene = load(PATH_RUBBER_PLANT_GLB) as PackedScene
+	if plant_scene != null:
+		var pl_inst: Node3D = plant_scene.instantiate() as Node3D
+		pl_inst.name = "WestBoothOrganicRubberPlant"
+		pl_inst.position = Vector3(-9.55, 0.0, 19.65)
+		pl_inst.rotation_degrees = Vector3(0.0, 38.0, 0.0)
+		west.add_child(pl_inst)
+		_apply_cad_material_slots(pl_inst, {
+			"plant_foliage": _mat_plant_foliage,
+			"soil_dirt": _mat_park_dirt,
+			"ceramic_white": _mat_porcelain_white,
+			"cast_iron": _mat_dark_iron,
+			"brass": _mat_brass,
+		})
+		_disable_shadows_recursive(pl_inst)
+		_add_cyl_proxy("WestRubberPlantProxy", 0.32, 1.15, Vector3(-9.55, 0.575, 19.65))
+
+	# 3B. Grounded SW Corner Lube-Oil Drum w/ Pump (grounds SW corner behind Shift Booth!)
+	var sw_drum_scene: PackedScene = load(PATH_OIL_DRUM_PUMP_GLB) as PackedScene
+	if sw_drum_scene != null:
+		var swd: Node3D = Node3D.new()
+		swd.name = "SovietOilDrum_SW"
+		swd.position = Vector3(-10.85, 0.0, 22.85)
+		swd.rotation_degrees = Vector3(0.0, 42.0, 0.0)
+		west.add_child(swd)
+		var swd_inst: Node3D = sw_drum_scene.instantiate() as Node3D
+		swd_inst.name = "OilDrumSWGLB"
+		swd.add_child(swd_inst)
+		_apply_cad_material_slots(swd_inst, {
+			"drum_body": _mat_soviet_olive,
+			"dark_iron": _mat_dark_iron,
+			"forged_steel": _mat_forged_steel,
+			"brass": _mat_brass,
+			"rubber_black": _mat_rubber_black,
+		})
+		_disable_shadows_recursive(swd_inst)
+		_add_drum_stencil_label(swd, 0.44)
+		_add_cyl_proxy("OilDrumSWProxy", 0.30, 0.88, Vector3(-10.85, 0.44, 22.85))
+
+	# 4. Grounded Armored Feeder Cable & Rubber Ramp feeding straight from West Louver Cabinet (Z=17.05) to КЭН-84 #1!
+	var west_cable_pts: Array[Vector3] = [
+		Vector3(-11.75, 0.58, 17.05),
+		Vector3(-11.66, 0.020, 17.05),
+		Vector3(-10.45, 0.018, 16.65),
+		Vector3(-10.05, 0.018, 16.39),
+		Vector3(-9.15, 0.018, 15.80),
+		Vector3(-8.25, 0.018, 15.21),
+		Vector3(-8.00, 0.018, 12.10),
+		Vector3(-8.00, 0.018, 10.60),
+		Vector3(-8.00, 0.85, 10.05),
+	]
+	var wc_mi: MeshInstance3D = MeshInstance3D.new()
+	wc_mi.name = "WestSkidFeederPowerCable"
+	wc_mi.mesh = _build_swept_tube_mesh(west_cable_pts, 0.023, 10, false)
+	wc_mi.material_override = _mat_armored_cable
+	wc_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	west.add_child(wc_mi)
+	_build_rubber_cable_ramp(west, "RubberCableRamp_WestAisle", Vector3(-9.15, 0.0, 15.80), 33.2, 1.24)
 
 
 func _flush_batched_hex_bolts() -> void:
@@ -2040,3 +2279,76 @@ func _spawn_multimesh_cyls(
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 	return mmi
+
+
+func _spawn_glb_multimesh_group(
+	parent: Node3D,
+	base_name: String,
+	packed: PackedScene,
+	xforms: Array[Transform3D],
+	slot_map: Dictionary
+) -> void:
+	if packed == null or xforms.is_empty():
+		return
+	var proto: Node3D = packed.instantiate() as Node3D
+	if proto == null:
+		return
+	var stack: Array[Array] = [[proto, Transform3D.IDENTITY]]
+	var idx: int = 0
+	while not stack.is_empty():
+		var item: Array = stack.pop_back() as Array
+		var cur: Node = item[0] as Node
+		var xf_acc: Transform3D = item[1] as Transform3D
+		var cur_xf: Transform3D = xf_acc * (cur as Node3D).transform if (cur is Node3D and cur != proto) else xf_acc
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+				mmi.name = "%s_%s_MM_%d" % [base_name, mi.name, idx]
+				var mm: MultiMesh = MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				var surf_cnt: int = mi.mesh.get_surface_count()
+				if surf_cnt == 1:
+					var resolved: Material = mi.get_surface_override_material(0)
+					if resolved == null:
+						resolved = mi.mesh.surface_get_material(0)
+					var sname: String = resolved.resource_name.to_lower() if resolved != null else mi.name.to_lower()
+					for key_var: Variant in slot_map.keys():
+						var key: String = str(key_var).to_lower()
+						if sname == key or sname.contains(key):
+							resolved = slot_map[key_var] as Material
+							break
+					mm.mesh = mi.mesh
+					mmi.material_override = resolved
+				else:
+					var dup_mesh: Mesh = mi.mesh.duplicate() as Mesh
+					for si: int in range(surf_cnt):
+						var resolved_s: Material = mi.get_surface_override_material(si)
+						if resolved_s == null:
+							resolved_s = dup_mesh.surface_get_material(si)
+						var sname_s: String = resolved_s.resource_name.to_lower() if resolved_s != null else mi.name.to_lower()
+						for key_var: Variant in slot_map.keys():
+							var key: String = str(key_var).to_lower()
+							if sname_s == key or sname_s.contains(key):
+								dup_mesh.surface_set_material(si, slot_map[key_var] as Material)
+								break
+					mm.mesh = dup_mesh
+				mm.instance_count = xforms.size()
+				for xi: int in range(xforms.size()):
+					mm.set_instance_transform(xi, xforms[xi] * cur_xf)
+				mmi.multimesh = mm
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				parent.add_child(mmi)
+				idx += 1
+		for ch: Node in cur.get_children():
+			stack.append([ch, cur_xf])
+	proto.free()
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node == null:
+		return
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadows_recursive(ch)

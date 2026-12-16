@@ -10,13 +10,13 @@ const BUS_REACTOR_HALL: StringName = &"ReactorHallReverb"
 const BUS_REACTOR_MACHINERY: StringName = &"ReactorMachinery"
 const BUS_POOL_ACOUSTICS: StringName = &"PoolAcoustics"
 
-const PATH_BRIDGE_RUMBLE: String = "res://assets/audio/reactor/rzm_bridge_rumble_loop.wav"
+const PATH_BRIDGE_RUMBLE: String = "res://assets/audio/reactor/rzm_gantry_heavy_rumble_loop.wav"
 const PATH_TROLLEY_MOTOR: String = "res://assets/audio/reactor/rzm_trolley_motor_loop.wav"
 const PATH_WINCH_GROAN: String = "res://assets/audio/reactor/rzm_winch_groan_loop.wav"
 const PATH_SNOUT_DRIVE: String = "res://assets/audio/reactor/rzm_snout_drive_loop.wav"
 const PATH_ROD_CHANNEL_SLIDE: String = "res://assets/audio/reactor/rod_channel_slide_loop.wav"
 const PATH_PRESSURE_EQ_PUMP: String = "res://assets/audio/reactor/pressure_eq_pump_loop.wav"
-const PATH_SNOUT_HISS: String = "res://assets/audio/reactor/rzm_snout_pneumatic_hiss.wav"
+const PATH_SNOUT_HISS: String = "res://assets/audio/reactor/snout_70bar_seal_hiss.wav"
 const PATH_DOLLY_WHEELS_ROLL: String = "res://assets/audio/reactor/dolly_wheels_roll_loop.wav"
 const PATH_POOL_BOILING_WATER: String = "res://assets/audio/reactor/pool_boiling_water_loop.wav"
 const PATH_POOL_UNDERWATER_BUBBLES: String = "res://assets/audio/reactor/pool_underwater_bubbles_loop.wav"
@@ -66,10 +66,12 @@ const PATHS_ROD_SEAT_THUMP: Array[String] = [
 	"res://assets/audio/reactor/rod_seat_thump_v02.wav",
 ]
 const PATHS_DRUM_REVOLVE_GRIND: Array[String] = [
-	"res://assets/audio/reactor/drum_revolve_grind_v01.wav",
-	"res://assets/audio/reactor/drum_revolve_grind_v02.wav",
+	"res://assets/audio/reactor/drum_revolve_grind_v1.wav",
+	"res://assets/audio/reactor/drum_revolve_grind_v2.wav",
 ]
 const PATHS_SNOUT_CLAMP_SLAM: Array[String] = [
+	"res://assets/audio/reactor/snout_hydraulic_clamp_v1.wav",
+	"res://assets/audio/reactor/snout_hydraulic_clamp_v2.wav",
 	"res://assets/audio/reactor/snout_clamp_slam_v01.wav",
 	"res://assets/audio/reactor/snout_clamp_slam_v02.wav",
 ]
@@ -83,9 +85,9 @@ const PATHS_BOOTH_BUTTON: Array[String] = [
 	"res://assets/audio/reactor/booth_button_press_v03.wav",
 ]
 const PATHS_BOOTH_LEVER: Array[String] = [
-	"res://assets/audio/reactor/booth_lever_detent_v01.wav",
-	"res://assets/audio/reactor/booth_lever_detent_v02.wav",
-	"res://assets/audio/reactor/booth_lever_detent_v03.wav",
+	"res://assets/audio/reactor/spaker_lever_detent_v1.wav",
+	"res://assets/audio/reactor/spaker_lever_detent_v2.wav",
+	"res://assets/audio/reactor/spaker_lever_detent_v3.wav",
 ]
 const PATHS_BOOTH_BUZZ: Array[String] = [
 	"res://assets/audio/reactor/booth_interlock_buzz_v01.wav",
@@ -1060,15 +1062,16 @@ func _update_poisson_geiger(delta: float, listener_pos: Vector3) -> void:
 
 	var clicks_per_sec: float = 0.0
 
-	# 1. Open 24-41 core bore radiation proximity (extinguishes once fresh rod is seated)
+	# 1. Open active core bore radiation proximity (extinguishes once fresh rod is seated)
 	if _state.plug_removed and _state.snout_seal < 0.85 and not _state.fresh_rod_inserted and not _state.rod_submerged:
-		var d_core: float = listener_pos.distance_to(RBMKRefuelState.CHANNEL_24_41_WORLD)
+		var d_core: float = listener_pos.distance_to(_state.get_active_channel_world())
 		if d_core < 7.5:
 			var core_norm: float = 1.0 - (d_core / 7.5)
 			clicks_per_sec += 18.0 * (core_norm * core_norm)
 
 	# 2. Submerged rod in Spent Fuel Pool proximity (remains active near [P] Pool)
-	if _state.rod_submerged:
+	var has_pool_rods: bool = _state.rod_submerged or (is_instance_valid(_spent_fuel_rig) and _spent_fuel_rig.get_submerged_pool_rod_count() > 0)
+	if has_pool_rods:
 		var d_pool: float = listener_pos.distance_to(RBMKRefuelState.POOL_DROP_WORLD)
 		if d_pool < 7.0:
 			var pool_norm: float = 1.0 - (d_pool / 7.0)
@@ -1169,6 +1172,8 @@ func _on_pressure_equalizing_changed(active: bool) -> void:
 
 func _on_drum_index_clanked() -> void:
 	_play_contactor_clack(-2.0, 0.78)
+	var drum_pos: Vector3 = Vector3(_state.crane_world_x, 14.52, _state.crane_world_z) if _state != null else Vector3(0.0, 14.52, -74.5)
+	_play_op_event_sfx(&"drum_grind", _drum_grind_variants, -2.5, _rng.randf_range(0.92, 1.08), drum_pos)
 
 
 func _on_op_cycle_event(event_id: String, world_pos: Vector3) -> void:
@@ -1485,7 +1490,7 @@ func _get_dolly_world_pos() -> Vector3:
 			var dn: Node3D = _floor_prep.call("get_dolly_node") as Node3D
 			if is_instance_valid(dn):
 				return dn.global_position if dn.is_inside_tree() else dn.position
-	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(1.52, 0.0, -0.78)
+	return _get_channel_world_pos() + Vector3(1.52, -0.25, -0.78)
 
 
 func _get_floor_tool_world_pos() -> Vector3:
@@ -1495,4 +1500,6 @@ func _get_floor_tool_world_pos() -> Vector3:
 
 
 func _get_channel_world_pos() -> Vector3:
+	if _state != null:
+		return _state.get_active_channel_world() + Vector3(0.0, 0.25, 0.0)
 	return RBMKRefuelState.CHANNEL_24_41_WORLD + Vector3(0.0, 0.25, 0.0)

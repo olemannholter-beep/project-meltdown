@@ -25,9 +25,13 @@ var _audio_rig: RBMKRefuelAudioRig3D = null
 var _qa_runner: QARefuelSequenceRunner = null
 
 var _core_grapple_latched: bool = false
+var _fresh_station: Node3D = null
+var _fresh_consumed_for_cycle: bool = false
 
 
 func _exit_tree() -> void:
+	_disconnect_fresh_station_signals()
+	_disconnect_gantry_signals()
 	_disconnect_state_signals()
 	_disconnect_console_signals()
 	_clear_hall_radiation_sources()
@@ -38,6 +42,8 @@ func _exit_tree() -> void:
 	_gantry = null
 	_floor_prep = null
 	_state = null
+	_fresh_station = null
+	_fresh_consumed_for_cycle = false
 	_reactor_hall = null
 
 
@@ -64,6 +70,12 @@ func _disconnect_state_signals() -> void:
 		_state.radiation_pulse_changed.disconnect(_on_radiation_pulse_changed)
 	if _state.rod_submerged_completed.is_connected(_on_rod_submerged_completed):
 		_state.rod_submerged_completed.disconnect(_on_rod_submerged_completed)
+	if _state.active_channel_changed.is_connected(_on_active_channel_changed):
+		_state.active_channel_changed.disconnect(_on_active_channel_changed)
+	if _state.cycle_reset.is_connected(_on_cycle_reset):
+		_state.cycle_reset.disconnect(_on_cycle_reset)
+	if _state.state_reset.is_connected(_on_state_reset):
+		_state.state_reset.disconnect(_on_state_reset)
 
 
 func _clear_hall_radiation_sources() -> void:
@@ -72,7 +84,36 @@ func _clear_hall_radiation_sources() -> void:
 		_reactor_hall.clear_dynamic_radiation_source(RAD_SOURCE_EXTRACTION_PULSE)
 
 
+func _disconnect_fresh_station_signals() -> void:
+	if is_instance_valid(_fresh_station) and _fresh_station.has_signal("stock_changed"):
+		var cb: Callable = Callable(self, "_on_fresh_station_stock_changed")
+		if _fresh_station.is_connected("stock_changed", cb):
+			_fresh_station.disconnect("stock_changed", cb)
+
+
+func _disconnect_gantry_signals() -> void:
+	if is_instance_valid(_gantry) and _gantry.op_cycle_event.is_connected(_on_gantry_op_cycle_event):
+		_gantry.op_cycle_event.disconnect(_on_gantry_op_cycle_event)
+
+
+func _on_gantry_op_cycle_event(event_id: String, _world_pos: Vector3) -> void:
+	if event_id == "fresh_cask_seated" and not _fresh_consumed_for_cycle:
+		_fresh_consumed_for_cycle = true
+		if is_instance_valid(_fresh_station) and _fresh_station.has_method("consume_fresh_rod"):
+			_fresh_station.call("consume_fresh_rod")
+
+
+func _on_fresh_station_stock_changed(available_count: int, capacity: int) -> void:
+	if _state != null:
+		_state.set_fresh_well_stock(available_count, capacity)
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("set_fresh_fuel_stock"):
+		gs.call("set_fresh_fuel_stock", available_count, capacity)
+
+
 func setup(p_reactor_hall: ReactorHall3D) -> void:
+	_disconnect_fresh_station_signals()
+	_disconnect_gantry_signals()
 	_disconnect_state_signals()
 	_disconnect_console_signals()
 	_clear_hall_radiation_sources()
@@ -87,6 +128,7 @@ func setup(p_reactor_hall: ReactorHall3D) -> void:
 
 	_reactor_hall = p_reactor_hall
 	_core_grapple_latched = false
+	_fresh_consumed_for_cycle = false
 
 	_state = RBMKRefuelState.new()
 	_state.reset_state()
@@ -95,6 +137,9 @@ func setup(p_reactor_hall: ReactorHall3D) -> void:
 	_state.crane_pose_changed.connect(_on_crane_pose_changed)
 	_state.radiation_pulse_changed.connect(_on_radiation_pulse_changed)
 	_state.rod_submerged_completed.connect(_on_rod_submerged_completed)
+	_state.active_channel_changed.connect(_on_active_channel_changed)
+	_state.cycle_reset.connect(_on_cycle_reset)
+	_state.state_reset.connect(_on_state_reset)
 
 	var channel_24_41: ElenaChannelSocket3D = _reactor_hall.get_hero_channel(HERO_CHANNEL_ID) if _reactor_hall != null else null
 	var dolly_node: Node3D = _reactor_hall.get_dolly_node() if _reactor_hall != null else null
@@ -104,6 +149,23 @@ func setup(p_reactor_hall: ReactorHall3D) -> void:
 	var rzm_root: Node3D = _reactor_hall.get_rzm_root() if _reactor_hall != null else null
 	var pool_root: Node3D = _reactor_hall.get_pool_root() if _reactor_hall != null else null
 	var fresh_well_root: Node3D = _reactor_hall.get_fresh_well_root() if _reactor_hall != null else null
+	_fresh_station = fresh_well_root
+	if _fresh_station != null and _fresh_station.has_method("set_external_active_rod_managed"):
+		_fresh_station.call("set_external_active_rod_managed", true)
+	if _fresh_station != null and _fresh_station.has_method("get_available_rod_count") and _fresh_station.has_method("get_capacity"):
+		_state.set_fresh_well_stock(int(_fresh_station.call("get_available_rod_count")), int(_fresh_station.call("get_capacity")))
+	elif _fresh_station != null and _fresh_station.has_method("has_available_rod"):
+		_state.set_fresh_well_has_stock(bool(_fresh_station.call("has_available_rod")))
+	if _fresh_station != null and _fresh_station.has_signal("stock_changed"):
+		var cb_stock: Callable = Callable(self, "_on_fresh_station_stock_changed")
+		if not _fresh_station.is_connected("stock_changed", cb_stock):
+			_fresh_station.connect("stock_changed", cb_stock)
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if gs.has_method("reset_refuel_telemetry"):
+			gs.call("reset_refuel_telemetry")
+		if gs.has_method("set_fresh_fuel_stock"):
+			gs.call("set_fresh_fuel_stock", _state.fresh_well_stock_count, _state.fresh_well_capacity)
 	var wrench_rack_xf: Transform3D = _reactor_hall.get_wrench_rack_world_transform() if _reactor_hall != null else Transform3D.IDENTITY
 	var dolly_bay_xf: Transform3D = _reactor_hall.get_dolly_bay_world_transform() if _reactor_hall != null else Transform3D.IDENTITY
 	var rack_body: StaticBody3D = _reactor_hall.get_wrench_rack_body() if _reactor_hall != null else null
@@ -117,6 +179,8 @@ func setup(p_reactor_hall: ReactorHall3D) -> void:
 	_gantry.name = "RZMGantryKinematics3D"
 	add_child(_gantry)
 	_gantry.setup(_state, rzm_root, _reactor_hall)
+	if not _gantry.op_cycle_event.is_connected(_on_gantry_op_cycle_event):
+		_gantry.op_cycle_event.connect(_on_gantry_op_cycle_event)
 
 	_booth_console = RZMBoothConsole3D.new()
 	_booth_console.name = "RZMBoothConsole3D"
@@ -196,8 +260,41 @@ func _on_radiation_pulse_changed(_level: float, _pos: Vector3) -> void:
 	_sync_dynamic_radiation_sources()
 
 
-func _on_rod_submerged_completed(_channel_id: String) -> void:
+func _on_rod_submerged_completed(channel_id: String) -> void:
 	_core_grapple_latched = false
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("record_channel_refueled"):
+		gs.call("record_channel_refueled", channel_id)
+	_sync_channel_cherenkov_state()
+	_sync_dynamic_radiation_sources()
+
+
+func _on_active_channel_changed(channel_id: String) -> void:
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		gs.set("active_refuel_channel_id", channel_id)
+	_sync_channel_cherenkov_state()
+	_sync_dynamic_radiation_sources()
+
+
+func _on_cycle_reset(_channel_id: String) -> void:
+	_core_grapple_latched = false
+	_fresh_consumed_for_cycle = false
+	_sync_channel_cherenkov_state()
+	_sync_dynamic_radiation_sources()
+
+
+func _on_state_reset() -> void:
+	_core_grapple_latched = false
+	_fresh_consumed_for_cycle = false
+	if is_instance_valid(_fresh_station) and _fresh_station.has_method("qa_reset_starter_stock"):
+		_fresh_station.call("qa_reset_starter_stock")
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if gs.has_method("reset_refuel_telemetry"):
+			gs.call("reset_refuel_telemetry")
+		if _state != null and gs.has_method("set_fresh_fuel_stock"):
+			gs.call("set_fresh_fuel_stock", _state.fresh_well_stock_count, _state.fresh_well_capacity)
 	_sync_channel_cherenkov_state()
 	_sync_dynamic_radiation_sources()
 
@@ -212,14 +309,19 @@ func _evaluate_fsm_latches() -> void:
 			_state.set_rod_in_cask(true)
 	elif _state.rod_in_cask:
 		_core_grapple_latched = false
+	if not _state.fresh_rod_in_cask and not _state.fresh_rod_inserted and _state.stage == RBMKRefuelState.Stage.PLUG_LOCKED:
+		_fresh_consumed_for_cycle = false
 
 
 func _sync_channel_cherenkov_state() -> void:
 	if not is_instance_valid(_reactor_hall) or _state == null:
 		return
-	var ch_24_41: ElenaChannelSocket3D = _reactor_hall.get_hero_channel(HERO_CHANNEL_ID)
-	if ch_24_41 != null and ch_24_41.has_method("set_cherenkov_extinguished"):
-		ch_24_41.set_cherenkov_extinguished(_state.fresh_rod_inserted)
+	for ch_id: String in RBMKRefuelState.HERO_CHANNEL_ORDER:
+		var ch_sock: ElenaChannelSocket3D = _reactor_hall.get_hero_channel(ch_id)
+		if ch_sock != null and ch_sock.has_method("set_cherenkov_extinguished"):
+			var is_refueled: bool = str(_state.channel_status_map.get(ch_id, "DEPLETED")) == "REFUELED"
+			var extinguished: bool = is_refueled or (ch_id == _state.active_channel_id and (_state.fresh_rod_inserted or _state.rod_submerged))
+			ch_sock.set_cherenkov_extinguished(extinguished)
 
 
 func _sync_dynamic_radiation_sources() -> void:
@@ -229,7 +331,7 @@ func _sync_dynamic_radiation_sources() -> void:
 	if bore_exposed:
 		_reactor_hall.register_dynamic_radiation_source(
 			RAD_SOURCE_EXPOSED_CORE,
-			RBMKRefuelState.CHANNEL_24_41_WORLD,
+			_state.get_active_channel_world(),
 			0.92
 		)
 	else:

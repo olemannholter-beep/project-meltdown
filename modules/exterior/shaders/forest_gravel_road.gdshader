@@ -64,7 +64,7 @@ void fragment() {
 	float kpp_t = smoothstep(-210.0, -200.2, v_world_pos.x) * (1.0 - pad_mode);
 
 	// Lighter packed-snow center crown (UV.x ~ 0.50) + outer plowed shoulder berms framing the twin ruts
-	float pad_edge = max(abs(UV.x - 0.5), abs(UV.y - 0.5)) * 2.0;
+	float pad_edge = length(UV - vec2(0.5)) * 2.0;
 	float edge_dist = mix(abs(UV.x - 0.5) * 2.0, pad_edge, pad_mode);
 	float drift_jitter = (n_lo.g * 0.52 + n_lo.r * 0.28 + n_hi.g * 0.20 - 0.5) * 0.22;
 	float center_ridge = exp(-pow((UV.x - (0.50 + rut_wiggle * 0.85)) / 0.088, 2.0)) * (1.0 - pad_mode);
@@ -74,11 +74,8 @@ void fragment() {
 	float snow_mask = clamp(max(max(shoulder_berm_snow, center_snow), pad_snow_dust), 0.0, 0.90);
 
 	// Frozen glaze & meltwater puddles inside ruts (restrained on open gravel pads)
-	float puddle_mask = 0.0;
-	if (snow_mask < 0.60) {
-		float p_val = n_lo.g * 0.58 + n_hi.b * 0.42 + rut_mask * 0.34;
-		puddle_mask = smoothstep(0.60, 0.80, p_val) * (1.0 - snow_mask) * puddle_wetness * mix(1.0, 0.32, pad_mode);
-	}
+	float p_val = n_lo.g * 0.58 + n_hi.b * 0.42 + rut_mask * 0.34;
+	float puddle_mask = smoothstep(0.60, 0.80, p_val) * smoothstep(0.72, 0.28, snow_mask) * puddle_wetness * mix(1.0, 0.32, pad_mode);
 
 	// 37-deg rotated snow_02 matching TaigaSculptedSnowMesh seamlessly
 	mat2 rot37 = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));

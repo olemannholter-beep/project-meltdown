@@ -22,10 +22,13 @@ enum OpCycle {
 
 const CRANE_RAIL_Y: float = 10.60
 const DEFAULT_ORIGIN_Z: float = -56.50 + RBMKRefuelState.HALL_Z_SHIFT
-const WORLD_X_MIN: float = -7.20
-const WORLD_X_MAX: float = 9.80
-const WORLD_Z_MIN: float = -66.50 + RBMKRefuelState.HALL_Z_SHIFT
+const WORLD_X_MIN: float = -15.50
+const WORLD_X_MAX: float = 16.50
+const WORLD_Z_MIN: float = -119.50 + RBMKRefuelState.HALL_Z_SHIFT
 const WORLD_Z_MAX: float = -42.50 + RBMKRefuelState.HALL_Z_SHIFT
+const BOOTH_Z_MIN: float = -63.50 + RBMKRefuelState.HALL_Z_SHIFT
+const BOOTH_Z_MAX: float = -48.00 + RBMKRefuelState.HALL_Z_SHIFT
+const BOOTH_CLEAR_X_MIN: float = -7.50
 
 const BRIDGE_MAX_SPEED: float = 1.90
 const BRIDGE_ACCEL: float = 2.60
@@ -54,6 +57,7 @@ var _rzm_root: Node3D = null
 var _hall_root: Node3D = null
 var _bridge_assembly: Node3D = null
 var _trolley_assembly: Node3D = null
+var _cask_drum_assembly: Node3D = null
 var _snout_assembly: Node3D = null
 var _snout_hoist_mount: Marker3D = null
 var _bore_camera: Camera3D = null
@@ -107,6 +111,7 @@ var _op_cycle: OpCycle = OpCycle.NONE
 var _op_subphase: int = 0
 var _drum_index_timer: float = 0.0
 var _drum_angle_deg: float = 0.0
+var _drum_ratchet_step: int = 0
 
 
 func _exit_tree() -> void:
@@ -159,12 +164,35 @@ func _exit_tree() -> void:
 	_hall_root = null
 	_bridge_assembly = null
 	_trolley_assembly = null
+	_cask_drum_assembly = null
 	_snout_assembly = null
 
 
 func _disconnect_state() -> void:
-	if _state != null and _state.interlock_fault.is_connected(_on_interlock_fault):
+	if _state == null:
+		return
+	if _state.interlock_fault.is_connected(_on_interlock_fault):
 		_state.interlock_fault.disconnect(_on_interlock_fault)
+	if _state.cycle_reset.is_connected(_on_cycle_reset):
+		_state.cycle_reset.disconnect(_on_cycle_reset)
+	if _state.state_reset.is_connected(_on_state_reset):
+		_state.state_reset.disconnect(_on_state_reset)
+
+
+func _on_cycle_reset(_channel_id: String) -> void:
+	_op_cycle = OpCycle.NONE
+	_op_subphase = 0
+	_drum_index_timer = 0.0
+	_drum_angle_deg = 0.0
+	_drum_ratchet_step = 0
+	_venting_to_unclamp = false
+	_prev_eq_complete = false
+	_set_eq_active(false)
+	_apply_transforms()
+
+
+func _on_state_reset() -> void:
+	_on_cycle_reset("")
 
 
 func setup(p_state: RBMKRefuelState, p_rzm_root: Node3D, p_hall_root: Node3D = null) -> void:
@@ -175,16 +203,20 @@ func setup(p_state: RBMKRefuelState, p_rzm_root: Node3D, p_hall_root: Node3D = n
 
 	if _state != null:
 		_state.interlock_fault.connect(_on_interlock_fault)
+		_state.cycle_reset.connect(_on_cycle_reset)
+		_state.state_reset.connect(_on_state_reset)
 
 	if _rzm_root != null:
 		_origin_world = _rzm_root.global_position if _rzm_root.is_inside_tree() else (_rzm_root.position + Vector3(0.0, 0.0, RBMKRefuelState.HALL_Z_SHIFT))
 		_bridge_assembly = _rzm_root.find_child("RZM_BridgeAssembly", true, false) as Node3D
 		_trolley_assembly = _rzm_root.find_child("RZM_TrolleyAssembly", true, false) as Node3D
+		_cask_drum_assembly = _rzm_root.find_child("RZM_CaskDrumAssembly", true, false) as Node3D
 		_snout_assembly = _rzm_root.find_child("RZM_SnoutSkirtAssembly", true, false) as Node3D
 
 	if _state != null:
-		_current_x = clampf(_state.crane_world_x, WORLD_X_MIN, WORLD_X_MAX)
-		_current_z = clampf(_state.crane_world_z, WORLD_Z_MIN, WORLD_Z_MAX)
+		var clamped_init: Vector2 = _clamp_booth_safe_xz(_state.crane_world_x, _state.crane_world_z, _state.crane_world_x, _state.crane_world_z)
+		_current_x = clamped_init.x
+		_current_z = clamped_init.y
 		_current_seal = clampf(_state.snout_seal, 0.0, 1.0)
 		_current_hoist = clampf(_state.hoist_norm, 0.0, 1.0)
 		_seal_pressure_bar = clampf(_state.seal_pressure_bar, 0.0, 80.0)
@@ -214,16 +246,20 @@ func setup(p_state: RBMKRefuelState, p_rzm_root: Node3D, p_hall_root: Node3D = n
 	_op_subphase = 0
 	_drum_index_timer = 0.0
 	_drum_angle_deg = 0.0
+	_drum_ratchet_step = 0
 
 	_reparent_legacy_hall_attachments()
 	_disable_legacy_static_rzm_proxy()
 	_build_snout_hoist_mount_and_camera()
-	_build_revolving_drum_indicator()
+	if _cask_drum_assembly == null:
+		_build_revolving_drum_indicator()
 	_build_snout_vent_steam()
 	_build_turret_warning_beacon()
 	_build_moving_analytical_proxy()
 	if _trolley_assembly != null:
 		_set_visual_layer_recursive(_trolley_assembly, 2)
+	if _cask_drum_assembly != null:
+		_set_visual_layer_recursive(_cask_drum_assembly, 2)
 	if _snout_assembly != null:
 		_set_visual_layer_recursive(_snout_assembly, 2)
 	_apply_transforms()
@@ -242,15 +278,25 @@ func _reparent_legacy_hall_attachments() -> void:
 	var spot: Node3D = _rzm_root.get_node_or_null("RZMTargetingSpotLight") as Node3D
 	if spot != null and spot.get_parent() != _snout_assembly:
 		spot.reparent(_snout_assembly, false)
-		spot.position = Vector3(0.0, -8.35, 0.0)
+		spot.position = Vector3(0.0, -8.40, 0.0)
 	var lbl_s: Node3D = _rzm_root.get_node_or_null("RZMSkirtLabel_S") as Node3D
 	if lbl_s != null and lbl_s.get_parent() != _snout_assembly:
 		lbl_s.reparent(_snout_assembly, false)
-		lbl_s.position = Vector3(0.0, -7.68, 1.12)
+		lbl_s.position = Vector3(0.0, -7.82, 1.24)
 	var lbl_e: Node3D = _rzm_root.get_node_or_null("RZMSkirtLabel_E") as Node3D
 	if lbl_e != null and lbl_e.get_parent() != _snout_assembly:
 		lbl_e.reparent(_snout_assembly, false)
-		lbl_e.position = Vector3(1.12, -7.68, 0.0)
+		lbl_e.position = Vector3(1.24, -7.82, 0.0)
+	var lbl_w: Node3D = _rzm_root.get_node_or_null("RZMSkirtLabel_W") as Node3D
+	if lbl_w != null and lbl_w.get_parent() != _snout_assembly:
+		lbl_w.reparent(_snout_assembly, false)
+		lbl_w.position = Vector3(-1.24, -7.82, 0.0)
+	var span_s: Node3D = _rzm_root.get_node_or_null("RZMBridgeSpanPlaque_S") as Node3D
+	if span_s != null and _bridge_assembly != null and span_s.get_parent() != _bridge_assembly:
+		span_s.reparent(_bridge_assembly, false)
+	var span_n: Node3D = _rzm_root.get_node_or_null("RZMBridgeSpanPlaque_N") as Node3D
+	if span_n != null and _bridge_assembly != null and span_n.get_parent() != _bridge_assembly:
+		span_n.reparent(_bridge_assembly, false)
 
 
 func _disable_legacy_static_rzm_proxy() -> void:
@@ -395,7 +441,7 @@ func _build_turret_warning_beacon() -> void:
 
 	_turret_beacon_root = Node3D.new()
 	_turret_beacon_root.name = "RZMTurretBeaconRoot"
-	_turret_beacon_root.position = Vector3(0.0, 4.38, 0.0)
+	_turret_beacon_root.position = Vector3(0.0, 6.32, 0.0)
 	turret_parent.add_child(_turret_beacon_root)
 
 	_turret_beacon_cage_mat = StandardMaterial3D.new()
@@ -543,10 +589,11 @@ func start_fresh_insert_cycle() -> bool:
 	_op_cycle = OpCycle.INDEX_AND_INSERT_FRESH
 	_op_subphase = 0
 	_drum_index_timer = DRUM_INDEX_DURATION_SEC
+	_drum_ratchet_step = 0
 	if _state != null:
 		_state.set_drum_indexing(true)
 	drum_index_clanked.emit()
-	op_cycle_event.emit("drum_index_start", Vector3(_current_x, _origin_world.y + 2.55, _current_z))
+	op_cycle_event.emit("drum_index_start", Vector3(_current_x, _origin_world.y + 3.92, _current_z))
 	return true
 
 
@@ -562,9 +609,25 @@ func start_pool_drop_cycle() -> bool:
 	return true
 
 
+func _clamp_booth_safe_xz(wx: float, wz: float, prev_x: float, prev_z: float) -> Vector2:
+	var sx: float = clampf(wx, WORLD_X_MIN, WORLD_X_MAX)
+	var sz: float = clampf(wz, WORLD_Z_MIN, WORLD_Z_MAX)
+	if sz > BOOTH_Z_MIN and sz < BOOTH_Z_MAX and sx < BOOTH_CLEAR_X_MIN:
+		if prev_z <= BOOTH_Z_MIN:
+			sz = BOOTH_Z_MIN
+		elif prev_z >= BOOTH_Z_MAX:
+			sz = BOOTH_Z_MAX
+		elif prev_x >= BOOTH_CLEAR_X_MIN:
+			sx = BOOTH_CLEAR_X_MIN
+		else:
+			sx = BOOTH_CLEAR_X_MIN
+	return Vector2(sx, sz)
+
+
 func set_world_pose_immediate(world_x: float, world_z: float, seal: float, hoist: float) -> void:
-	_current_x = clampf(world_x, WORLD_X_MIN, WORLD_X_MAX)
-	_current_z = clampf(world_z, WORLD_Z_MIN, WORLD_Z_MAX)
+	var safe_xz: Vector2 = _clamp_booth_safe_xz(world_x, world_z, world_x, world_z)
+	_current_x = safe_xz.x
+	_current_z = safe_xz.y
 	_current_seal = clampf(seal, 0.0, 1.0)
 	_current_hoist = clampf(hoist, 0.0, 1.0)
 	_target_seal = _current_seal
@@ -581,6 +644,8 @@ func set_world_pose_immediate(world_x: float, world_z: float, seal: float, hoist
 	_op_cycle = OpCycle.NONE
 	_op_subphase = 0
 	_drum_index_timer = 0.0
+	_drum_ratchet_step = 0
+	_drum_angle_deg = 180.0 if (_state != null and _state.fresh_rod_inserted) else 0.0
 	_venting_to_unclamp = false
 	_set_eq_active(false)
 
@@ -605,6 +670,14 @@ func get_bridge_assembly() -> Node3D:
 
 func get_trolley_assembly() -> Node3D:
 	return _trolley_assembly
+
+
+func get_cask_drum_assembly() -> Node3D:
+	return _cask_drum_assembly
+
+
+func get_drum_angle_deg() -> float:
+	return _drum_angle_deg
 
 
 func get_snout_skirt_assembly() -> Node3D:
@@ -704,9 +777,13 @@ func _physics_process(delta: float) -> void:
 		_vel_z = move_toward(_vel_z, 0.0, BRIDGE_BRAKE * delta)
 		_vel_x = move_toward(_vel_x, 0.0, TROLLEY_BRAKE * delta)
 
-	var next_z: float = clampf(_current_z + _vel_z * delta, WORLD_Z_MIN, WORLD_Z_MAX)
-	if is_equal_approx(next_z, WORLD_Z_MIN) or is_equal_approx(next_z, WORLD_Z_MAX):
-		if (next_z <= WORLD_Z_MIN and _vel_z < 0.0) or (next_z >= WORLD_Z_MAX and _vel_z > 0.0):
+	var raw_z: float = _current_z + _vel_z * delta
+	var raw_x: float = _current_x + _vel_x * delta
+	var safe_xz: Vector2 = _clamp_booth_safe_xz(raw_x, raw_z, _current_x, _current_z)
+	var next_x: float = safe_xz.x
+	var next_z: float = safe_xz.y
+	if not is_equal_approx(next_z, raw_z):
+		if (next_z < raw_z and _vel_z > 0.0) or (next_z > raw_z and _vel_z < 0.0):
 			if absf(_vel_z) >= 0.25 and not _bumper_z_latched:
 				_bumper_z_latched = true
 				op_cycle_event.emit("crane_rail_bumper", Vector3(_current_x, _origin_world.y, next_z))
@@ -715,9 +792,8 @@ func _physics_process(delta: float) -> void:
 		_bumper_z_latched = false
 	_current_z = next_z
 
-	var next_x: float = clampf(_current_x + _vel_x * delta, WORLD_X_MIN, WORLD_X_MAX)
-	if is_equal_approx(next_x, WORLD_X_MIN) or is_equal_approx(next_x, WORLD_X_MAX):
-		if (next_x <= WORLD_X_MIN and _vel_x < 0.0) or (next_x >= WORLD_X_MAX and _vel_x > 0.0):
+	if not is_equal_approx(next_x, raw_x):
+		if (next_x < raw_x and _vel_x > 0.0) or (next_x > raw_x and _vel_x < 0.0):
 			if absf(_vel_x) >= 0.25 and not _bumper_x_latched:
 				_bumper_x_latched = true
 				op_cycle_event.emit("crane_rail_bumper", Vector3(next_x, _origin_world.y, _current_z))
@@ -796,6 +872,10 @@ func _physics_process(delta: float) -> void:
 		_drum_index_timer = maxf(0.0, _drum_index_timer - delta)
 		var idx_frac: float = 1.0 - (_drum_index_timer / DRUM_INDEX_DURATION_SEC)
 		_drum_angle_deg = idx_frac * 180.0
+		var r_step: int = int(floorf(idx_frac * 4.0))
+		if r_step > _drum_ratchet_step and r_step < 4:
+			_drum_ratchet_step = r_step
+			drum_index_clanked.emit()
 		if _drum_index_timer <= 0.0:
 			_drum_angle_deg = 180.0
 			_op_subphase = 1
@@ -803,7 +883,8 @@ func _physics_process(delta: float) -> void:
 			if _state != null:
 				_state.set_drum_indexing(false)
 				_state.set_grapple_extracting(true)
-			op_cycle_event.emit("drum_index_lock", Vector3(_current_x, _origin_world.y + 2.55, _current_z))
+			drum_index_clanked.emit()
+			op_cycle_event.emit("drum_index_lock", Vector3(_current_x, _origin_world.y + 3.92, _current_z))
 
 	var effective_target_hoist: float = _target_hoist
 	if _op_cycle == OpCycle.NONE and _state != null and effective_target_hoist > _current_hoist:
@@ -896,6 +977,8 @@ func _apply_transforms() -> void:
 			_trolley_assembly.position.z = local_z
 	if is_instance_valid(_snout_assembly):
 		_snout_assembly.position.y = -SNOUT_STROKE_M * _current_seal
+	if is_instance_valid(_cask_drum_assembly):
+		_cask_drum_assembly.rotation_degrees.x = _drum_angle_deg
 	if is_instance_valid(_drum_indicator_node):
 		_drum_indicator_node.rotation_degrees.y = _drum_angle_deg
 

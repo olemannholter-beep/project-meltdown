@@ -110,16 +110,33 @@ static func run_all(
 	await _walk_player_to_xz(player, tree, Vector2(-19.20, -34.15), 480)
 	var stair_down_ok: bool = player.global_position.x >= -20.00 and absf(player.global_position.y - fy) < 0.25
 
+	# Verify solid Jolt guardrail collision mid-flight on NE (Z=-49.00) & SW (Z=-34.15) stairs
+	var cr_guards_ok: bool = true
+	for g_chk: Array in [
+		[Vector3(-6.80, fy + 1.75, -49.00), -49.00],
+		[Vector3(-22.20, fy + 1.50, -34.15), -34.15],
+	]:
+		var g_start: Vector3 = g_chk[0] as Vector3
+		var g_zc: float = float(g_chk[1])
+		for dz_push: float in [-1.20, 1.20]:
+			player.global_position = g_start
+			player.velocity = Vector3.ZERO
+			await _wait_physics_frames(tree, 2)
+			await _walk_player_to_xz(player, tree, Vector2(g_start.x, g_zc + dz_push), 70)
+			if absf(player.global_position.z - g_zc) > 0.48:
+				cr_guards_ok = false
+
 	_record(
 		failures,
 		"2_MEZZANINE_LOOP_AND_BOTH_STAIRS",
-		stair_up_ok and mezz_se_ok and mezz_floor_ok and mezz_sw_ok and stair_down_ok,
-		"ne_up=%s se=%s f2_kept=%s sw=%s sw_down=%s pos=%s" % [
+		stair_up_ok and mezz_se_ok and mezz_floor_ok and mezz_sw_ok and stair_down_ok and cr_guards_ok,
+		"ne_up=%s se=%s f2_kept=%s sw=%s sw_down=%s guards_ok=%s pos=%s" % [
 			str(stair_up_ok),
 			str(mezz_se_ok),
 			str(mezz_floor_ok),
 			str(mezz_sw_ok),
 			str(stair_down_ok),
+			str(cr_guards_ok),
 			str(player.global_position.snapped(Vector3(0.01, 0.01, 0.01))),
 		]
 	)

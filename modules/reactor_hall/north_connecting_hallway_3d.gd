@@ -234,7 +234,8 @@ func _ready() -> void:
 			if is_instance_valid(d_nd):
 				batch_excl.append(d_nd)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
-	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 55.0)
 
 
 func get_blast_door_assembly_node(idx: int) -> Node3D:
@@ -345,6 +346,9 @@ func set_airlock_door_open_immediate(idx: int, open_frac: float) -> void:
 	entry["passed_through"] = false
 	entry["auto_timer"] = 0.0
 	entry["auto_closing"] = false
+	entry["swing_sign"] = 1.0
+	entry["wants_solid"] = false
+	_set_door_leaf_solid(entry, true)
 	var frac: float = clampf(open_frac, 0.0, 1.0)
 	var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac)
 	var pivot: Node3D = entry.get("pivot") as Node3D
@@ -718,7 +722,8 @@ func _add_plaque(
 	title_txt: String,
 	sub_txt: String = "",
 	title_col: Color = Color("#ffb000"),
-	use_kremlin: bool = false
+	use_kremlin: bool = false,
+	add_bolts: bool = true
 ) -> void:
 	var root: Node3D = Node3D.new()
 	root.name = p_name
@@ -729,12 +734,13 @@ func _add_plaque(
 	_add_mesh_box(root, "BackingFrame", Vector3(pw + 0.032, ph + 0.032, 0.014), Vector3(0.0, 0.0, 0.007), _mat_cast_iron)
 	_add_mesh_box(root, "EtchedFace", Vector3(pw, ph, 0.008), Vector3(0.0, 0.0, 0.018), _mat_plaque)
 
-	var root_in_self: Transform3D = _to_self_transform(parent, pos, rot_deg)
-	var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var lb: Vector3 = Vector3(sx * (pw * 0.5 - 0.018), sy * (ph * 0.5 - 0.018), 0.024)
-			_brass_bolt_xf.append(root_in_self * Transform3D(rot_x90, lb))
+	if add_bolts:
+		var root_in_self: Transform3D = _to_self_transform(parent, pos, rot_deg)
+		var rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var lb: Vector3 = Vector3(sx * (pw * 0.5 - 0.018), sy * (ph * 0.5 - 0.018), 0.024)
+				_brass_bolt_xf.append(root_in_self * Transform3D(rot_x90, lb))
 
 	var lbl: Label3D = Label3D.new()
 	lbl.name = "TitleLabel"
@@ -1069,6 +1075,8 @@ func _build_blast_doors() -> void:
 			"collider_r": leaves[1]["collider"],
 			"wheel_collider_r": leaves[1]["wheel_collider"],
 			"open_frac": 0.0,
+			"swing_sign": 1.0,
+			"wants_solid": false,
 			"prev_rot_deg": 0.0,
 			"ang_vel_smoothed": 0.0,
 			"drag_hiss_armed": true,
@@ -1244,7 +1252,7 @@ func _build_blast_door_leaf(parent: Node3D, d_idx: int, leaf_i: int, door_z: flo
 		var ftag: String = "F" if sz > 0.0 else "B"
 		var pq_x: float = dir_x * 0.65
 		var pq_rot: Vector3 = Vector3.ZERO if sz > 0.0 else Vector3(0.0, 180.0, 0.0)
-		_add_plaque(door_root, "BlastDoorPlaque_%s" % ftag, Vector3(pq_x, 2.22, sz * 0.072), pq_rot, 0.76, 0.19, "ГЕРМОЗАТВОР ЦЗ", "ДЗ-4М  •  СЕКТОР 84", Color("#d89c28"), false)
+		_add_plaque(door_root, "BlastDoorPlaque_%s" % ftag, Vector3(pq_x, 2.22, sz * 0.072), pq_rot, 0.76, 0.19, "ГЕРМОЗАТВОР ЦЗ", "ДЗ-4М  •  СЕКТОР 84", Color("#d89c28"), false, false)
 		for sx_r: float in [-1.0, 1.0]:
 			for sy_r: float in [-1.0, 1.0]:
 				leaf_brass_bolts.append(Transform3D(rot_x90, Vector3(pq_x + sx_r * 0.362, 2.22 + sy_r * 0.077, sz * 0.088)))
@@ -1826,8 +1834,8 @@ func _build_corridor_decals() -> void:
 		d.texture_orm = chev_orm
 		d.albedo_mix = 0.84
 		d.distance_fade_enabled = true
-		d.distance_fade_begin = 26.0
-		d.distance_fade_length = 8.0
+		d.distance_fade_begin = 48.0
+		d.distance_fade_length = 12.0
 		decals_root.add_child(d)
 		_all_decals.append(d)
 		_decal_count += 1
@@ -1889,8 +1897,8 @@ func _spawn_decal(
 	d.albedo_mix = mix_val
 	d.normal_fade = 0.45
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 26.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 	_decal_count += 1
@@ -2085,6 +2093,62 @@ func _is_player_blocking_door_close(idx: int) -> bool:
 	return absf(op.global_position.z - door_z) < 0.72 and absf(op.global_position.x) < 1.80
 
 
+func _find_operator_player() -> CharacterBody3D:
+	var p: Node = get_parent()
+	if p != null:
+		return p.get_node_or_null("OperatorPlayer") as CharacterBody3D
+	return null
+
+
+func _compute_door_away_swing_sign(piv: Node3D, base_yaw_deg: float, leaf_mid_local: Vector3) -> float:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or piv == null or not is_instance_valid(piv):
+		return 1.0
+	var par: Node3D = piv.get_parent() as Node3D
+	var par_xf: Transform3D = par.global_transform if par != null else Transform3D.IDENTITY
+	var pos_plus: Vector3 = par_xf * (piv.position + Basis(Vector3.UP, deg_to_rad(base_yaw_deg + 35.0)) * leaf_mid_local)
+	var pos_minus: Vector3 = par_xf * (piv.position + Basis(Vector3.UP, deg_to_rad(base_yaw_deg - 35.0)) * leaf_mid_local)
+	var p_pos: Vector3 = op.global_position
+	var d_plus: float = Vector2(pos_plus.x - p_pos.x, pos_plus.z - p_pos.z).length_squared()
+	var d_minus: float = Vector2(pos_minus.x - p_pos.x, pos_minus.z - p_pos.z).length_squared()
+	return 1.0 if d_plus >= d_minus else -1.0
+
+
+func _is_player_overlapping_leaf(col_body: CollisionObject3D, op: CharacterBody3D) -> bool:
+	if col_body == null or not is_instance_valid(col_body) or op == null:
+		return false
+	var cs: CollisionShape3D = null
+	for ch: Node in col_body.get_children():
+		if ch is CollisionShape3D:
+			cs = ch as CollisionShape3D
+			break
+	if cs == null or not (cs.shape is BoxShape3D):
+		return false
+	var half_ext: Vector3 = (cs.shape as BoxShape3D).size * 0.5 + Vector3(0.42, 0.25, 0.42)
+	var local_p: Vector3 = cs.global_transform.affine_inverse() * (op.global_position + Vector3(0.0, 0.90, 0.0))
+	return absf(local_p.x) <= half_ext.x and absf(local_p.y) <= half_ext.y and absf(local_p.z) <= half_ext.z
+
+
+func _set_door_leaf_solid(entry: Dictionary, solid: bool) -> void:
+	var target_layer: int = ((1 << 0) | (1 << 1)) if solid else (1 << 1)
+	for k: String in ["collider", "collider_r"]:
+		var body: CollisionObject3D = entry.get(k) as CollisionObject3D
+		if body != null and is_instance_valid(body):
+			body.collision_layer = target_layer
+
+
+func _request_restore_door_solid(entry: Dictionary) -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	var c_l: CollisionObject3D = entry.get("collider") as CollisionObject3D
+	var c_r: CollisionObject3D = entry.get("collider_r") as CollisionObject3D
+	if _is_player_overlapping_leaf(c_l, op) or _is_player_overlapping_leaf(c_r, op):
+		entry["wants_solid"] = true
+		_set_door_leaf_solid(entry, false)
+	else:
+		entry["wants_solid"] = false
+		_set_door_leaf_solid(entry, true)
+
+
 func _kill_door_tweens(entry: Dictionary) -> void:
 	for k: String in ["tween", "tween_r", "wheel_tween", "wheel_tween_r", "sfx_tween"]:
 		var tw: Tween = entry.get(k) as Tween
@@ -2100,6 +2164,8 @@ func _process(delta: float) -> void:
 	var smooth_step: float = clampf(delta * 12.0, 0.0, 1.0)
 	for d_i: int in range(_airlock_doors.size()):
 		var entry: Dictionary = _airlock_doors[d_i]
+		if bool(entry.get("wants_solid", false)) and _dragging_door_idx != d_i:
+			_request_restore_door_solid(entry)
 		_update_airlock_auto_close(d_i, delta)
 		var pivot: Node3D = entry.get("pivot") as Node3D
 		var hp: AudioStreamPlayer3D = entry.get("hinge_player") as AudioStreamPlayer3D
@@ -2126,29 +2192,36 @@ func _process(delta: float) -> void:
 				hp.stop()
 
 
-func _compute_door_screen_dir(idx: int, leaf_sign: float = 1.0) -> Vector2:
+func _compute_door_screen_dir(idx: int, _leaf_sign: float = 1.0) -> Vector2:
 	var cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if cam == null or idx < 0 or idx >= _airlock_doors.size():
 		return Vector2(1.0, 0.0)
-	var pivot: Node3D = (_airlock_doors[idx].get("pivot") if leaf_sign > 0.0 else _airlock_doors[idx].get("pivot_r")) as Node3D
+	var entry: Dictionary = _airlock_doors[idx]
+	var pivot: Node3D = (entry.get("pivot") if _leaf_sign > 0.0 else entry.get("pivot_r")) as Node3D
 	if pivot == null:
 		return Vector2(1.0, 0.0)
-	var p_open: Vector3 = pivot.to_global(Vector3(-0.35 * leaf_sign, 1.18, -1.22))
-	var p_closed: Vector3 = pivot.to_global(Vector3(1.18 * leaf_sign, 1.18, 0.0))
-	var delta: Vector2 = cam.unproject_position(p_open) - cam.unproject_position(p_closed)
-	if delta.length() < 6.0:
+	var swing_sign: float = float(entry.get("swing_sign", 1.0))
+	var open_world_dir: Vector3 = (-pivot.global_transform.basis.z * swing_sign).normalized()
+	var cam_right: Vector3 = cam.global_transform.basis.x
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z
+	var dir2d: Vector2 = Vector2(open_world_dir.dot(cam_right), -open_world_dir.dot(cam_fwd))
+	if dir2d.length_squared() < 0.0001:
 		return Vector2(1.0, 0.0)
-	return delta.normalized()
+	return dir2d.normalized()
 
 
 func _begin_door_drag(idx: int, leaf_sign: float = 1.0) -> void:
 	var entry: Dictionary = _airlock_doors[idx]
 	_kill_door_tweens(entry)
+	var cur_frac: float = float(entry.get("open_frac", 0.0))
+	if cur_frac < 0.08:
+		entry["swing_sign"] = _compute_door_away_swing_sign(entry.get("pivot") as Node3D, 0.0, Vector3(0.78, 0.0, 0.0))
+	entry["wants_solid"] = false
+	_set_door_leaf_solid(entry, false)
 	_dragging_door_idx = idx
 	_dragging_leaf_sign = leaf_sign
 	_drag_moved = false
 	_dragging_screen_dir = _compute_door_screen_dir(idx, leaf_sign)
-	var cur_frac: float = float(entry.get("open_frac", 0.0))
 	entry["drag_hiss_armed"] = cur_frac < 0.06
 	_play_door_variant(idx, _door_bolt_streams, -3.5, 0.94)
 	if cur_frac < 0.12:
@@ -2172,7 +2245,8 @@ func _update_door_drag(relative: Vector2) -> void:
 			_play_door_variant(_dragging_door_idx, _door_seal_streams, -3.0, 1.0)
 		elif frac <= 0.03:
 			entry["drag_hiss_armed"] = true
-		var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac)
+		var swing_sign: float = float(entry.get("swing_sign", 1.0))
+		var deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, frac) * swing_sign
 		var pivot: Node3D = entry.get("pivot") as Node3D
 		var pivot_r: Node3D = entry.get("pivot_r") as Node3D
 		var wheel: Node3D = entry.get("wheel") as Node3D
@@ -2212,6 +2286,8 @@ func _end_door_drag() -> void:
 			tw.tween_property(pivot, "rotation_degrees:y", deg, 0.22)
 			tw.tween_callback(_on_door_snap_shut.bind(idx))
 			entry["tween"] = tw
+		else:
+			_request_restore_door_solid(entry)
 		if pivot_r != null:
 			var tw_r: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw_r.tween_property(pivot_r, "rotation_degrees:y", -deg, 0.22)
@@ -2225,6 +2301,7 @@ func _end_door_drag() -> void:
 			wtw_r.tween_property(wheel_r, "rotation_degrees:z", 0.0, 0.22)
 			entry["wheel_tween_r"] = wtw_r
 	else:
+		_request_restore_door_solid(entry)
 		_arm_airlock_auto_close(idx)
 		_play_door_variant(idx, _door_stop_streams, -5.5, 0.96)
 
@@ -2232,6 +2309,8 @@ func _end_door_drag() -> void:
 func _on_door_snap_shut(idx: int) -> void:
 	_play_door_variant(idx, _door_slam_streams, 0.0, 0.94)
 	_play_door_variant(idx, _door_bolt_streams, -2.5, 0.88)
+	if idx >= 0 and idx < _airlock_doors.size():
+		_request_restore_door_solid(_airlock_doors[idx])
 
 
 func _toggle_door(idx: int) -> void:
@@ -2254,8 +2333,14 @@ func _open_blast_door_heavy(idx: int) -> void:
 		return
 	var entry: Dictionary = _airlock_doors[idx]
 	_kill_door_tweens(entry)
+	var prev_frac: float = float(entry.get("open_frac", 0.0))
+	if prev_frac < 0.08:
+		entry["swing_sign"] = _compute_door_away_swing_sign(entry.get("pivot") as Node3D, 0.0, Vector3(0.78, 0.0, 0.0))
+	var swing_sign: float = float(entry.get("swing_sign", 1.0))
+	entry["wants_solid"] = false
+	_set_door_leaf_solid(entry, false)
 	var target_frac: float = 80.0 / AIRLOCK_DOOR_MAX_DEG
-	var target_deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, target_frac)
+	var target_deg: float = lerpf(0.0, AIRLOCK_DOOR_MAX_DEG, target_frac) * swing_sign
 	entry["open_frac"] = target_frac
 	entry["drag_hiss_armed"] = false
 	_arm_airlock_auto_close(idx)
@@ -2275,8 +2360,10 @@ func _open_blast_door_heavy(idx: int) -> void:
 	if pivot != null:
 		var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(pivot, "rotation_degrees:y", target_deg, 0.85)
-		tw.tween_callback(_play_door_variant.bind(idx, _door_stop_streams, -3.0, 0.96))
+		tw.tween_callback(_on_door_open_finish.bind(idx))
 		entry["tween"] = tw
+	else:
+		_request_restore_door_solid(entry)
 	if pivot_r != null:
 		var tw_r: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw_r.tween_property(pivot_r, "rotation_degrees:y", -target_deg, 0.85)
@@ -2289,6 +2376,12 @@ func _open_blast_door_heavy(idx: int) -> void:
 		var wtw_r: Tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		wtw_r.tween_property(wheel_r, "rotation_degrees:z", -target_frac * 180.0, 0.36)
 		entry["wheel_tween_r"] = wtw_r
+
+
+func _on_door_open_finish(idx: int) -> void:
+	_play_door_variant(idx, _door_stop_streams, -3.0, 0.96)
+	if idx >= 0 and idx < _airlock_doors.size():
+		_request_restore_door_solid(_airlock_doors[idx])
 
 
 func _arm_airlock_auto_close(idx: int) -> void:
@@ -2309,6 +2402,8 @@ func _close_blast_door_heavy(idx: int, is_auto: bool) -> void:
 		return
 	var entry: Dictionary = _airlock_doors[idx]
 	_kill_door_tweens(entry)
+	entry["wants_solid"] = false
+	_set_door_leaf_solid(entry, false)
 	entry["open_frac"] = 0.0
 	entry["auto_armed"] = false
 	entry["passed_through"] = false
@@ -2393,6 +2488,7 @@ func _on_door_close_finish(idx: int) -> void:
 	entry["auto_closing"] = false
 	entry["open_frac"] = 0.0
 	entry["drag_hiss_armed"] = true
+	_request_restore_door_solid(entry)
 	var stw: Tween = entry.get("sfx_tween") as Tween
 	if stw != null and stw.is_valid():
 		stw.kill()

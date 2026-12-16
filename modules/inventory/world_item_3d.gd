@@ -9,6 +9,7 @@ const IMPACT_COOLDOWN_SEC: float = 0.16
 
 var item_data: InventoryItemData = null
 var quantity: int = 1
+var item_state: Dictionary = {}
 
 var _collider: CollisionShape3D = null
 var _visual_dict: Dictionary = {}
@@ -37,7 +38,7 @@ func _ready() -> void:
 		body_entered.connect(_on_body_entered)
 
 	if item_data != null and _visual_holder == null:
-		configure(item_data, quantity)
+		configure(item_data, quantity, item_state)
 
 
 func _exit_tree() -> void:
@@ -53,15 +54,24 @@ func _exit_tree() -> void:
 	_impact_streams.clear()
 	_collider = null
 	item_data = null
+	item_state.clear()
 
 
-func configure(p_item: InventoryItemData, p_qty: int = 1) -> void:
+func configure(p_item: InventoryItemData, p_qty: int = 1, p_state: Dictionary = {}) -> void:
 	item_data = p_item
 	quantity = maxi(p_qty, 1)
+	item_state = p_state.duplicate(true)
 	if item_data == null:
 		return
 
-	mass = clampf(item_data.mass_kg * float(quantity), 0.15, 30.0)
+	if item_data.id == "soviet_jerrycan_20l":
+		if not item_state.has("fuel_liters"):
+			item_state["fuel_liters"] = 12.0
+		var fuel_l: float = clampf(float(item_state.get("fuel_liters", 0.0)), 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+		item_state["fuel_liters"] = fuel_l
+		mass = clampf((4.2 + fuel_l * 0.75) * float(quantity), 0.15, 40.0)
+	else:
+		mass = clampf(item_data.mass_kg * float(quantity), 0.15, 30.0)
 	var pm: PhysicsMaterial = PhysicsMaterial.new()
 	pm.friction = 0.72
 	pm.bounce = 0.14 if item_data.impact_sound_group == &"metal" else 0.08
@@ -70,6 +80,18 @@ func configure(p_item: InventoryItemData, p_qty: int = 1) -> void:
 	_build_analytical_collider()
 	_rebuild_visuals()
 	_setup_impact_audio()
+
+
+func get_fuel_liters() -> float:
+	return clampf(float(item_state.get("fuel_liters", 0.0)), 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+
+
+func set_fuel_liters(liters: float) -> void:
+	var clamped: float = clampf(liters, 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+	item_state["fuel_liters"] = clamped
+	if item_data != null and item_data.id == "soviet_jerrycan_20l":
+		mass = clampf((4.2 + clamped * 0.75) * float(quantity), 0.15, 40.0)
+		InventoryItemVisuals.update_jerrycan_visual_fuel(_visual_dict, clamped)
 
 
 func _build_analytical_collider() -> void:
@@ -109,6 +131,8 @@ func _rebuild_visuals() -> void:
 	if vis_root != null:
 		vis_root.scale = item_data.world_scale
 		_visual_holder.add_child(vis_root)
+	if item_data.id == "soviet_jerrycan_20l":
+		InventoryItemVisuals.update_jerrycan_visual_fuel(_visual_dict, get_fuel_liters())
 
 
 func _setup_impact_audio() -> void:

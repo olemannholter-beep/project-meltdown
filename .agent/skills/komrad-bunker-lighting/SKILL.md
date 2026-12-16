@@ -43,6 +43,8 @@ Godot 4.7 introduces native rectangular **`AreaLight3D`** (verified in `4.7.2`: 
 | **Annunciator Alarm Tile Grid** | `Vector2(0.85, 0.24)` | `#ffb000` / `#ff2a2a`, `light_energy = 0.65`, `area_range = 1.8` | Mounted `0.01m` proud of recessed bulkhead alarm grid; energy scales with active warning tiles. |
 | **Caged Soviet Fluorescent Ceiling Tube** | `Vector2(1.20, 0.14)` | `#cfe0c8`, `light_energy = 1.6`, `area_range = 5.5` | Enable `shadow_enabled = true` selectively on 1–2 primary hero fixtures; keep `area_normalize_energy = true`. |
 
+> **Scale Note:** `AreaLight3D` shines on tight desk/console stations (`ControlRoomScene`), whereas in huge 20–30m multi-tier halls (`Floor 1–3`), replace wide LTC `AreaLight3D` wall washes with targeted `SpotLight3D` pairs to protect the native 4K `>= 60.0 FPS` budget.
+
 ```gdscript
 class_name Sector84AreaFixtures
 extends RefCounted
@@ -153,3 +155,14 @@ func _update_klaxon(delta: float) -> void:
 	if klaxon_omni != null:
 		klaxon_omni.light_energy = 1.2 + 1.1 * sin(_time_acc * 6.0)
 ```
+
+---
+
+## 4. Monumental Hall 4K 60+ FPS Atmosphere & Occlusion Playbook
+
+Follow this proven Floor 1/2/3 pattern when lighting large architectural bunkers:
+
+1. **Tri-Tone Chiaroscuro Hierarchy:** Keep `ambient_light_energy` ultra-low (`0.03–0.06`), separate cool steel-blue upper architectural rim light from warm tungsten work pools and crisp green/crimson instrument spills, and confine volumetric mist to compact localized `FogVolume` bounds (`volumetric_fog_energy = 0.0` on non-hero fills).
+2. **Shadow & Batching Budget:** Keep `shadow_enabled = true` strictly on hero/midground pools, disable shadows on secondary fills/props, batch repeating stairways/railings/grating into `MultiMeshInstance3D`, and guard per-frame state pushes (e.g., CCTV capture zone arrays) against redundant updates.
+3. **Aggressive Room Occlusion & No Phantom Shaft Slabs:** Wrap large perimeter halls in explicit `OccluderInstance3D` shells, and exclude tall/mezzanine rooms (`Floor 2` and `Floor 3`) from generic elevator shaft `FloorOccluderSlabs` so phantom slabs never bisect upper galleries or subfloor trenches.
+4. **Mandatory Verification Pair:** Verify every monumental room with both an 8-angle 4K shot sweep (`>= 60.0 FPS` at `3840x2160`) and an automated Jolt test covering walkability, multi-level stairs/mezzanine loops, `facility_mw` brownouts, Redline klaxon activation, and `trimesh = 0`.

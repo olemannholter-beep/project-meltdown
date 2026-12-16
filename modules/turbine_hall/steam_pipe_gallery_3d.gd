@@ -62,6 +62,7 @@ func _exit_tree() -> void:
 			pm.emission_texture = null
 	_owned_proc_mats.clear()
 	_procedural_textures.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _ready() -> void:
 	_bolt_count = 0
 	_owned_proc_mats.clear()
 	_procedural_textures.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 
 	_init_materials()
 	_instance_gallery_glb()
@@ -79,6 +81,12 @@ func _ready() -> void:
 	_build_gost_pipe_bands_and_torn_lagging()
 	_build_line_id_plaques()
 	_build_analytical_jolt_proxies()
+
+	var empty_excl: Array[Node] = []
+	Sector84MeshBatcher.batch_static_primitives(self, empty_excl, 0.0)
+	_disable_shadow_on_slot_recursive(self)
+	Sector84MeshBatcher.batch_static_array_meshes(self, empty_excl, 0.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
 func get_collision_proxy_count() -> int:
@@ -214,8 +222,8 @@ func _init_materials() -> void:
 
 	# Heavily aged grimy brass bolts & fittings
 	_mat_brass = base_dark.duplicate() as StandardMaterial3D
-	_mat_brass.uv1_triplanar = true
-	_mat_brass.uv1_world_triplanar = true
+	_mat_brass.uv1_triplanar = false
+	_mat_brass.uv1_world_triplanar = false
 	_mat_brass.uv1_scale = Vector3(1.25, 1.25, 1.25)
 	_mat_brass.albedo_texture = null
 	_mat_brass.albedo_color = Color("#88662a")
@@ -233,8 +241,8 @@ func _init_materials() -> void:
 
 	# Weathered aged-metal plaque (#8f8876 renders at target #aca38e under ACES without white glow!)
 	_mat_aluminum_plaque = base_dark.duplicate() as StandardMaterial3D
-	_mat_aluminum_plaque.uv1_triplanar = true
-	_mat_aluminum_plaque.uv1_world_triplanar = true
+	_mat_aluminum_plaque.uv1_triplanar = false
+	_mat_aluminum_plaque.uv1_world_triplanar = false
 	_mat_aluminum_plaque.uv1_scale = Vector3(1.4, 1.4, 1.4)
 	_mat_aluminum_plaque.albedo_texture = null
 	_mat_aluminum_plaque.albedo_color = Color("#8f8876")
@@ -343,6 +351,7 @@ func _build_multimesh_16bolt_flanges() -> void:
 		mm.set_instance_transform(i, bolt_xf[i])
 	mmi.multimesh = mm
 	mmi.material_override = _mat_brass
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bolts_root.add_child(mmi)
 	_bolt_count = bolt_xf.size()
 
@@ -722,3 +731,13 @@ func _add_jolt_cyl(body: StaticBody3D, proxy_name: String, radius: float, height
 	cs.rotation_degrees = rot_deg
 	body.add_child(cs)
 	_proxy_count += 1
+
+
+func _disable_shadow_on_slot_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var ln: String = mi.name.to_lower()
+		if ln.contains("tie") or ln.contains("gost") or ln.contains("plaque") or ln.contains("plate") or ln.contains("batch_") or ln.contains("wool") or ln.contains("foil"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch: Node in node.get_children():
+		_disable_shadow_on_slot_recursive(ch)

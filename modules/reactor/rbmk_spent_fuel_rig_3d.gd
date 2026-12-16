@@ -17,7 +17,7 @@ const PATH_FUEL_GLB: String = "res://assets/models/reactor/rbmk_spent_fuel_assem
 const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
 const PATH_BUBBLE_SHADER: String = "res://modules/reactor_hall/shaders/pool_boil_bubble.gdshader"
 
-const FRESH_WELL_GRAPPLE_WORLD_Y: float = 0.14
+const FRESH_WELL_GRAPPLE_WORLD_Y: float = 0.96
 const CORE_GRAPPLE_WORLD_Y: float = 0.02
 const CASK_STOWED_WORLD_Y: float = 5.75
 const POOL_GRAPPLE_WORLD_Y: float = 0.25
@@ -33,6 +33,12 @@ const POOL_DRAIN_GRACE_SEC: float = 9.0
 const CHERENKOV_PEAK_ENERGY: float = 26.0
 const CHERENKOV_COOLED_ENERGY: float = 14.0
 const POOL_FOG_PEAK_DENSITY: float = 0.082
+const POOL_RACK_BAYS: Array[Vector3] = [
+	Vector3(9.55, POOL_GRAPPLE_WORLD_Y, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
+	Vector3(9.55, POOL_GRAPPLE_WORLD_Y, -55.35 + RBMKRefuelState.HALL_Z_SHIFT),
+	Vector3(10.35, POOL_GRAPPLE_WORLD_Y, -54.50 + RBMKRefuelState.HALL_Z_SHIFT),
+	Vector3(10.35, POOL_GRAPPLE_WORLD_Y, -55.35 + RBMKRefuelState.HALL_Z_SHIFT),
+]
 
 var _state: RBMKRefuelState = null
 var _gantry: Node3D = null
@@ -53,6 +59,9 @@ var _fresh_latched_in_well: bool = false
 var _pulse_elapsed: float = 0.0
 var _immersion_vfx_ignited: bool = false
 var _parked_in_pool: bool = false
+var _submerged_pool_rods: Dictionary = {}  # channel_id -> Node3D
+var _submerged_order: Array[String] = []
+var _last_ignited_channel_id: String = ""
 
 var _boil_active: bool = false
 var _boil_elapsed_sec: float = 0.0
@@ -62,6 +71,7 @@ var _cherenkov_surge_light: OmniLight3D = null
 var _surge_tween: Tween = null
 var _pool_water_mat: ShaderMaterial = null
 var _pool_haze_fog_mat: Material = null
+var _pool_haze_fog_vol: FogVolume = null
 
 var _bubble_particles: GPUParticles3D = null
 var _bubble_process_mat: ParticleProcessMaterial = null
@@ -98,6 +108,10 @@ func _disconnect_state_signals() -> void:
 		_state.cask_slots_changed.disconnect(_on_cask_slots_changed)
 	if _state.rod_submerged_completed.is_connected(_on_rod_submerged_completed):
 		_state.rod_submerged_completed.disconnect(_on_rod_submerged_completed)
+	if _state.cycle_reset.is_connected(_on_cycle_reset):
+		_state.cycle_reset.disconnect(_on_cycle_reset)
+	if _state.state_reset.is_connected(_on_state_reset):
+		_state.state_reset.disconnect(_on_state_reset)
 
 
 func _cleanup_resources() -> void:
@@ -112,6 +126,7 @@ func _cleanup_resources() -> void:
 	if _pool_haze_fog_mat != null:
 		_set_pool_fog_density(0.0)
 	_pool_haze_fog_mat = null
+	_pool_haze_fog_vol = null
 
 	if is_instance_valid(_bubble_particles):
 		_bubble_particles.emitting = false
@@ -157,6 +172,8 @@ func _cleanup_resources() -> void:
 	_boil_intensity = 0.0
 
 	_owned_materials.clear()
+	_clear_submerged_pool_rods()
+	_last_ignited_channel_id = ""
 	_cherenkov_surge_light = null
 	_fuel_assembly = null
 	_fresh_assembly = null
@@ -210,7 +227,44 @@ func setup(
 		_state.crane_pose_changed.connect(_on_crane_pose_changed)
 		_state.cask_slots_changed.connect(_on_cask_slots_changed)
 		_state.rod_submerged_completed.connect(_on_rod_submerged_completed)
+		_state.cycle_reset.connect(_on_cycle_reset)
+		_state.state_reset.connect(_on_state_reset)
 		_sync_fuel_pose_from_state()
+
+
+func get_submerged_pool_rod_count() -> int:
+	return _submerged_pool_rods.size()
+
+
+func get_submerged_pool_rods() -> Dictionary:
+	return _submerged_pool_rods.duplicate()
+
+
+func get_submerged_pool_rod_world_pos(channel_id: String) -> Vector3:
+	if _submerged_pool_rods.has(channel_id):
+		var nd: Node3D = _submerged_pool_rods[channel_id] as Node3D
+		if is_instance_valid(nd):
+			return nd.global_position if nd.is_inside_tree() else nd.position
+	return Vector3.ZERO
+
+
+func get_next_pool_rack_world_pos(channel_id: String) -> Vector3:
+	var existing: Vector3 = get_submerged_pool_rod_world_pos(channel_id)
+	if existing != Vector3.ZERO:
+		return existing
+	var rack_idx: int = _submerged_order.size() % POOL_RACK_BAYS.size()
+	return POOL_RACK_BAYS[rack_idx]
+
+
+func _clear_submerged_pool_rods() -> void:
+	for k: Variant in _submerged_pool_rods.keys():
+		var nd: Node3D = _submerged_pool_rods[k] as Node3D
+		if is_instance_valid(nd):
+			if nd.get_parent() != null:
+				nd.get_parent().remove_child(nd)
+			nd.queue_free()
+	_submerged_pool_rods.clear()
+	_submerged_order.clear()
 
 
 func get_pool_boil_elapsed() -> float:
@@ -254,11 +308,14 @@ func _resolve_pool_surface_bindings() -> void:
 		_pool_water_mat.set_shader_parameter("boil_intensity", 0.0)
 	var fog_vol: FogVolume = _pool_root.get_node_or_null("PoolThermalHazeVolume") as FogVolume
 	if fog_vol != null and (fog_vol.material is ShaderMaterial or fog_vol.material is FogMaterial):
+		_pool_haze_fog_vol = fog_vol
 		_pool_haze_fog_mat = fog_vol.material
 		_set_pool_fog_density(0.0)
 
 
 func _set_pool_fog_density(dens: float) -> void:
+	if is_instance_valid(_pool_haze_fog_vol):
+		_pool_haze_fog_vol.visible = dens > 0.0005
 	if _pool_haze_fog_mat is ShaderMaterial:
 		(_pool_haze_fog_mat as ShaderMaterial).set_shader_parameter("base_density", dens)
 	elif _pool_haze_fog_mat is FogMaterial:
@@ -851,7 +908,29 @@ func _on_stage_changed(new_stage: RBMKRefuelState.Stage) -> void:
 		_rod_latched_in_core = false
 		_fresh_latched_in_well = false
 		_parked_in_pool = false
-		_reset_pool_immersion_vfx()
+		if _submerged_pool_rods.is_empty():
+			_reset_pool_immersion_vfx()
+	_sync_fuel_pose_from_state()
+
+
+func _on_cycle_reset(_channel_id: String) -> void:
+	_pulse_active = false
+	_pulse_triggered_for_cycle = false
+	_rod_latched_in_core = false
+	_fresh_latched_in_well = false
+	_parked_in_pool = false
+	_sync_fuel_pose_from_state()
+
+
+func _on_state_reset() -> void:
+	_pulse_active = false
+	_pulse_triggered_for_cycle = false
+	_rod_latched_in_core = false
+	_fresh_latched_in_well = false
+	_parked_in_pool = false
+	_last_ignited_channel_id = ""
+	_clear_submerged_pool_rods()
+	_reset_pool_immersion_vfx()
 	_sync_fuel_pose_from_state()
 
 
@@ -902,6 +981,8 @@ func _sync_fresh_assembly_pose() -> void:
 				desired_world = Vector3(_state.crane_world_x, lift_y, _state.crane_world_z)
 		else:
 			_fresh_latched_in_well = false
+			if _fresh_well_root != null and _fresh_well_root.has_method("has_available_rod"):
+				fresh_show = bool(_fresh_well_root.call("has_available_rod"))
 
 	_fresh_assembly.visible = fresh_show
 	_place_assembly_at_world_pos(_fresh_assembly, desired_world)
@@ -949,7 +1030,7 @@ func _sync_spent_assembly_pose() -> void:
 			var drop_hoist: float = _state.hoist_norm if _state.is_aligned_to_pool() else 0.0
 			target_world_y = lerpf(CASK_STOWED_WORLD_Y, POOL_GRAPPLE_WORLD_Y, drop_hoist)
 			if _state.is_aligned_to_pool() and drop_hoist >= 0.68:
-				_ignite_pool_immersion(true)
+				_ignite_pool_immersion(true, _last_ignited_channel_id != _state.active_channel_id)
 			if _state.is_aligned_to_pool() and drop_hoist >= 0.94:
 				_state.set_rod_submerged(true)
 				_park_assembly_in_pool()
@@ -972,24 +1053,31 @@ func _trigger_radiation_pulse() -> void:
 	_state.set_radiation_pulse(RADIATION_PULSE_PEAK, pulse_pos)
 
 
-func _park_assembly_in_pool() -> void:
-	if not is_instance_valid(_fuel_assembly):
-		return
+func _spawn_parked_pool_rod(channel_id: String, rack_world_pos: Vector3) -> Node3D:
 	var pool_anchor_parent: Node3D = _pool_root if _pool_root != null else self
-	if not _parked_in_pool:
-		var cur_parent: Node = _fuel_assembly.get_parent()
-		if cur_parent != pool_anchor_parent:
-			if cur_parent != null:
-				cur_parent.remove_child(_fuel_assembly)
-			pool_anchor_parent.add_child(_fuel_assembly)
-		_parked_in_pool = true
-	_fuel_assembly.visible = true
-	var drop_pos: Vector3 = Vector3(
-		RBMKRefuelState.POOL_DROP_WORLD.x,
-		POOL_GRAPPLE_WORLD_Y,
-		RBMKRefuelState.POOL_DROP_WORLD.z
-	)
-	_set_node_world_pos(_fuel_assembly, drop_pos)
+	var packed: PackedScene = load(PATH_FUEL_GLB) as PackedScene
+	var rod_nd: Node3D = packed.instantiate() as Node3D if packed != null else Node3D.new()
+	rod_nd.name = "RBMKSubmergedPoolRod_%s" % channel_id.replace("-", "_")
+	_apply_spent_fuel_materials(rod_nd)
+	pool_anchor_parent.add_child(rod_nd)
+	_set_node_world_pos(rod_nd, rack_world_pos)
+	rod_nd.visible = true
+	return rod_nd
+
+
+func _park_assembly_in_pool() -> void:
+	var ch_id: String = _state.active_channel_id if _state != null else RBMKRefuelState.CHANNEL_ID_HERO
+	if not _submerged_pool_rods.has(ch_id):
+		var rack_idx: int = _submerged_order.size() % POOL_RACK_BAYS.size()
+		var rack_pos: Vector3 = POOL_RACK_BAYS[rack_idx]
+		var parked_rod: Node3D = _spawn_parked_pool_rod(ch_id, rack_pos)
+		_submerged_pool_rods[ch_id] = parked_rod
+		_submerged_order.append(ch_id)
+
+	if is_instance_valid(_fuel_assembly):
+		_fuel_assembly.visible = false
+	_parked_in_pool = true
+
 	if _state != null and _state.radiation_pulse_level > 0.0:
 		_pulse_active = false
 		_state.set_radiation_pulse(0.0, RBMKRefuelState.POOL_DROP_WORLD)
@@ -998,8 +1086,10 @@ func _park_assembly_in_pool() -> void:
 
 
 func _ignite_pool_immersion(animate_surge: bool, force_reignite: bool = false) -> void:
-	if _immersion_vfx_ignited and not (force_reignite and _boil_elapsed_sec > 15.0):
+	var ch_id: String = _state.active_channel_id if _state != null else RBMKRefuelState.CHANNEL_ID_HERO
+	if _immersion_vfx_ignited and not (force_reignite and (_boil_elapsed_sec > 15.0 or _last_ignited_channel_id != ch_id)):
 		return
+	_last_ignited_channel_id = ch_id
 	_immersion_vfx_ignited = true
 	_boil_active = true
 	_boil_elapsed_sec = 0.0
@@ -1008,7 +1098,11 @@ func _ignite_pool_immersion(animate_surge: bool, force_reignite: bool = false) -
 	if _pool_water_mat == null or _pool_haze_fog_mat == null:
 		_resolve_pool_surface_bindings()
 
-	var drop_world: Vector3 = RBMKRefuelState.POOL_DROP_WORLD
+	var drop_world: Vector3 = get_next_pool_rack_world_pos(ch_id)
+	if drop_world == Vector3.ZERO:
+		drop_world = RBMKRefuelState.POOL_DROP_WORLD
+	if _pool_water_mat != null:
+		_pool_water_mat.set_shader_parameter("boil_center_xz", Vector2(drop_world.x, drop_world.z))
 	if is_instance_valid(_cherenkov_surge_light):
 		_set_node_world_pos(_cherenkov_surge_light, Vector3(drop_world.x, -1.65, drop_world.z))
 		_cherenkov_surge_light.visible = true

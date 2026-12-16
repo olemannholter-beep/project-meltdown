@@ -192,7 +192,8 @@ func _ready() -> void:
 	if is_instance_valid(fuse_rack):
 		batch_excl.append(fuse_rack)
 	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
-	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 16.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 55.0)
 
 
 func get_collision_proxy_count() -> int:
@@ -1456,8 +1457,8 @@ func _spawn_decal(
 	d.albedo_mix = mix_val
 	d.normal_fade = 0.45
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 26.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 	_decal_count += 1

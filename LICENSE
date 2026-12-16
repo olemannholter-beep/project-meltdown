@@ -1,0 +1,22 @@
+# Meltdown is Propaganda — Split License Notice
+
+Copyright (c) 2026 Ole Kristian Østby Holter
+
+This repository uses a **Split License** rather than a blanket MIT license over the entire project. Different categories of files in this repository are governed by strictly distinct license terms:
+
+| Path / Category | License | Governing File |
+| :--- | :--- | :--- |
+| **Original Source Code**<br>(`modules/`, `shared/`, `tools/`, `*.gd`, `*.gdshader`, `*.py`, `*.tscn`, `*.tres`, `project.godot`, `default_bus_layout.tres`, excluding third-party addons and narrative/lore strings) | **MIT License** | [`LICENSE-CODE`](./LICENSE-CODE) |
+| **Original Game Assets, Lore & Branding**<br>(`assets/models/`, original `assets/materials/`, original `assets/audio/`, `docs/screenshots/`, `docs/media/`, narrative text, and trademarks) | **All Rights Reserved** | [`LICENSE-ASSETS`](./LICENSE-ASSETS) |
+| **Third-Party Components & CC0 Assets**<br>(`assets/materials/polyhaven/`, `assets/audio/FREESOUND_CREDITS.md`, `assets/fonts/`, `addons/mcp_loop/`) | **Respective Upstream Licenses** | [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) |
+
+---
+
+## Strict Scope Clarification
+
+1. **MIT Applies to Original Code Only:** The MIT License in [`LICENSE-CODE`](./LICENSE-CODE) grants permissions **only** for original source code and scripts authored for this project. It does **not** grant any license to the game's 3D models, bespoke textures, audio mixes, trailers, screenshots, narrative/lore text, or branding.
+2. **Reuse & Attribution Requirements:**
+   - Any reuse, fork, or redistribution of the MIT-licensed source code **MUST** retain the full `Copyright (c) 2026 Ole Kristian Østby Holter` notice and the verbatim MIT permission/disclaimer text from [`LICENSE-CODE`](./LICENSE-CODE).
+   - Redistributing a derivative project, mod, or compiled/playable build **MUST** remove and replace all content covered by [`LICENSE-ASSETS`](./LICENSE-ASSETS) and strip all **Meltdown is Propaganda** branding unless express prior written permission has been granted by **Ole Kristian Østby Holter**.
+3. **Precedence in Case of Ambiguity:** If there is any ambiguity as to whether a non-code creative element, narrative asset, or branding element falls under `LICENSE-CODE` or `LICENSE-ASSETS`, the more restrictive terms of [`LICENSE-ASSETS`](./LICENSE-ASSETS) control.
+4. **Third-Party Assets:** Third-party CC0 materials, audio samples, fonts, and editor addons remain governed by their respective upstream licenses as documented in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

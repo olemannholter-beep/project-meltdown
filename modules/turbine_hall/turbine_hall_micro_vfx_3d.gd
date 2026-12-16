@@ -116,17 +116,17 @@ func _build_materials() -> void:
 	_sump_mist_material.shader = steam_sh
 	if billow_tex != null:
 		_sump_mist_material.set_shader_parameter("billow_tex", billow_tex)
-	_sump_mist_material.set_shader_parameter("steam_color_core", Color("#b8ccd6"))
-	_sump_mist_material.set_shader_parameter("steam_color_edge", Color("#5e7480"))
-	_sump_mist_material.set_shader_parameter("ambient_floor_color", Color("#090d11"))
-	_sump_mist_material.set_shader_parameter("light_response", 1.75)
-	_sump_mist_material.set_shader_parameter("wrap_amount", 0.90)
-	_sump_mist_material.set_shader_parameter("forward_scatter_strength", 1.05)
-	_sump_mist_material.set_shader_parameter("density_multiplier", 0.24)
-	_sump_mist_material.set_shader_parameter("max_alpha", 0.22)
-	_sump_mist_material.set_shader_parameter("depth_fade_distance", 0.65)
-	_sump_mist_material.set_shader_parameter("tex_scale", 0.80)
-	_sump_mist_material.set_shader_parameter("erosion_strength", 0.94)
+	_sump_mist_material.set_shader_parameter("steam_color_core", Color("#9ea8ae"))
+	_sump_mist_material.set_shader_parameter("steam_color_edge", Color("#4e565c"))
+	_sump_mist_material.set_shader_parameter("ambient_floor_color", Color("#040607"))
+	_sump_mist_material.set_shader_parameter("light_response", 0.78)
+	_sump_mist_material.set_shader_parameter("wrap_amount", 0.88)
+	_sump_mist_material.set_shader_parameter("forward_scatter_strength", 0.45)
+	_sump_mist_material.set_shader_parameter("density_multiplier", 0.12)
+	_sump_mist_material.set_shader_parameter("max_alpha", 0.11)
+	_sump_mist_material.set_shader_parameter("depth_fade_distance", 0.45)
+	_sump_mist_material.set_shader_parameter("tex_scale", 1.35)
+	_sump_mist_material.set_shader_parameter("erosion_strength", 1.05)
 
 
 func _spawn_condensate_drips() -> void:
@@ -323,10 +323,10 @@ func _spawn_sump_grate_mist() -> void:
 
 	var mist_scale_curve: Curve = Curve.new()
 	mist_scale_curve.min_value = 0.0
-	mist_scale_curve.max_value = 2.0
+	mist_scale_curve.max_value = 1.4
 	mist_scale_curve.add_point(Vector2(0.0, 0.35))
-	mist_scale_curve.add_point(Vector2(0.45, 1.05))
-	mist_scale_curve.add_point(Vector2(1.0, 1.65))
+	mist_scale_curve.add_point(Vector2(0.45, 0.85))
+	mist_scale_curve.add_point(Vector2(1.0, 1.15))
 	var mist_scale_tex: CurveTexture = CurveTexture.new()
 	mist_scale_tex.curve = mist_scale_curve
 
@@ -391,8 +391,8 @@ func _spawn_sump_grate_mist() -> void:
 		pm.turbulence_noise_scale = 2.6
 		pm.turbulence_influence_min = 0.08
 		pm.turbulence_influence_max = 0.22
-		pm.scale_min = 0.65
-		pm.scale_max = 1.05
+		pm.scale_min = 0.26
+		pm.scale_max = 0.44
 		pm.scale_curve = mist_scale_tex
 		pm.color_ramp = mist_ramp
 

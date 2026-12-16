@@ -49,6 +49,7 @@ func _ready() -> void:
 			SignalBus.hv_breaker_changed.connect(_on_power_signal_changed)
 		if not SignalBus.fuse_state_changed.is_connected(_on_fuse_signal_changed):
 			SignalBus.fuse_state_changed.connect(_on_fuse_signal_changed)
+	_sync_fsr_from_viewport()
 	_refresh_status()
 
 
@@ -118,16 +119,23 @@ func _set_menu_open(open_state: bool) -> void:
 	visible = open_state
 	var lada: Lada2106Vehicle3D = _get_lada()
 	var in_lada: bool = lada != null and lada.is_driven()
+	var forklift: SovietForklift3D = _get_forklift()
+	var in_forklift: bool = forklift != null and forklift.is_driven()
 	if open_state:
+		_sync_fsr_from_viewport()
 		_refresh_status()
 		if in_lada:
 			lada.set_input_blocked(true)
+		elif in_forklift:
+			forklift.set_input_blocked(true)
 		elif _player != null:
 			_player.set_controls_enabled(false)
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	else:
 		if in_lada:
 			lada.set_input_blocked(false)
+		elif in_forklift:
+			forklift.set_input_blocked(false)
 		elif _player != null:
 			_player.set_controls_enabled(true)
 		if not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
@@ -394,6 +402,31 @@ func _build_ui() -> void:
 	btn_rst_lada.pressed.connect(_on_reset_lada)
 	lada_row.add_child(btn_rst_lada)
 
+	var fl_row: HBoxContainer = HBoxContainer.new()
+	fl_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(fl_row)
+
+	var btn_tp_fl: Button = Button.new()
+	btn_tp_fl.text = "TP: FORKLIFT"
+	btn_tp_fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_fl)
+	btn_tp_fl.pressed.connect(_on_tp_forklift)
+	fl_row.add_child(btn_tp_fl)
+
+	var btn_drv_fl: Button = Button.new()
+	btn_drv_fl.text = "DRIVE FORKLIFT"
+	btn_drv_fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_drv_fl)
+	btn_drv_fl.pressed.connect(_on_drive_forklift)
+	fl_row.add_child(btn_drv_fl)
+
+	var btn_rst_fl: Button = Button.new()
+	btn_rst_fl.text = "RESET FORKLIFT"
+	btn_rst_fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_rst_fl)
+	btn_rst_fl.pressed.connect(_on_reset_forklift)
+	fl_row.add_child(btn_rst_fl)
+
 	var sep3: HSeparator = HSeparator.new()
 	vbox.add_child(sep3)
 
@@ -543,6 +576,29 @@ func _process(delta: float) -> void:
 	if _fps_refresh_acc >= 0.35:
 		_fps_refresh_acc = 0.0
 		_refresh_fsr_status()
+
+
+func _sync_fsr_from_viewport() -> void:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	if vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2:
+		_taa_enabled = false
+		var best_idx: int = 2
+		var best_diff: float = 999.0
+		for fi: int in range(1, FSR_PRESETS.size()):
+			var d: float = absf(vp.scaling_3d_scale - float(FSR_PRESETS[fi][1]))
+			if d < best_diff:
+				best_diff = d
+				best_idx = fi
+		_fsr_preset_idx = best_idx
+	else:
+		_fsr_preset_idx = 0
+		_taa_enabled = vp.use_taa
+
+
+func get_fsr_preset_index() -> int:
+	return _fsr_preset_idx
 
 
 func _on_toggle_taa_pressed() -> void:
@@ -695,6 +751,9 @@ func _warp_player(pos: Vector3, look_target: Vector3) -> void:
 	var lada: Lada2106Vehicle3D = _get_lada()
 	if lada != null and lada.is_driven():
 		lada.exit_vehicle_for_warp()
+	var forklift: SovietForklift3D = _get_forklift()
+	if forklift != null and forklift.is_driven():
+		forklift.exit_vehicle_for_warp()
 	if _player != null:
 		_player.set_fly_mode(false)
 		_player.velocity = Vector3.ZERO
@@ -707,6 +766,38 @@ func _get_lada() -> Lada2106Vehicle3D:
 	if _scene != null and _scene.exterior_compound != null:
 		return _scene.exterior_compound.get_lada_vehicle()
 	return null
+
+
+func _get_forklift() -> SovietForklift3D:
+	if _scene != null and _scene.reactor_hall != null:
+		return _scene.reactor_hall.get_forklift()
+	return null
+
+
+func _on_tp_forklift() -> void:
+	var fl: SovietForklift3D = _get_forklift()
+	if fl == null:
+		return
+	if fl.is_driven():
+		fl.exit_vehicle_for_warp()
+	var tp_pos: Vector3 = fl.global_transform * Vector3(-2.1, 0.04, 0.4)
+	_warp_player(tp_pos, fl.global_position + Vector3(0.0, 1.0, 0.0))
+
+
+func _on_drive_forklift() -> void:
+	var fl: SovietForklift3D = _get_forklift()
+	if fl == null or _player == null:
+		return
+	_set_menu_open(false)
+	if not fl.is_driven():
+		fl.enter_vehicle(_player)
+
+
+func _on_reset_forklift() -> void:
+	var fl: SovietForklift3D = _get_forklift()
+	if fl != null:
+		fl.reset_to_charging_bay()
+	_set_menu_open(false)
 
 
 func _on_tp_lada() -> void:

@@ -15,28 +15,28 @@ uniform float wear_amount : hint_range(0.0, 1.0) = 0.72;
 uniform float kickplate_y_max : hint_range(0.0, 12.0) = 1.62;
 uniform float soot_period_m : hint_range(1.0, 16.0) = 4.0;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
 
-vec2 hash22(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.xx + p3.yz) * p3.zy) * 2.0 - 1.0;
+	return fract((p3.x + p3.y) * p3.z);
 }
 
 float grad_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	float a = dot(hash22(i), f);
-	float b = dot(hash22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
-	float c = dot(hash22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
-	float d = dot(hash22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 0.5 + 0.5;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 float fbm2(vec2 p) {
@@ -62,19 +62,18 @@ void fragment() {
 	vec2 d_uv = dom_uv * 2.75 + vec2(0.31, 0.67);
 
 	vec3 diff_fine = texture(albedo_tex, d_uv).rgb;
-	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.36;
-	float nrm_mul = (wear_mode == 2) ? (normal_strength * 0.58) : (normal_strength * 0.86);
+	float nrm_mul = (wear_mode == 2) ? (normal_strength * 0.62) : (normal_strength * 0.90);
 
 	vec3 w;
 	vec3 diff_base;
 	vec3 arm;
 	vec3 bumped_world_nrm;
 
-	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+	if (max(awn.x, max(awn.y, awn.z)) > 0.58) {
 		w = is_x ? vec3(1.0, 0.0, 0.0) : (is_y ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
 		diff_base = texture(albedo_tex, dom_uv).rgb;
 		arm = texture(arm_tex, dom_uv).rgb;
-		vec3 tn = (texture(normal_tex, dom_uv).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tn = texture(normal_tex, dom_uv).xyz * 2.0 - 1.0;
 		tn.xy *= nrm_mul;
 		bumped_world_nrm = is_x
 			? normalize(vec3(wn.x, tn.y + wn.y, tn.x + wn.z))
@@ -82,29 +81,37 @@ void fragment() {
 			        : normalize(vec3(tn.x + wn.x, tn.y + wn.y, wn.z)));
 	} else {
 		w = pow(awn, vec3(triplanar_sharpness));
+		w *= step(vec3(0.08), w);
 		w /= max(w.x + w.y + w.z, 1e-5);
 		vec2 uv_x = v_world_pos.zy * eff_uv;
 		vec2 uv_y = v_world_pos.xz * eff_uv;
 		vec2 uv_z = v_world_pos.xy * eff_uv;
 
-		diff_base = texture(albedo_tex, uv_x).rgb * w.x
-			+ texture(albedo_tex, uv_y).rgb * w.y
-			+ texture(albedo_tex, uv_z).rgb * w.z;
-		arm = texture(arm_tex, uv_x).rgb * w.x
-			+ texture(arm_tex, uv_y).rgb * w.y
-			+ texture(arm_tex, uv_z).rgb * w.z;
-
-		vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
-		vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
-		vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
-		tx.xy *= nrm_mul;
-		ty.xy *= nrm_mul;
-		tz.xy *= nrm_mul;
-
-		vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
-		vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
-		vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
-		bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
+		diff_base = vec3(0.0);
+		arm = vec3(0.0);
+		vec3 accum_n = vec3(0.0);
+		if (w.x > 0.0) {
+			diff_base += texture(albedo_tex, uv_x).rgb * w.x;
+			arm += texture(arm_tex, uv_x).rgb * w.x;
+			vec3 tx = texture(normal_tex, uv_x).xyz * 2.0 - 1.0;
+			tx.xy *= nrm_mul;
+			accum_n += vec3(wn.x, tx.y + wn.y, tx.x + wn.z) * w.x;
+		}
+		if (w.y > 0.0) {
+			diff_base += texture(albedo_tex, uv_y).rgb * w.y;
+			arm += texture(arm_tex, uv_y).rgb * w.y;
+			vec3 ty = texture(normal_tex, uv_y).xyz * 2.0 - 1.0;
+			ty.xy *= nrm_mul;
+			accum_n += vec3(ty.x + wn.x, wn.y, ty.y + wn.z) * w.y;
+		}
+		if (w.z > 0.0) {
+			diff_base += texture(albedo_tex, uv_z).rgb * w.z;
+			arm += texture(arm_tex, uv_z).rgb * w.z;
+			vec3 tz = texture(normal_tex, uv_z).xyz * 2.0 - 1.0;
+			tz.xy *= nrm_mul;
+			accum_n += vec3(tz.x + wn.x, tz.y + wn.y, wn.z) * w.z;
+		}
+		bumped_world_nrm = normalize(accum_n);
 	}
 
 	vec3 diff = mix(diff_base, diff_fine, 0.34);
@@ -114,8 +121,11 @@ void fragment() {
 	float fine_luma = dot(diff_fine, vec3(0.299, 0.587, 0.114));
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float edge_dist_fade = 1.0 - smoothstep(4.5, 16.0, cam_dist);
-	float curv = length(dFdx(wn)) + length(dFdy(wn));
-	float edge = smoothstep(0.025, 0.140, curv) * edge_dist_fade;
+	float edge = 0.0;
+	if (cam_dist < 14.0) {
+		float curv = length(dFdx(wn)) + length(dFdy(wn));
+		edge = smoothstep(0.025, 0.140, curv) * edge_dist_fade;
+	}
 	float noise_a = fbm2(dom_p * 1.35);
 	float noise_b = grad_noise(dom_p * 5.6 + vec2(3.1, -1.9));
 
@@ -223,11 +233,13 @@ void fragment() {
 		ao = mix(0.52, 1.0, arm.r);
 	}
 
-	// Geometric Specular AA: filter sub-pixel normal variance to eliminate specular stairstepping
-	vec3 dndu = dFdx(bumped_world_nrm);
-	vec3 dndv = dFdy(bumped_world_nrm);
-	float spec_aa_var = clamp(0.18 * (dot(dndu, dndu) + dot(dndv, dndv)), 0.0, 0.24);
-	rough = sqrt(clamp(rough * rough + spec_aa_var, 0.0, 1.0));
+	// Geometric Specular AA (distance-gated to <16m)
+	if (cam_dist < 16.0) {
+		vec3 dndu = dFdx(bumped_world_nrm);
+		vec3 dndv = dFdy(bumped_world_nrm);
+		float spec_aa_var = clamp(0.18 * (dot(dndu, dndu) + dot(dndv, dndv)), 0.0, 0.24);
+		rough = sqrt(clamp(rough * rough + spec_aa_var, 0.0, 1.0));
+	}
 
 	ALBEDO = col;
 	ROUGHNESS = rough;

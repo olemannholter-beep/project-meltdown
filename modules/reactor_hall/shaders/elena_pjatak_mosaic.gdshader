@@ -5,11 +5,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // Supports both MultiMesh INSTANCE_CUSTOM and single-instance hero sockets via uniform overrides.
 // Single texture pair fetch per pixel using smooth 2K Poly Haven rusty_metal_sheet nor_gl + arm maps.
 
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float normal_scale : hint_range(0.0, 1.5) = 0.35;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float normal_scale : hint_range(0.0, 1.5) = 0.42;
 uniform float uv_scale : hint_range(0.2, 6.0) = 1.45;
 uniform float redline_chatter : hint_range(0.0, 1.0) = 0.0;
+uniform float thermal_patina : hint_range(0.0, 1.0) = 0.45;
 uniform bool use_instance_custom = true;
 uniform float single_category_code : hint_range(0.0, 1.0) = 0.2;
 uniform float single_wear_seed : hint_range(0.0, 1.0) = 0.42;
@@ -116,23 +117,28 @@ void fragment() {
 	NORMAL_MAP = nrm_sample;
 	NORMAL_MAP_DEPTH = normal_scale;
 
-	// Bare-steel edge & socket-rim scuff wear (boot traffic + RZM-488 docking shoes)
+	// Bare-steel edge & socket-rim scuff wear + subtle radial core thermal patina
 	float edge_dist = max(abs(v_local_pos.x), abs(v_local_pos.z));
 	float radial_dist = length(v_local_pos.xz);
-	float outer_chamfer = smoothstep(0.110, 0.122, edge_dist);
-	float keyhole_rim = smoothstep(0.048, 0.030, radial_dist);
+	float outer_chamfer = smoothstep(0.109, 0.122, edge_dist);
+	float keyhole_rim = smoothstep(0.050, 0.030, radial_dist);
 	float top_mask = smoothstep(-0.001, 0.004, v_local_pos.y);
 
+	vec3 cap_world_pos = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float core_r = length(cap_world_pos.xz - vec2(0.0, -72.5));
+	float heat_core = (1.0 - smoothstep(1.2, 5.8, core_r)) * thermal_patina * (1.0 - is_painted * 0.55);
+
 	float scratch_noise = value_noise(v_local_pos.xz * 52.0 + vec2(wear_seed * 19.3, wear_seed * 37.7));
-	float wear_mod = clamp(0.45 + 0.65 * scratch_noise + (0.55 - arm.g) * 0.70, 0.0, 1.0);
-	float scuff_mask = clamp((outer_chamfer + keyhole_rim * 0.90) * top_mask * wear_mod, 0.0, 1.0);
+	float wear_mod = clamp(0.48 + 0.65 * scratch_noise + (0.55 - arm.g) * 0.72, 0.0, 1.0);
+	float scuff_mask = clamp((outer_chamfer + keyhole_rim * 0.94) * top_mask * wear_mod, 0.0, 1.0);
 
 	// 4mm seam thermal grease & deep keyhole walls
 	float seam_mask = smoothstep(0.004, -0.008, v_local_pos.y);
 
 	vec3 base_albedo = cat_color * mix(0.84, 1.06, arm.r);
-	vec3 bare_steel = vec3(0.24, 0.26, 0.28);
-	vec3 grease_color = vec3(0.012, 0.014, 0.015);
+	base_albedo = mix(base_albedo, base_albedo * vec3(1.10, 0.96, 0.82), heat_core * 0.55);
+	vec3 bare_steel = vec3(0.28, 0.30, 0.32);
+	vec3 grease_color = vec3(0.010, 0.012, 0.013);
 
 	vec3 final_albedo = mix(base_albedo, bare_steel, scuff_mask);
 	final_albedo = mix(final_albedo, grease_color, seam_mask);

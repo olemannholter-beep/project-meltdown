@@ -28,18 +28,30 @@ const BASE_DAMP_REBOUND: float = 2850.0
 const ANTI_ROLL_FRONT: float = 3600.0
 const ANTI_ROLL_REAR: float = 2500.0
 
-const BASE_TIRE_MU: float = 1.08
-const BASE_CORNERING_STIFFNESS: float = 4700.0
-const BASE_MAX_DRIVE_FORCE: float = 6800.0
-const SERVICE_BRAKE_FORCE: float = 7800.0
-const HANDBRAKE_FORCE: float = 6800.0
+const BASE_TIRE_MU: float = 1.32
+const BASE_CORNERING_STIFFNESS: float = 4900.0
+const BASE_MAX_DRIVE_FORCE: float = 6400.0
+const SERVICE_BRAKE_FORCE: float = 10400.0
+const HANDBRAKE_FORCE: float = 6400.0
 const IDLE_RPM: float = 880.0
 const REDLINE_RPM: float = 6400.0
 const CRANK_DURATION_SEC: float = 0.36
+const FUEL_CAPACITY_L: float = 39.0
+const FUEL_IDLE_LPS: float = 0.008
+const FUEL_THROTTLE_LPS: float = 0.057
+const FUEL_BOOST_LPS: float = 0.045
+const BOOST_DRIVE_MULT: float = 2.05
+const BOOST_THRUST_N: float = 2850.0
+const BOOST_DRAIN_PER_SEC: float = 0.23
+const BOOST_RECHARGE_PER_SEC: float = 0.16
+const BOOST_DRIFT_RECHARGE_BONUS: float = 0.16
+const BOOST_RELOCK_THRESHOLD: float = 0.22
+const DRIFT_ANGLE_THRESHOLD_DEG: float = 10.0
 
 const COCKPIT_EYE_LOCAL: Vector3 = Vector3(-0.35, 1.175, 0.08)
 const COCKPIT_BASE_FOV: float = 72.0
 const COCKPIT_FAST_FOV: float = 78.0
+const COCKPIT_BOOST_FOV: float = 83.5
 const COCKPIT_MOUSE_SENS: float = 0.0022
 const COCKPIT_YAW_LIMIT_DEG: float = 115.0
 const COCKPIT_PITCH_MIN_DEG: float = -36.0
@@ -48,7 +60,7 @@ const DOOR_INTERACT_RANGE_M: float = 3.8
 const DASH_INTERACT_RANGE_M: float = 1.9
 
 @export_range(0.5, 2.0, 0.05) var engine_power_scale: float = 1.00
-@export_range(0.5, 1.8, 0.05) var tire_grip_scale: float = 0.50
+@export_range(0.5, 1.8, 0.05) var tire_grip_scale: float = 0.84
 @export_range(0.6, 1.8, 0.05) var suspension_stiffness_scale: float = 0.95
 
 var _spawn_transform: Transform3D = Transform3D.IDENTITY
@@ -69,6 +81,10 @@ var _visual_root: Node3D = null
 var _door_fl_pivot: Node3D = null
 var _door_fr_pivot: Node3D = null
 var _trunk_pivot: Node3D = null
+var _trunk_cradle_strap_pivot: Node3D = null
+var _fuel_flap_pivot: Node3D = null
+var _fuel_cap_pivot: Node3D = null
+var _fuel_cap_trigger: StaticBody3D = null
 var _cargo_slots: Array = []
 var _wiper_pivots: Array[Node3D] = []
 var _wiper_stalk_pivot: Node3D = null
@@ -86,6 +102,7 @@ var _speedo_needle: Node3D = null
 var _tach_needle: Node3D = null
 var _fuel_needle: Node3D = null
 var _temp_needle: Node3D = null
+var _boost_needle: Node3D = null
 var _shifter_pivot: Node3D = null
 var _handbrake_pivot: Node3D = null
 var _ignition_key_pivot: Node3D = null
@@ -95,6 +112,8 @@ var _dash_backlight_mats: Array[StandardMaterial3D] = []
 var _jewel_ign_mat: StandardMaterial3D = null
 var _jewel_brake_mat: StandardMaterial3D = null
 var _jewel_highbeam_mat: StandardMaterial3D = null
+var _jewel_low_fuel_mat: StandardMaterial3D = null
+var _jewel_boost_mat: StandardMaterial3D = null
 var _headlight_lens_mat: StandardMaterial3D = null
 var _taillight_lens_mat: StandardMaterial3D = null
 var _brakelight_lens_mat: StandardMaterial3D = null
@@ -102,6 +121,10 @@ var _reverselight_lens_mat: StandardMaterial3D = null
 var _headlight_spots: Array[SpotLight3D] = []
 var _taillight_omni: OmniLight3D = null
 var _exhaust_particles: GPUParticles3D = null
+var _boost_flame_particles: GPUParticles3D = null
+var _boost_tail_light: OmniLight3D = null
+var _tire_slip_particles: Array[GPUParticles3D] = []
+var _tire_slip_mats: Array[StandardMaterial3D] = []
 var _interactables: Dictionary = {}
 
 var _is_driven: bool = false
@@ -118,14 +141,30 @@ var _gear: int = 0 # -1=R, 0=N, 1..4
 var _rpm: float = 0.0
 var _speed_mps: float = 0.0
 var _steer_norm: float = 0.0
+var _effective_steer_rad: float = 0.0
 var _wheel_spin_rad: float = 0.0
-var _fuel_level: float = 0.78
+var _wheel_omega: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _wheel_spin_angles: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _wheel_slip_ratio: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _wheel_slip_angle: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _fuel_liters: float = 22.0
+var _fuel_level: float = 22.0 / 39.0
+var _fuel_cap_open: bool = false
 var _coolant_temp_c: float = 76.0
 var _throttle_cur: float = 0.0
 var _brake_cur: float = 0.0
 var _handbrake_cur: bool = true
 var _current_surface: int = 0
 var _slip_intensity: float = 0.0
+var _rear_slip_intensity: float = 0.0
+var _drift_angle_deg: float = 0.0
+var _drift_intensity: float = 0.0
+var _is_drifting: bool = false
+var _boost_charge: float = 1.0
+var _boost_active: bool = false
+var _boost_intensity: float = 0.0
+var _boost_locked_out: bool = false
+var _boost_flicker_acc: float = 0.0
 
 var _prev_comp: Array[float] = [0.10, 0.10, 0.10, 0.10]
 var _wheel_comp: Array[float] = [0.10, 0.10, 0.10, 0.10]
@@ -143,6 +182,7 @@ var _qa_throttle: float = 0.0
 var _qa_brake: float = 0.0
 var _qa_steer: float = 0.0
 var _qa_handbrake: bool = false
+var _qa_boost: bool = false
 
 var _door_fl_open: bool = false
 var _door_fr_open: bool = false
@@ -154,6 +194,8 @@ var _qa_mirror_force: bool = false
 var _tween_door_fl: Tween = null
 var _tween_door_fr: Tween = null
 var _tween_trunk: Tween = null
+var _tween_strap: Tween = null
+var _tween_fuel_cap: Tween = null
 
 
 func _ready() -> void:
@@ -167,6 +209,12 @@ func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 1
 
+	if not is_in_group("lada_vehicle_3d"):
+		add_to_group("lada_vehicle_3d")
+
+	_fuel_liters = clampf(GameState.lada_fuel_liters, 0.0, FUEL_CAPACITY_L)
+	_fuel_level = _fuel_liters / FUEL_CAPACITY_L
+
 	_spawn_transform = global_transform
 
 	_build_analytical_chassis_colliders()
@@ -176,6 +224,10 @@ func _ready() -> void:
 	_door_fl_pivot = built["door_fl_pivot"] as Node3D
 	_door_fr_pivot = built["door_fr_pivot"] as Node3D
 	_trunk_pivot = built["trunk_pivot"] as Node3D
+	_trunk_cradle_strap_pivot = built.get("trunk_cradle_strap_pivot") as Node3D
+	_fuel_flap_pivot = built.get("fuel_flap_pivot") as Node3D
+	_fuel_cap_pivot = built.get("fuel_cap_pivot") as Node3D
+	_fuel_cap_trigger = built.get("fuel_cap_trigger") as StaticBody3D
 	_cargo_slots = built["cargo_slots"] as Array
 	_trunk_cargo_triggers.clear()
 	for trig: Variant in built.get("trunk_cargo_triggers", []) as Array:
@@ -204,6 +256,7 @@ func _ready() -> void:
 	_tach_needle = built["tach_needle"] as Node3D
 	_fuel_needle = built["fuel_needle"] as Node3D
 	_temp_needle = built["temp_needle"] as Node3D
+	_boost_needle = built.get("boost_needle") as Node3D
 	_shifter_pivot = built["shifter_pivot"] as Node3D
 	_handbrake_pivot = built["handbrake_pivot"] as Node3D
 	_ignition_key_pivot = built["ignition_key_pivot"] as Node3D
@@ -213,6 +266,8 @@ func _ready() -> void:
 	_jewel_ign_mat = built["jewel_ign_mat"] as StandardMaterial3D
 	_jewel_brake_mat = built["jewel_brake_mat"] as StandardMaterial3D
 	_jewel_highbeam_mat = built["jewel_highbeam_mat"] as StandardMaterial3D
+	_jewel_low_fuel_mat = built.get("jewel_low_fuel_mat") as StandardMaterial3D
+	_jewel_boost_mat = built.get("jewel_boost_mat") as StandardMaterial3D
 	_headlight_lens_mat = built["headlight_lens_mat"] as StandardMaterial3D
 	_taillight_lens_mat = built["taillight_lens_mat"] as StandardMaterial3D
 	_brakelight_lens_mat = built["brakelight_lens_mat"] as StandardMaterial3D
@@ -220,6 +275,16 @@ func _ready() -> void:
 	_headlight_spots = built["headlight_spots"] as Array[SpotLight3D]
 	_taillight_omni = built["taillight_omni"] as OmniLight3D
 	_exhaust_particles = built["exhaust_particles"] as GPUParticles3D
+	_boost_flame_particles = built.get("boost_flame_particles") as GPUParticles3D
+	_boost_tail_light = built.get("boost_tail_light") as OmniLight3D
+	_tire_slip_particles.clear()
+	for sp_node: Variant in built.get("tire_slip_particles", []) as Array:
+		if sp_node is GPUParticles3D:
+			_tire_slip_particles.append(sp_node as GPUParticles3D)
+	_tire_slip_mats.clear()
+	for sp_mat: Variant in built.get("tire_slip_mats", []) as Array:
+		if sp_mat is StandardMaterial3D:
+			_tire_slip_mats.append(sp_mat as StandardMaterial3D)
 	_interactables = built["interactables"] as Dictionary
 
 	_head_rig = Node3D.new()
@@ -248,19 +313,28 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		freeze = true
 
+	if not Engine.is_editor_hint() and _trunk_inventory != null and _trunk_inventory.is_slot_empty(0):
+		var starter_can: InventoryItemData = InventoryItemRegistry.get_item("soviet_jerrycan_20l")
+		if starter_can != null:
+			_trunk_inventory.add_item_with_state(starter_can, 1, {"fuel_liters": 12.0}, 0)
+
 	_apply_headlight_state()
 	_update_visual_cockpit(0.016)
 
 
 func _exit_tree() -> void:
-	for tw: Tween in [_tween_door_fl, _tween_door_fr, _tween_trunk]:
+	for tw: Tween in [_tween_door_fl, _tween_door_fr, _tween_trunk, _tween_strap, _tween_fuel_cap]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_tween_door_fl = null
 	_tween_door_fr = null
 	_tween_trunk = null
+	_tween_strap = null
+	_tween_fuel_cap = null
 	if is_instance_valid(_mirror_viewport):
 		_mirror_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if is_instance_valid(_mirror_camera):
+		_mirror_camera.environment = null
 	if _mirror_mat != null:
 		_mirror_mat.albedo_texture = null
 		_mirror_mat.emission_texture = null
@@ -287,6 +361,10 @@ func _exit_tree() -> void:
 	_door_fl_pivot = null
 	_door_fr_pivot = null
 	_trunk_pivot = null
+	_trunk_cradle_strap_pivot = null
+	_fuel_flap_pivot = null
+	_fuel_cap_pivot = null
+	_fuel_cap_trigger = null
 	if is_instance_valid(_cockpit_cam):
 		_cockpit_cam.attributes = null
 	_cockpit_cam_attrs = null
@@ -298,6 +376,19 @@ func _exit_tree() -> void:
 		_exhaust_particles.process_material = null
 		_exhaust_particles.draw_pass_1 = null
 	_exhaust_particles = null
+	if is_instance_valid(_boost_flame_particles):
+		_boost_flame_particles.emitting = false
+		_boost_flame_particles.process_material = null
+		_boost_flame_particles.draw_pass_1 = null
+	_boost_flame_particles = null
+	_boost_tail_light = null
+	for tsp: GPUParticles3D in _tire_slip_particles:
+		if is_instance_valid(tsp):
+			tsp.emitting = false
+			tsp.process_material = null
+			tsp.draw_pass_1 = null
+	_tire_slip_particles.clear()
+	_tire_slip_mats.clear()
 	for dm: StandardMaterial3D in _dash_backlight_mats:
 		if dm != null:
 			dm.albedo_texture = null
@@ -311,6 +402,10 @@ func _exit_tree() -> void:
 			sm.ao_texture = null
 			sm.roughness_texture = null
 			sm.emission_texture = null
+		elif om is ParticleProcessMaterial:
+			var pm: ParticleProcessMaterial = om as ParticleProcessMaterial
+			pm.color_ramp = null
+			pm.scale_curve = null
 	_owned_materials.clear()
 	_owned_textures.clear()
 	_wheel_pivots.clear()
@@ -326,6 +421,7 @@ func _exit_tree() -> void:
 	_tach_needle = null
 	_fuel_needle = null
 	_temp_needle = null
+	_boost_needle = null
 	_shifter_pivot = null
 	_handbrake_pivot = null
 	_ignition_key_pivot = null
@@ -334,6 +430,8 @@ func _exit_tree() -> void:
 	_jewel_ign_mat = null
 	_jewel_brake_mat = null
 	_jewel_highbeam_mat = null
+	_jewel_low_fuel_mat = null
+	_jewel_boost_mat = null
 	_headlight_lens_mat = null
 	_taillight_lens_mat = null
 	_brakelight_lens_mat = null
@@ -358,11 +456,29 @@ func reset_to_parking_spot() -> void:
 	global_transform = _spawn_transform
 	_gear = 0
 	_steer_norm = 0.0
+	_effective_steer_rad = 0.0
 	_park_brake_latched = true
 	_handbrake_cur = true
 	_speed_mps = 0.0
 	_prev_local_vel = Vector3.ZERO
 	_head_sway = Vector3.ZERO
+	_drift_angle_deg = 0.0
+	_drift_intensity = 0.0
+	_is_drifting = false
+	_slip_intensity = 0.0
+	_rear_slip_intensity = 0.0
+	_throttle_cur = 0.0
+	_brake_cur = 0.0
+	_boost_charge = 1.0
+	_boost_active = false
+	_boost_intensity = 0.0
+	_boost_locked_out = false
+	_boost_flicker_acc = 0.0
+	for wi: int in range(4):
+		_wheel_omega[wi] = 0.0
+		_wheel_spin_angles[wi] = 0.0
+		_wheel_slip_ratio[wi] = 0.0
+		_wheel_slip_angle[wi] = 0.0
 
 
 func is_driven() -> bool:
@@ -385,17 +501,91 @@ func set_headlight_mode(mode: int) -> void:
 
 func set_ignition_running(running: bool) -> void:
 	_ignition_on = running
-	_engine_running = running
+	_engine_running = running and (_fuel_liters > 0.001)
 	_cranking = false
-	_rpm = IDLE_RPM if running else 0.0
+	_rpm = IDLE_RPM if _engine_running else 0.0
 
 
-func qa_set_inputs(throttle: float, brake: float, steer: float, handbrake: bool) -> void:
+func get_fuel_liters() -> float:
+	return _fuel_liters
+
+
+func get_fuel_capacity() -> float:
+	return FUEL_CAPACITY_L
+
+
+func get_fuel_fraction() -> float:
+	return clampf(_fuel_liters / FUEL_CAPACITY_L, 0.0, 1.0)
+
+
+func set_fuel_liters(liters: float) -> void:
+	_fuel_liters = clampf(liters, 0.0, FUEL_CAPACITY_L)
+	_fuel_level = _fuel_liters / FUEL_CAPACITY_L
+	if _fuel_liters <= 0.001:
+		_fuel_liters = 0.0
+		_fuel_level = 0.0
+		_engine_running = false
+	GameState.set_vehicle_fuel("lada_2106", _fuel_liters, FUEL_CAPACITY_L)
+
+
+func add_fuel(amount_l: float) -> float:
+	if amount_l <= 0.0:
+		return 0.0
+	var room: float = maxf(0.0, FUEL_CAPACITY_L - _fuel_liters)
+	var added: float = minf(amount_l, room)
+	if added > 0.0:
+		set_fuel_liters(_fuel_liters + added)
+	return added
+
+
+func is_fuel_cap_open() -> bool:
+	return _fuel_cap_open
+
+
+func set_fuel_cap_open(open_on: bool, immediate: bool = false) -> void:
+	if _fuel_cap_open == open_on and not immediate:
+		return
+	_fuel_cap_open = open_on
+	if _tween_fuel_cap != null and _tween_fuel_cap.is_valid():
+		_tween_fuel_cap.kill()
+	_tween_fuel_cap = null
+	var flap_y: float = 105.0 if open_on else 0.0
+	var cap_pos: Vector3 = Vector3(0.028, -0.050, 0.022) if open_on else Vector3(0.012, 0.0, 0.0)
+	var cap_rot: Vector3 = Vector3(0.0, 0.0, -52.0) if open_on else Vector3.ZERO
+	if immediate:
+		if is_instance_valid(_fuel_flap_pivot):
+			_fuel_flap_pivot.rotation_degrees.y = flap_y
+		if is_instance_valid(_fuel_cap_pivot):
+			_fuel_cap_pivot.position = cap_pos
+			_fuel_cap_pivot.rotation_degrees = cap_rot
+	else:
+		_tween_fuel_cap = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if is_instance_valid(_fuel_flap_pivot):
+			_tween_fuel_cap.tween_property(_fuel_flap_pivot, "rotation_degrees:y", flap_y, 0.28)
+		if is_instance_valid(_fuel_cap_pivot):
+			_tween_fuel_cap.tween_property(_fuel_cap_pivot, "position", cap_pos, 0.24)
+			_tween_fuel_cap.tween_property(_fuel_cap_pivot, "rotation_degrees", cap_rot, 0.24)
+		if _audio_rig != null:
+			_audio_rig.play_fuel_cap_clink()
+
+
+func toggle_fuel_cap() -> void:
+	set_fuel_cap_open(not _fuel_cap_open, false)
+
+
+func get_fuel_cap_world_position() -> Vector3:
+	if is_instance_valid(_fuel_cap_trigger):
+		return _fuel_cap_trigger.global_position
+	return global_transform * Vector3(0.835, 0.750, 1.495)
+
+
+func qa_set_inputs(throttle: float, brake: float, steer: float, handbrake: bool, boost: bool = false) -> void:
 	_qa_override_active = true
 	_qa_throttle = clampf(throttle, 0.0, 1.0)
 	_qa_brake = clampf(brake, 0.0, 1.0)
 	_qa_steer = clampf(steer, -1.0, 1.0)
 	_qa_handbrake = handbrake
+	_qa_boost = boost
 
 
 func qa_clear_inputs() -> void:
@@ -404,6 +594,7 @@ func qa_clear_inputs() -> void:
 	_qa_brake = 0.0
 	_qa_steer = 0.0
 	_qa_handbrake = false
+	_qa_boost = false
 
 
 func qa_get_cockpit_camera() -> Camera3D:
@@ -477,6 +668,20 @@ func qa_get_state() -> Dictionary:
 		"upright_dot": global_transform.basis.y.dot(Vector3.UP),
 		"headlight_mode": _headlight_mode,
 		"park_brake": _park_brake_latched,
+		"fuel_liters": _fuel_liters,
+		"fuel_capacity": FUEL_CAPACITY_L,
+		"fuel_cap_open": _fuel_cap_open,
+		"low_fuel_warning": (_ignition_on and _fuel_liters < FUEL_CAPACITY_L * 0.15),
+		"drift_angle_deg": _drift_angle_deg,
+		"is_drifting": _is_drifting,
+		"drift_intensity": _drift_intensity,
+		"slip_intensity": _slip_intensity,
+		"rear_slip_intensity": _rear_slip_intensity,
+		"boost_active": _boost_active,
+		"boost_charge": _boost_charge,
+		"boost_intensity": _boost_intensity,
+		"boost_locked_out": _boost_locked_out,
+		"rear_wheel_omega_avg": (_wheel_omega[2] + _wheel_omega[3]) * 0.5,
 		"global_position": global_position,
 	}
 
@@ -521,7 +726,7 @@ func enter_vehicle(player: TurbineHallPlayerController) -> void:
 func exit_vehicle() -> bool:
 	if not _is_driven or _player == null:
 		return false
-	if absf(_speed_mps) > 5.8:
+	if maxf(absf(_speed_mps), linear_velocity.length()) > 5.8:
 		# Safety auto-brake above safe step-out speed instead of tossing player mid-highway
 		_park_brake_latched = true
 		return false
@@ -560,21 +765,24 @@ func exit_vehicle_for_warp() -> void:
 
 
 func _build_analytical_chassis_colliders() -> void:
-	var c_low: CollisionShape3D = CollisionShape3D.new()
-	c_low.name = "ChassisLowerProxy"
-	var b_low: BoxShape3D = BoxShape3D.new()
-	b_low.size = Vector3(1.56, 0.56, 4.06)
-	c_low.shape = b_low
-	c_low.position = Vector3(0.0, 0.62, 0.0)
-	add_child(c_low)
-
-	var c_cab: CollisionShape3D = CollisionShape3D.new()
-	c_cab.name = "ChassisCabinProxy"
-	var b_cab: BoxShape3D = BoxShape3D.new()
-	b_cab.size = Vector3(1.40, 0.48, 1.96)
-	c_cab.shape = b_cab
-	c_cab.position = Vector3(0.0, 1.13, 0.14)
-	add_child(c_cab)
+	# 6 analytical Jolt BoxShape3D proxies (trimesh=0) leaving rear trunk well
+	# (Y > 0.46, Z = +1.10..+1.96, X = -0.60..+0.60) genuinely hollow for live raycasts!
+	var specs: Array[Array] = [
+		["ChassisFrontMidProxy", Vector3(1.56, 0.56, 3.13), Vector3(0.0, 0.62, -0.465)],
+		["ChassisTrunkFloorProxy", Vector3(1.56, 0.13, 0.93), Vector3(0.0, 0.385, 1.565)],
+		["ChassisTrunkLeftWallProxy", Vector3(0.18, 0.43, 0.93), Vector3(-0.69, 0.665, 1.565)],
+		["ChassisTrunkRightWallProxy", Vector3(0.18, 0.43, 0.93), Vector3(0.69, 0.665, 1.565)],
+		["ChassisRearValanceProxy", Vector3(1.20, 0.17, 0.09), Vector3(0.0, 0.535, 2.005)],
+		["ChassisCabinProxy", Vector3(1.40, 0.48, 1.96), Vector3(0.0, 1.13, 0.14)],
+	]
+	for sp: Array in specs:
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.name = str(sp[0])
+		var bs: BoxShape3D = BoxShape3D.new()
+		bs.size = sp[1] as Vector3
+		cs.shape = bs
+		cs.position = sp[2] as Vector3
+		add_child(cs)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -781,14 +989,20 @@ func try_interact_trunk_cargo_slot(slot_idx: int, inv: PlayerInventoryController
 	if held != null:
 		if sl == null:
 			return false
-		if sl.is_empty() or sl.can_stack(held):
-			var leftover: int = sl.add_to_stack(held, 1)
+		var held_state: Dictionary = inv.get_active_held_state()
+		if sl.is_empty() or sl.can_stack(held, held_state):
+			var leftover: int = sl.add_to_stack(held, 1, held_state)
 			if leftover == 0:
 				inv.consume_active_held_one()
+				if target_idx == 0:
+					_animate_trunk_strap(true)
 				_trunk_inventory.item_added.emit(held, 1)
 				_trunk_inventory.inventory_changed.emit()
 				if _audio_rig != null:
-					_audio_rig.play_door_clunk()
+					if target_idx == 0:
+						_audio_rig.play_trunk_strap_latch()
+					else:
+						_audio_rig.play_door_clunk()
 				return true
 		return false
 	else:
@@ -801,18 +1015,41 @@ func try_interact_trunk_cargo_slot(slot_idx: int, inv: PlayerInventoryController
 		if sl == null or sl.is_empty():
 			return false
 		var taken_item: InventoryItemData = sl.item
-		var rem_pick: int = inv.try_pickup_item(taken_item, 1)
+		var taken_state: Dictionary = sl.item_state.duplicate(true)
+		var rem_pick: int = inv.try_pickup_item(taken_item, 1, taken_state)
 		if rem_pick == 0:
+			if target_idx == 0:
+				_animate_trunk_strap(false)
 			_trunk_inventory.remove_at(target_idx, 1)
 			if _audio_rig != null:
-				_audio_rig.play_door_clunk()
+				if target_idx == 0:
+					_audio_rig.play_trunk_strap_latch()
+				else:
+					_audio_rig.play_door_clunk()
 			return true
 		return false
+
+
+func _animate_trunk_strap(fastened: bool, immediate: bool = false) -> void:
+	if not is_instance_valid(_trunk_cradle_strap_pivot):
+		return
+	if _tween_strap != null and _tween_strap.is_valid():
+		_tween_strap.kill()
+	_tween_strap = null
+	var target_x: float = 0.0 if fastened else -68.0
+	if immediate:
+		_trunk_cradle_strap_pivot.rotation_degrees.x = target_x
+	else:
+		_tween_strap = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_tween_strap.tween_property(_trunk_cradle_strap_pivot, "rotation_degrees:x", target_x, 0.28)
 
 
 func _refresh_trunk_cargo_visuals() -> void:
 	if _trunk_inventory == null:
 		return
+	var slot0_filled: bool = not _trunk_inventory.is_slot_empty(0)
+	if _tween_strap == null or not _tween_strap.is_valid():
+		_animate_trunk_strap(slot0_filled, true)
 	for ci: int in range(mini(_cargo_slots.size(), 2)):
 		if ci < _trunk_cargo_visuals.size():
 			InventoryItemVisuals.cleanup_visual_dict(_trunk_cargo_visuals[ci])
@@ -827,7 +1064,11 @@ func _refresh_trunk_cargo_visuals() -> void:
 		var vis_root: Node3D = built_vis.get("root") as Node3D
 		if vis_root != null:
 			vis_root.scale = sl.item.world_scale * 0.85
-			vis_root.position = Vector3(0.0, sl.item.proxy_size.y * 0.42, 0.0)
+			vis_root.position = Vector3(0.0, sl.item.proxy_size.y * 0.42 + (0.018 if sl.item.id == "soviet_jerrycan_20l" else 0.0), 0.0)
+			if sl.item.id == "soviet_jerrycan_20l":
+				vis_root.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+				var liters: float = float(sl.item_state.get("fuel_liters", 12.0))
+				InventoryItemVisuals.update_jerrycan_visual_fuel(built_vis, liters)
 			marker.add_child(vis_root)
 		if ci < _trunk_cargo_visuals.size():
 			_trunk_cargo_visuals[ci] = built_vis
@@ -926,12 +1167,14 @@ func _physics_process(delta: float) -> void:
 	var brake_in: float = 0.0
 	var steer_in: float = 0.0
 	var handbrake_in: bool = false
+	var boost_in: bool = false
 
 	if _qa_override_active:
 		throttle_in = _qa_throttle
 		brake_in = _qa_brake
 		steer_in = _qa_steer
 		handbrake_in = _qa_handbrake
+		boost_in = _qa_boost
 	elif _is_driven and not _input_blocked and not GameState.qa_smoke_mode:
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 			throttle_in = 1.0
@@ -942,6 +1185,7 @@ func _physics_process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			steer_in -= 1.0
 		handbrake_in = Input.is_physical_key_pressed(KEY_SPACE)
+		boost_in = Input.is_physical_key_pressed(KEY_SHIFT)
 		if Input.is_physical_key_pressed(KEY_H):
 			_horn_active = true
 		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -949,10 +1193,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		_horn_active = false
 
-	# Auto-crank when pressing gas/reverse while seated and ignition is off
+	# Auto-crank when pressing gas/reverse while seated and ignition is off (or stalled dry)
 	if (_is_driven or _qa_override_active) and (throttle_in > 0.1 or brake_in > 0.1):
 		if not _ignition_on and not _cranking:
 			_ignition_on = true
+			_cranking = true
+			_crank_timer = 0.0
+		elif _ignition_on and not _engine_running and not _cranking:
 			_cranking = true
 			_crank_timer = 0.0
 		if _park_brake_latched and throttle_in > 0.1 and not handbrake_in:
@@ -962,8 +1209,14 @@ func _physics_process(delta: float) -> void:
 		_crank_timer += delta
 		if _crank_timer >= CRANK_DURATION_SEC:
 			_cranking = false
-			_engine_running = _ignition_on
-			_rpm = IDLE_RPM
+			if _ignition_on and _fuel_liters > 0.001:
+				_engine_running = true
+				_rpm = IDLE_RPM
+			else:
+				_engine_running = false
+				_rpm = 0.0
+				if _audio_rig != null and (_is_driven or _qa_override_active):
+					_audio_rig.play_dry_crank_burst()
 
 	_throttle_cur = throttle_in
 	_brake_cur = brake_in
@@ -974,29 +1227,73 @@ func _physics_process(delta: float) -> void:
 	var up_vec: Vector3 = b.y
 	_speed_mps = linear_velocity.dot(fwd_vec)
 	var speed_kmh: float = absf(_speed_mps) * 3.6
+	var local_vel: Vector3 = b.inverse() * linear_velocity
+	var speed_total: float = linear_velocity.length()
 
-	# Steering curve (speed-sensitive Ackermann)
-	var steer_rate: float = 5.0 if absf(steer_in) > 0.05 else 7.2
+	# Forsazh Boost State Machine (Shift key: 1.95x torque, recharges faster while drifting!)
+	if _boost_locked_out and _boost_charge >= BOOST_RELOCK_THRESHOLD:
+		_boost_locked_out = false
+	var can_boost: bool = _engine_running and not freeze and not _handbrake_cur and _brake_cur < 0.1 and _gear >= 1 and _throttle_cur > 0.1
+	var prev_boost: bool = _boost_active
+	_boost_active = boost_in and can_boost and not _boost_locked_out and _boost_charge > 0.001
+	if _boost_active:
+		_boost_charge = maxf(0.0, _boost_charge - BOOST_DRAIN_PER_SEC * delta)
+		if _boost_charge <= 0.005:
+			_boost_charge = 0.0
+			_boost_locked_out = true
+			_boost_active = false
+		_boost_intensity = move_toward(_boost_intensity, 1.0, delta * 9.0)
+	else:
+		var recharge_rate: float = BOOST_RECHARGE_PER_SEC + (BOOST_DRIFT_RECHARGE_BONUS if _is_drifting else 0.0)
+		_boost_charge = minf(1.0, _boost_charge + recharge_rate * delta)
+		_boost_intensity = move_toward(_boost_intensity, 0.0, delta * 6.5)
+
+	if _boost_active and not prev_boost and _audio_rig != null and (_is_driven or _qa_override_active):
+		_audio_rig.play_boost_ignite()
+
+	# Real Fuel Consumption (0.008 L/s idle + 0.057 L/s * throttle/reverse + 0.045 L/s boost) & Empty-Tank Stall
+	if _engine_running and not freeze:
+		var drive_load: float = throttle_in if _gear >= 0 else brake_in
+		var boost_fuel: float = FUEL_BOOST_LPS if _boost_active else 0.0
+		var burn: float = (FUEL_IDLE_LPS + FUEL_THROTTLE_LPS * drive_load + boost_fuel) * delta
+		if burn > 0.0:
+			set_fuel_liters(_fuel_liters - burn)
+		if _fuel_liters <= 0.001:
+			_engine_running = false
+			_boost_active = false
+			_rpm = 0.0
+
+	# Chassis drift slip angle (beta) & physical caster self-alignment
+	var beta_rad: float = 0.0
+	if speed_total > 1.8 and _gear >= 0:
+		beta_rad = atan2(local_vel.x, maxf(-local_vel.z, 0.65))
+	_drift_angle_deg = rad_to_deg(beta_rad)
+
+	var steer_rate: float = 7.5 if (absf(steer_in) > 0.05 and steer_in * _steer_norm < -0.05) else (3.2 if absf(steer_in) > 0.05 else 6.0)
 	_steer_norm = move_toward(_steer_norm, steer_in, delta * steer_rate)
-	var max_steer_rad: float = lerpf(deg_to_rad(32.0), deg_to_rad(11.0), clampf(speed_kmh / 80.0, 0.0, 1.0))
-	var steer_angle_rad: float = _steer_norm * max_steer_rad
+	var max_steer_rad: float = lerpf(deg_to_rad(28.0), deg_to_rad(13.5), clampf(speed_kmh / 95.0, 0.0, 1.0))
+	var cs_lock_rad: float = max_steer_rad
+	if _steer_norm * beta_rad < 0.0 and absf(beta_rad) > deg_to_rad(10.0):
+		cs_lock_rad = maxf(max_steer_rad, minf(absf(beta_rad) * 1.15, deg_to_rad(34.0)))
+	var steer_angle_rad: float = _steer_norm * cs_lock_rad
+	_effective_steer_rad = steer_angle_rad
 
 	# 4-Speed Automatic + Reverse transmission logic
 	var prev_gear: int = _gear
 	if _throttle_cur > 0.1 and _speed_mps >= -1.2:
 		if _gear <= 0:
 			_gear = 1
-		elif _gear == 1 and speed_kmh > 28.0:
+		elif _gear == 1 and speed_kmh > 32.0:
 			_gear = 2
-		elif _gear == 2 and speed_kmh > 54.0:
+		elif _gear == 2 and speed_kmh > 62.0:
 			_gear = 3
-		elif _gear == 3 and speed_kmh > 82.0:
+		elif _gear == 3 and speed_kmh > 92.0:
 			_gear = 4
-		elif _gear == 4 and speed_kmh < 72.0:
+		elif _gear == 4 and speed_kmh < 80.0:
 			_gear = 3
-		elif _gear == 3 and speed_kmh < 46.0:
+		elif _gear == 3 and speed_kmh < 52.0:
 			_gear = 2
-		elif _gear == 2 and speed_kmh < 22.0:
+		elif _gear == 2 and speed_kmh < 25.0:
 			_gear = 1
 	elif _brake_cur > 0.1 and _speed_mps <= 1.2:
 		_gear = -1
@@ -1061,40 +1358,62 @@ func _physics_process(delta: float) -> void:
 
 	# Compute drive force, service brake & handbrake
 	var drive_total: float = 0.0
-	var service_braking: bool = (_brake_cur > 0.05 and _speed_mps > 1.2) or (_throttle_cur > 0.05 and _speed_mps < -1.2)
+	var panic_stop: bool = _handbrake_cur and _brake_cur > 0.05 and speed_total > 0.15
+	var service_braking: bool = panic_stop or (_brake_cur > 0.05 and _speed_mps > 1.2) or (_throttle_cur > 0.05 and _speed_mps < -1.2)
 	if _engine_running:
 		if _gear >= 1 and _throttle_cur > 0.05 and not service_braking and not _handbrake_cur:
-			var gear_mult: float = 1.0 if _gear == 1 else (0.76 if _gear == 2 else (0.56 if _gear == 3 else 0.42))
-			var top_tapering: float = clampf(1.0 - maxf(speed_kmh - 92.0, 0.0) / 30.0, 0.05, 1.0)
-			drive_total = BASE_MAX_DRIVE_FORCE * engine_power_scale * gear_mult * top_tapering * _throttle_cur
+			var gear_mult: float = 1.08 if _gear == 1 else (0.86 if _gear == 2 else (0.66 if _gear == 3 else 0.50))
+			var top_limit_kmh: float = lerpf(114.0, 152.0, _boost_intensity)
+			var top_tapering: float = clampf(1.0 - maxf(speed_kmh - (top_limit_kmh - 24.0), 0.0) / 30.0, 0.08, 1.0)
+			var boost_mult: float = lerpf(1.0, BOOST_DRIVE_MULT, _boost_intensity)
+			var thr_shaped: float = pow(_throttle_cur, 1.35)
+			drive_total = BASE_MAX_DRIVE_FORCE * engine_power_scale * boost_mult * gear_mult * top_tapering * thr_shaped
 		elif _gear == -1 and _brake_cur > 0.05 and not service_braking and not _handbrake_cur:
-			var rev_taper: float = clampf(1.0 - (speed_kmh / 42.0), 0.15, 1.0)
+			var rev_taper: float = clampf(1.0 - (speed_kmh / 44.0), 0.15, 1.0)
 			drive_total = -BASE_MAX_DRIVE_FORCE * engine_power_scale * 0.78 * rev_taper * _brake_cur
 
-	# Apply Tire + Suspension Forces per Wheel
+	# Apply Pacejka-Inspired Combined-Slip Tire + Suspension Forces per Wheel
 	var total_slip: float = 0.0
+	var rear_slip_sum: float = 0.0
 	var grounded_sum: int = 0
 	var surface_sum: int = 0
 	for wi: int in range(4):
 		if not _wheel_grounded[wi]:
+			_wheel_omega[wi] = move_toward(_wheel_omega[wi], _speed_mps / WHEEL_RADIUS, delta * 8.0)
+			_wheel_slip_ratio[wi] = 0.0
+			_wheel_slip_angle[wi] = 0.0
 			continue
 		grounded_sum += 1
 		var surf: int = _wheel_surface[wi]
 		surface_sum += surf
-		var surf_grip: float = 1.0 if surf == 0 else (0.78 if surf == 1 else 0.56)
-		var surf_drag: float = 0.018 if surf == 0 else (0.032 if surf == 1 else 0.058)
-		var mu: float = BASE_TIRE_MU * tire_grip_scale * surf_grip
+		var surf_peak: float = 0.80 if surf == 0 else (0.64 if surf == 1 else 0.52)
+		var surf_slide: float = 0.56 if surf == 0 else (0.45 if surf == 1 else 0.36)
+		var alpha_peak: float = deg_to_rad(6.5) if surf == 0 else (deg_to_rad(6.0) if surf == 1 else deg_to_rad(5.5))
+		var surf_drag: float = 0.016 if surf == 0 else (0.020 if surf == 1 else 0.028)
+		var axle_surf_bite: float = 0.98 if wi < 2 else 1.04
+		if surf == 1:
+			axle_surf_bite = 0.97 if wi < 2 else 1.03
+		elif surf == 2:
+			axle_surf_bite = 0.96 if wi < 2 else 1.02
+		var mu_peak: float = BASE_TIRE_MU * tire_grip_scale * surf_peak * axle_surf_bite
 
 		var is_front: bool = wi < 2
 		var is_rear: bool = wi >= 2
-		var w_steer: float = steer_angle_rad if is_front else 0.0
+		var w_steer: float = 0.0
+		if is_front:
+			var ack: float = 1.0
+			if absf(steer_angle_rad) > 0.01:
+				var turning_left: bool = steer_angle_rad > 0.0
+				var is_inside: bool = (wi == 0 and turning_left) or (wi == 1 and not turning_left)
+				ack = 1.06 if is_inside else 0.94
+			w_steer = steer_angle_rad * ack
 		var w_basis: Basis = b.rotated(up_vec, w_steer)
 		var w_fwd: Vector3 = -w_basis.z
 		var w_right: Vector3 = w_basis.x
 
 		var contact_pos: Vector3 = _wheel_contact_pos[wi]
 		var f_offset_susp: Vector3 = contact_pos - global_position
-		var f_offset_tire: Vector3 = (contact_pos + up_vec * 0.16) - global_position
+		var f_offset_tire: Vector3 = (contact_pos + up_vec * 0.11) - global_position
 
 		# Vertical spring force
 		var fn: float = susp_forces[wi]
@@ -1106,106 +1425,191 @@ func _physics_process(delta: float) -> void:
 		var v_long: float = v_contact.dot(w_fwd)
 		var v_lat: float = v_contact.dot(w_right)
 
-		# Longitudinal force (RWD drive + 4-wheel service brakes + rear handbrake + rolling drag)
+		var f_peak_max: float = maxf(fn * mu_peak, 260.0)
+		var omega_ground: float = v_long / WHEEL_RADIUS
+
+		# Longitudinal force + real wheel angular speed (burnout wheelspin & rear handbrake lock)
 		var f_long: float = 0.0
-		if is_rear:
-			f_long += drive_total * 0.5
-
+		var drive_wheel_f: float = (drive_total * 0.5) if is_rear else 0.0
 		if service_braking:
-			var brk_dir: float = -signf(v_long) if absf(v_long) > 0.15 else 0.0
-			var brk_amt: float = SERVICE_BRAKE_FORCE * 0.25 * (1.25 if is_front else 0.85)
-			f_long += brk_dir * brk_amt
+			var brk_dir: float = -signf(v_long) if absf(v_long) > 0.12 else 0.0
+			var brk_amt: float = SERVICE_BRAKE_FORCE * 0.25 * (1.28 if is_front else 0.82)
+			f_long = brk_dir * clampf(brk_amt, 0.0, f_peak_max * 1.32)
+			_wheel_omega[wi] = move_toward(_wheel_omega[wi], 0.0, delta * 42.0)
+			_wheel_slip_ratio[wi] = clampf((_wheel_omega[wi] * WHEEL_RADIUS - v_long) / maxf(absf(v_long), 2.5), -1.0, 1.0)
 		elif is_rear and _handbrake_cur:
-			if absf(v_long) > 0.08:
-				f_long += -signf(v_long) * HANDBRAKE_FORCE * 0.5
+			_wheel_omega[wi] = move_toward(_wheel_omega[wi], 0.0, delta * 68.0)
+			_wheel_slip_ratio[wi] = clampf(-v_long / maxf(absf(v_long), 2.5), -1.0, 1.0)
+			if absf(v_long) > 0.10:
+				f_long = -signf(v_long) * minf(HANDBRAKE_FORCE * 0.5, f_peak_max * surf_slide * 0.92)
 			else:
-				f_long += -v_long * 3200.0
+				f_long = -v_long * 3200.0
+		else:
+			if is_rear and absf(drive_wheel_f) > 5.0:
+				var traction_cap: float = f_peak_max * (1.32 if _boost_active else 1.24)
+				var clamped_drive: float = clampf(drive_wheel_f, -traction_cap, traction_cap)
+				var excess_drive: float = drive_wheel_f - clamped_drive
+				var torque_spin_hint: float = signf(drive_wheel_f) * maxf(0.0, absf(drive_wheel_f) - traction_cap * 0.72) * 0.40
+				var max_wheel_omega: float = ((185.0 if _boost_active else 138.0) / 3.6) / WHEEL_RADIUS
+				var target_spin_omega: float = clampf(
+					omega_ground + ((excess_drive + torque_spin_hint) / (traction_cap * 0.60 + 1.0)) * 20.0,
+					-max_wheel_omega,
+					max_wheel_omega
+				)
+				_wheel_omega[wi] = lerpf(_wheel_omega[wi], target_spin_omega, clampf(delta * 10.5, 0.0, 1.0))
+				var kappa: float = clampf((_wheel_omega[wi] * WHEEL_RADIUS - v_long) / maxf(absf(v_long), 2.5), -1.5, 1.5)
+				_wheel_slip_ratio[wi] = kappa
+				var spin_eff: float = 1.0 if _boost_active else lerpf(1.0, 0.93, clampf((absf(kappa) - 0.50) * 1.1, 0.0, 1.0))
+				f_long = clamped_drive * spin_eff
+			else:
+				_wheel_omega[wi] = lerpf(_wheel_omega[wi], omega_ground, clampf(delta * 18.0, 0.0, 1.0))
+				_wheel_slip_ratio[wi] = clampf((_wheel_omega[wi] * WHEEL_RADIUS - v_long) / maxf(absf(v_long), 2.5), -1.0, 1.0)
+			f_long -= v_long * (surf_drag * fn * 0.025 + 4.2)
 
-		# Rolling resistance
-		f_long -= v_long * (surf_drag * fn * 0.025 + 4.5)
+		# Lateral slip angle + Pacejka peak/slide curve + Friction Circle coupling
+		var v_long_abs: float = absf(v_long)
+		var alpha: float = atan2(v_lat, maxf(v_long_abs, 1.5))
+		_wheel_slip_angle[wi] = alpha
+		var u_alpha: float = absf(alpha) / alpha_peak
+		var shape: float = sin(u_alpha * PI * 0.5) if u_alpha <= 1.0 else lerpf(surf_slide, 1.0, exp(-(u_alpha - 1.0) * 1.35))
+		var long_sat: float = clampf(absf(f_long) / maxf(f_peak_max, 1.0), 0.0, 0.78)
+		var min_lat_sq: float = 0.22 if _boost_active else 0.25
+		var lat_circle: float = sqrt(maxf(min_lat_sq, 1.0 - long_sat * long_sat))
+		if is_front:
+			lat_circle = maxf(lat_circle, 0.48)
+		var spin_lat_factor: float = 1.0
+		if is_rear:
+			spin_lat_factor = lerpf(1.0, 0.68, clampf((absf(_wheel_slip_ratio[wi]) - 0.14) / 0.86, 0.0, 1.0))
+		var hb_drift_pull: bool = is_rear and handbrake_in and speed_total > 2.2 and _brake_cur <= 0.10
+		var hb_surf_factor: float = 0.28 if surf == 0 else (0.22 if surf == 1 else 0.18)
+		var hb_lat_factor: float = hb_surf_factor if hb_drift_pull else (0.78 if (is_rear and _handbrake_cur) else 1.0)
+		var icy_turn_factor: float = 1.0
+		if is_rear and not _handbrake_cur and speed_kmh > 30.0 and absf(steer_in) > 0.45 and (steer_in * beta_rad >= -0.02):
+			var speed_excess: float = clampf((speed_kmh - 30.0) / 30.0, 0.0, 1.0)
+			var steer_excess: float = clampf((absf(steer_in) - 0.45) / 0.50, 0.0, 1.0)
+			icy_turn_factor = 1.0 - 0.38 * speed_excess * steer_excess
 
-		# Lateral grip with handbrake oversteer modulation
-		var lat_mult: float = 0.36 if (is_rear and _handbrake_cur) else 1.0
-		var max_tire_f: float = maxf(fn * mu, 250.0)
-		var f_lat_raw: float = -v_lat * BASE_CORNERING_STIFFNESS * tire_grip_scale * surf_grip * lat_mult
-		var f_lat: float = clampf(f_lat_raw, -max_tire_f, max_tire_f)
-		f_long = clampf(f_long, -max_tire_f * 1.15, max_tire_f * 1.15)
+		var f_lat_pacejka: float = -signf(v_lat) * f_peak_max * shape * lat_circle * spin_lat_factor * hb_lat_factor * icy_turn_factor
+		var surf_visc_scale: float = 1.0 if surf == 0 else (0.74 if surf == 1 else 0.54)
+		var f_lat_viscous: float = clampf(
+			-v_lat * BASE_CORNERING_STIFFNESS * tire_grip_scale * surf_visc_scale * hb_lat_factor,
+			-f_peak_max,
+			f_peak_max
+		)
+		var high_speed_blend: float = clampf((Vector2(v_long, v_lat).length() - 0.7) / 1.5, 0.0, 1.0)
+		var f_lat: float = lerpf(f_lat_viscous, f_lat_pacejka, high_speed_blend)
 
-		total_slip += clampf(absf(v_lat) / 5.5, 0.0, 1.0)
+		var w_slip: float = clampf(maxf(absf(v_lat) / 4.8, maxf(0.0, absf(_wheel_slip_ratio[wi]) - 0.18) * 1.25), 0.0, 1.0)
+		if is_rear and _handbrake_cur and absf(v_long) > 1.5:
+			w_slip = maxf(w_slip, clampf(absf(v_long) / 8.0, 0.25, 1.0))
+		total_slip += w_slip
+		if is_rear:
+			rear_slip_sum += w_slip
+
 		apply_force(w_fwd * f_long + w_right * f_lat, f_offset_tire)
 
 	if grounded_sum > 0:
 		_current_surface = int(round(float(surface_sum) / float(grounded_sum)))
 		_slip_intensity = clampf(total_slip / float(grounded_sum), 0.0, 1.0)
+		_rear_slip_intensity = clampf(rear_slip_sum * 0.5, 0.0, 1.0)
 	else:
 		_slip_intensity = 0.0
+		_rear_slip_intensity = 0.0
+
+	var abs_drift_deg: float = absf(_drift_angle_deg)
+	var speed_total_kmh: float = speed_total * 3.6
+	_is_drifting = grounded_sum >= 2 and speed_total_kmh >= 12.0 and (abs_drift_deg >= DRIFT_ANGLE_THRESHOLD_DEG or _rear_slip_intensity > 0.45)
+	_drift_intensity = clampf((abs_drift_deg - 6.0) / 36.0, 0.0, 1.0) if (grounded_sum >= 2 and speed_total_kmh >= 10.0) else 0.0
+
+	# Forsazh Auxiliary Tailpipe Thrust (active when grounded during Boost)
+	if grounded_sum >= 2 and _engine_running and _gear >= 1 and _boost_intensity > 0.01 and not _handbrake_cur and not service_braking:
+		apply_central_force(fwd_vec * (BOOST_THRUST_N * _boost_intensity))
+
+	# Smooth steer-tapered yaw damping for straight-line stability + progressive excess-yaw control on icy slides
+	if grounded_sum >= 2:
+		var straight_yaw_damp: float = lerpf(300.0, 145.0, clampf(absf(_steer_norm) / 0.45, 0.0, 1.0))
+		apply_torque(up_vec * (-angular_velocity.y * straight_yaw_damp))
+	if grounded_sum >= 2 and absf(beta_rad) > deg_to_rad(20.0) and angular_velocity.y * beta_rad > 0.0:
+		var excess_yaw: float = clampf((absf(beta_rad) - deg_to_rad(20.0)) / deg_to_rad(24.0), 0.0, 1.0)
+		apply_torque(up_vec * (-angular_velocity.y * 1550.0 * excess_yaw))
 
 	# Aerodynamic quadratic drag + zero-creep parking lock
-	var speed_total: float = linear_velocity.length()
 	if speed_total > 0.01:
-		apply_central_force(-linear_velocity.normalized() * (0.44 * speed_total * speed_total))
+		apply_central_force(-linear_velocity.normalized() * (0.40 * speed_total * speed_total))
 
 	if grounded_sum >= 3 and _handbrake_cur and absf(throttle_in) < 0.05 and speed_total < 0.48:
 		linear_velocity.x = move_toward(linear_velocity.x, 0.0, delta * 9.0)
 		linear_velocity.z = move_toward(linear_velocity.z, 0.0, delta * 9.0)
 		angular_velocity.y = move_toward(angular_velocity.y, 0.0, delta * 9.0)
 
-	# Engine RPM simulation
+	# Engine RPM simulation (flares on rear wheelspin & boost!)
 	var target_rpm: float = 0.0
 	if _engine_running:
 		var gear_ratio: float = 13.5 if _gear == 1 else (8.6 if _gear == 2 else (5.8 if _gear == 3 else (4.2 if _gear == 4 else 12.8)))
-		var wheel_rpm: float = (absf(_speed_mps) / (TAU * WHEEL_RADIUS)) * 60.0
+		var rear_wheel_mps: float = (absf(_wheel_omega[2]) + absf(_wheel_omega[3])) * 0.5 * WHEEL_RADIUS
+		var eff_wheel_mps: float = maxf(absf(_speed_mps), rear_wheel_mps)
+		var wheel_rpm: float = (eff_wheel_mps / (TAU * WHEEL_RADIUS)) * 60.0
 		var load_rpm: float = wheel_rpm * gear_ratio if _gear != 0 else 0.0
-		target_rpm = maxf(IDLE_RPM + _throttle_cur * 2100.0, load_rpm + _throttle_cur * 550.0)
+		var boost_rpm_bump: float = 850.0 * _boost_intensity
+		target_rpm = maxf(IDLE_RPM + _throttle_cur * 2100.0 + boost_rpm_bump, load_rpm + _throttle_cur * 550.0 + boost_rpm_bump * 0.65)
 		target_rpm = clampf(target_rpm, IDLE_RPM, REDLINE_RPM)
 	elif _cranking:
 		target_rpm = 310.0
 	_rpm = lerpf(_rpm, target_rpm, clampf(delta * 9.5, 0.0, 1.0))
 
-	# Head sway inertia & speed FOV in cockpit
-	var local_vel: Vector3 = b.inverse() * linear_velocity
+	# Head sway inertia & speed/boost FOV in cockpit
 	var local_accel: Vector3 = (local_vel - _prev_local_vel) / maxf(delta, 0.001)
 	_prev_local_vel = local_vel
 	var target_sway: Vector3 = Vector3(
-		clampf(-local_accel.x * 0.0032, -0.045, 0.045),
+		clampf(-local_accel.x * 0.0034, -0.050, 0.050),
 		clampf(-local_accel.y * 0.0022, -0.035, 0.035),
-		clampf(-local_accel.z * 0.0038, -0.045, 0.045)
+		clampf(-local_accel.z * 0.0040, -0.055, 0.055)
 	)
 	_head_sway = _head_sway.lerp(target_sway, clampf(delta * 10.0, 0.0, 1.0))
 	if _head_rig != null:
 		_head_rig.position = COCKPIT_EYE_LOCAL + _head_sway
 	if _cockpit_cam != null and _is_driven:
-		var target_fov: float = lerpf(COCKPIT_BASE_FOV, COCKPIT_FAST_FOV, clampf(speed_kmh / 105.0, 0.0, 1.0))
-		_cockpit_cam.fov = lerpf(_cockpit_cam.fov, target_fov, clampf(delta * 6.0, 0.0, 1.0))
+		var base_fov: float = lerpf(COCKPIT_BASE_FOV, COCKPIT_FAST_FOV, clampf(speed_kmh / 105.0, 0.0, 1.0))
+		var target_fov: float = lerpf(base_fov, COCKPIT_BOOST_FOV, _boost_intensity)
+		_cockpit_cam.fov = lerpf(_cockpit_cam.fov, target_fov, clampf(delta * 6.5, 0.0, 1.0))
 
+	_boost_flicker_acc += delta * 26.0
 	_update_visual_cockpit(delta)
 	_update_rear_view_mirror(false)
 
 	if _audio_rig != null:
+		var dry_crank_now: bool = _cranking and _fuel_liters <= 0.001
 		_audio_rig.update_audio(
 			delta, _rpm, _throttle_cur, _speed_mps,
-			_engine_running, _cranking, _horn_active, _slip_intensity, _current_surface
+			_engine_running, _cranking, _horn_active, _slip_intensity, _current_surface, dry_crank_now,
+			_boost_intensity, _drift_intensity
 		)
 
 
 func _update_visual_cockpit(delta: float) -> void:
-	# Wheels (vertical suspension travel + steering + rotation)
+	# Wheels (vertical suspension travel + steering + per-wheel real spin/lock)
 	_wheel_spin_rad = fposmod(_wheel_spin_rad + (_speed_mps * delta) / WHEEL_RADIUS, TAU)
-	var max_steer_rad: float = lerpf(deg_to_rad(32.0), deg_to_rad(11.0), clampf((absf(_speed_mps) * 3.6) / 80.0, 0.0, 1.0))
+	var max_steer_rad: float = lerpf(deg_to_rad(34.0), deg_to_rad(14.0), clampf((absf(_speed_mps) * 3.6) / 95.0, 0.0, 1.0))
+	var vis_steer_rad: float = (_steer_norm * max_steer_rad) if freeze else _effective_steer_rad
 	for wi: int in range(mini(_wheel_pivots.size(), 4)):
+		if not freeze:
+			_wheel_spin_angles[wi] = fposmod(_wheel_spin_angles[wi] + _wheel_omega[wi] * delta, TAU)
+		else:
+			_wheel_spin_angles[wi] = _wheel_spin_rad
 		var wp: Node3D = _wheel_pivots[wi]
 		if is_instance_valid(wp):
 			var spring_len: float = SUSP_REST_LEN - _wheel_comp[wi]
 			wp.position.y = WHEEL_BASE_Y - spring_len
 			if wi < 2:
-				wp.rotation.y = _steer_norm * max_steer_rad
+				wp.rotation.y = vis_steer_rad
 		var ws: Node3D = _wheel_spins[wi]
 		if is_instance_valid(ws):
-			ws.rotation.x = -_wheel_spin_rad
+			ws.rotation.x = -_wheel_spin_angles[wi]
 
-	# Steering wheel
+	# Steering wheel (reflects real counter-steer alignment!)
 	if is_instance_valid(_steering_wheel):
-		_steering_wheel.rotation.z = _steer_norm * deg_to_rad(360.0)
+		var steer_frac: float = clampf(vis_steer_rad / maxf(max_steer_rad, 0.01), -1.0, 1.0)
+		_steering_wheel.rotation.z = steer_frac * deg_to_rad(360.0)
 
 	# Analog 2106 gauge needles (135° at zero -> -135° at max)
 	var speed_kmh: float = absf(_speed_mps) * 3.6
@@ -1221,6 +1625,9 @@ func _update_visual_cockpit(delta: float) -> void:
 	if is_instance_valid(_temp_needle):
 		var t_frac: float = clampf((_coolant_temp_c - 40.0) / 90.0, 0.0, 1.0) if _ignition_on else 0.0
 		_temp_needle.rotation_degrees.z = lerpf(135.0, -135.0, t_frac)
+	if is_instance_valid(_boost_needle):
+		var b_frac: float = _boost_charge if _ignition_on else 0.0
+		_boost_needle.rotation_degrees.z = lerpf(135.0, -135.0, b_frac)
 
 	# Shifter, handbrake, ignition key, gear plate
 	if is_instance_valid(_shifter_pivot):
@@ -1256,6 +1663,21 @@ func _update_visual_cockpit(delta: float) -> void:
 		_jewel_ign_mat.emission_energy_multiplier = 1.6 if (_ignition_on and not _engine_running) else 0.05
 	if _jewel_brake_mat != null:
 		_jewel_brake_mat.emission_energy_multiplier = 1.7 if _handbrake_cur else 0.05
+	if _jewel_low_fuel_mat != null:
+		var low_fuel_on: bool = _ignition_on and (_fuel_liters < FUEL_CAPACITY_L * 0.15)
+		_jewel_low_fuel_mat.emission_energy_multiplier = 2.1 if low_fuel_on else 0.04
+	if _jewel_boost_mat != null:
+		if _boost_active:
+			_jewel_boost_mat.emission = Color("#ff9e18")
+			_jewel_boost_mat.emission_energy_multiplier = 2.5
+		elif _boost_locked_out:
+			_jewel_boost_mat.emission = Color("#ff2a2a")
+			_jewel_boost_mat.emission_energy_multiplier = 0.8 + 0.6 * sin(_boost_flicker_acc * 0.5)
+		elif _ignition_on:
+			_jewel_boost_mat.emission = Color("#ff9e18")
+			_jewel_boost_mat.emission_energy_multiplier = 0.55 * _boost_charge
+		else:
+			_jewel_boost_mat.emission_energy_multiplier = 0.04
 
 	# Tail, brake & reverse lights
 	var lights_on: bool = _headlight_mode > 0
@@ -1271,9 +1693,40 @@ func _update_visual_cockpit(delta: float) -> void:
 		_taillight_omni.visible = lights_on or braking_vis
 		_taillight_omni.light_energy = 1.65 if braking_vis else (0.85 if lights_on else 0.0)
 
-	# Exhaust puff when engine running
+	# Exhaust puff + Forsazh Boost Flame + Rear Tire Drift/Slip Smoke/Snow Spray
+	var can_emit_vfx: bool = not Engine.is_editor_hint() and DisplayServer.get_name() != "headless"
 	if is_instance_valid(_exhaust_particles):
-		_exhaust_particles.emitting = _engine_running and not Engine.is_editor_hint()
+		_exhaust_particles.emitting = _engine_running and can_emit_vfx
+	if is_instance_valid(_boost_flame_particles):
+		_boost_flame_particles.emitting = _boost_active and _engine_running and can_emit_vfx
+	if is_instance_valid(_boost_tail_light):
+		var flame_on: bool = _boost_active and _engine_running
+		_boost_tail_light.visible = flame_on
+		_boost_tail_light.light_energy = (2.4 + 0.8 * sin(_boost_flicker_acc)) if flame_on else 0.0
+
+	var slip_visual_drive: float = maxf(_rear_slip_intensity, _drift_intensity * 0.90)
+	var emit_tire_slip: bool = can_emit_vfx and not freeze and (_rear_slip_intensity > 0.14 or (absf(_drift_angle_deg) > 8.0 and speed_kmh > 10.0)) and (_wheel_grounded[2] or _wheel_grounded[3]) and (speed_kmh > 6.5 or _rear_slip_intensity > 0.32)
+	for s_idx: int in range(_tire_slip_particles.size()):
+		var tsp: GPUParticles3D = _tire_slip_particles[s_idx]
+		var w_idx: int = 2 + s_idx
+		if is_instance_valid(tsp):
+			tsp.emitting = emit_tire_slip and _wheel_grounded[w_idx]
+			tsp.amount_ratio = clampf(0.45 + slip_visual_drive * 0.55, 0.45, 1.0)
+		if s_idx < _tire_slip_mats.size() and _tire_slip_mats[s_idx] != null:
+			var surf_w: int = _wheel_surface[w_idx]
+			var slip_alpha: float = clampf(0.56 + slip_visual_drive * 0.36, 0.56, 0.92)
+			if surf_w == 0:
+				_tire_slip_mats[s_idx].albedo_color = Color(0.86, 0.88, 0.92, slip_alpha)
+				_tire_slip_mats[s_idx].emission = Color(0.36, 0.38, 0.42)
+				_tire_slip_mats[s_idx].emission_energy_multiplier = 0.42
+			elif surf_w == 1:
+				_tire_slip_mats[s_idx].albedo_color = Color(0.76, 0.65, 0.50, slip_alpha)
+				_tire_slip_mats[s_idx].emission = Color(0.42, 0.34, 0.22)
+				_tire_slip_mats[s_idx].emission_energy_multiplier = 0.44
+			else:
+				_tire_slip_mats[s_idx].albedo_color = Color(0.94, 0.97, 1.00, slip_alpha)
+				_tire_slip_mats[s_idx].emission = Color(0.46, 0.52, 0.62)
+				_tire_slip_mats[s_idx].emission_energy_multiplier = 0.56
 
 	# Windshield Wipers (sinusoidal sweep -76° <-> -10° across glass)
 	if _wipers_on:

@@ -1,5 +1,9 @@
 extends Node
 
+const LADA_FUEL_CAPACITY_L: float = 39.0
+const FORKLIFT_FUEL_CAPACITY_L: float = 40.0
+const JERRYCAN_FUEL_CAPACITY_L: float = 20.0
+
 var core_temp: float = Sector84Types.NOMINAL_TEMP_C
 var cooling_mw: float = 40.0
 var defense_mw: float = 30.0
@@ -16,6 +20,12 @@ var security_clearance_level: int = 1
 var has_komrad_clearance_card: bool = false
 var komrad_server_door_unlocked: bool = false
 var hv_main_breaker_isolated: bool = false
+var fresh_fuel_stock: int = 1
+var fresh_fuel_capacity: int = 4
+var refueled_channels: Array[String] = []
+var active_refuel_channel_id: String = "24-41"
+var lada_fuel_liters: float = 22.0
+var forklift_fuel_liters: float = 26.0
 var fuse_states: Dictionary = {
 	"ptn1": Sector84Types.FuseState.INTACT,
 	"ptn2": Sector84Types.FuseState.INTACT,
@@ -278,3 +288,60 @@ func _emit_power_state() -> void:
 
 func _emit_temp_state() -> void:
 	SignalBus.core_temp_changed.emit(core_temp, get_alert_level())
+
+
+func set_fresh_fuel_stock(count: int, capacity: int) -> void:
+	var clamped_cap: int = maxi(capacity, 1)
+	var clamped_cnt: int = clampi(count, 0, clamped_cap)
+	if fresh_fuel_stock == clamped_cnt and fresh_fuel_capacity == clamped_cap:
+		return
+	fresh_fuel_stock = clamped_cnt
+	fresh_fuel_capacity = clamped_cap
+	SignalBus.fresh_fuel_stock_changed.emit(fresh_fuel_stock, fresh_fuel_capacity)
+
+
+func record_channel_refueled(channel_id: String) -> void:
+	if channel_id.is_empty():
+		return
+	if not refueled_channels.has(channel_id):
+		refueled_channels.append(channel_id)
+	SignalBus.channel_refueled.emit(channel_id, refueled_channels.size())
+
+
+func get_refueled_channel_count() -> int:
+	return refueled_channels.size()
+
+
+func reset_refuel_telemetry() -> void:
+	fresh_fuel_stock = 1
+	fresh_fuel_capacity = 4
+	refueled_channels.clear()
+	active_refuel_channel_id = "24-41"
+	SignalBus.fresh_fuel_stock_changed.emit(fresh_fuel_stock, fresh_fuel_capacity)
+
+
+func set_vehicle_fuel(vehicle_id: String, liters: float, capacity: float = 40.0) -> void:
+	var cap: float = maxf(capacity, 1.0)
+	var clamped: float = clampf(liters, 0.0, cap)
+	if vehicle_id == "lada_2106":
+		var clamped_l: float = clampf(clamped, 0.0, LADA_FUEL_CAPACITY_L)
+		if is_equal_approx(lada_fuel_liters, clamped_l):
+			return
+		lada_fuel_liters = clamped_l
+		SignalBus.vehicle_fuel_changed.emit(vehicle_id, lada_fuel_liters, LADA_FUEL_CAPACITY_L)
+	elif vehicle_id == "forklift_dv1792":
+		var clamped_f: float = clampf(clamped, 0.0, FORKLIFT_FUEL_CAPACITY_L)
+		if is_equal_approx(forklift_fuel_liters, clamped_f):
+			return
+		forklift_fuel_liters = clamped_f
+		SignalBus.vehicle_fuel_changed.emit(vehicle_id, forklift_fuel_liters, FORKLIFT_FUEL_CAPACITY_L)
+	else:
+		SignalBus.vehicle_fuel_changed.emit(vehicle_id, clamped, cap)
+
+
+func get_vehicle_fuel(vehicle_id: String) -> float:
+	if vehicle_id == "lada_2106":
+		return lada_fuel_liters
+	if vehicle_id == "forklift_dv1792":
+		return forklift_fuel_liters
+	return 0.0

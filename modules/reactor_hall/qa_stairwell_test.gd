@@ -87,11 +87,34 @@ static func run_all(
 			climb_ok = false
 		climb_notes.append("F%d(y=%.2f,ok=%s)" % [li + 1, player.global_position.y, str(y_ok)])
 
+	# Verify Flight A/B inner well guardrails & WestWellGuard block sideways falls into the center well
+	var stair_guards_ok: bool = true
+	player.global_position = Vector3(5.96, 1.28, Sector84Stairwell3D.FLIGHT_A_Z_CENTER)
+	player.velocity = Vector3.ZERO
+	await _wait_physics_frames(tree, 2)
+	await _walk_player_to_xz(player, tree, Vector2(5.96, Sector84Stairwell3D.FLIGHT_B_Z_CENTER), 65)
+	if player.global_position.z < -35.95:
+		stair_guards_ok = false
+
+	player.global_position = Vector3(5.96, 3.78, Sector84Stairwell3D.FLIGHT_B_Z_CENTER)
+	player.velocity = Vector3.ZERO
+	await _wait_physics_frames(tree, 2)
+	await _walk_player_to_xz(player, tree, Vector2(5.96, Sector84Stairwell3D.FLIGHT_A_Z_CENTER), 65)
+	if player.global_position.z > -36.82:
+		stair_guards_ok = false
+
+	player.global_position = Vector3(3.46, 5.02, zc)
+	player.velocity = Vector3.ZERO
+	await _wait_physics_frames(tree, 2)
+	await _walk_player_to_xz(player, tree, Vector2(5.20, zc), 65)
+	if player.global_position.x > 3.92:
+		stair_guards_ok = false
+
 	_record(
 		failures,
 		"2_WALK_ALL_FLIGHTS_B1_TO_F1_TO_F2_TO_F3",
-		climb_ok,
-		" ".join(climb_notes)
+		climb_ok and stair_guards_ok,
+		"%s guards_ok=%s" % [" ".join(climb_notes), str(stair_guards_ok)]
 	)
 
 	# ------------------------------------------------------------------

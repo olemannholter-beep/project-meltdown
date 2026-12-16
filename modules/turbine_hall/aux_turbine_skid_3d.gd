@@ -123,6 +123,7 @@ var _skid_root: Node3D
 var _rotor_node: Node3D
 var _beacon_rotor: Node3D
 var _beacon_light: OmniLight3D
+var _beacon_sweep_spot: SpotLight3D
 var _gauge_needles: Array[Dictionary] = []
 
 var _elapsed_time: float = 0.0
@@ -137,6 +138,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_dial_tex_cache.clear()
+	_beacon_sweep_spot = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _rebuild_if_ready() -> void:
@@ -152,9 +155,11 @@ func _rebuild_skid() -> void:
 	_rotor_node = null
 	_beacon_rotor = null
 	_beacon_light = null
+	_beacon_sweep_spot = null
 	_gauge_needles.clear()
 	_proxy_count = 0
 	_bolt_count = 0
+	Sector84MeshBatcher.cleanup_batches(self)
 
 	_init_materials()
 
@@ -173,6 +178,21 @@ func _rebuild_skid() -> void:
 	_build_local_gauge_stand()
 	_build_caged_red_beacon()
 	_build_analytical_jolt_proxies(base_y)
+
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_rotor_node):
+		batch_excl.append(_rotor_node)
+	if is_instance_valid(_beacon_rotor):
+		batch_excl.append(_beacon_rotor)
+	for g_entry: Dictionary in _gauge_needles:
+		var npiv: Node = g_entry.get("pivot") as Node
+		if is_instance_valid(npiv):
+			batch_excl.append(npiv)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 0.0)
+	for skip_sub: String in ["gauge", "plate", "plaque", "beacon", "handrail", "ladder", "glass", "dial", "needle", "batch_"]:
+		_disable_shadow_on_slot(self, skip_sub)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 0.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
 func get_collision_proxy_count() -> int:
@@ -202,9 +222,13 @@ func _process(delta: float) -> void:
 		_beacon_rotor.rotation.y += delta * b_speed
 	if _beacon_light != null:
 		var pulse: float = 0.5 + 0.5 * sin(t * (10.5 if not powered else 4.8))
-		_beacon_light.light_energy = lerpf(1.4, 3.2 if not powered else 2.4, pulse)
+		var alert_on: bool = (not powered) or GameState.is_redline()
+		_beacon_light.light_energy = lerpf(1.1, 3.2 if alert_on else 1.75, pulse)
 		if _mat_beacon_core != null:
-			_mat_beacon_core.emission_energy_multiplier = lerpf(4.2, 8.8 if not powered else 7.2, pulse)
+			_mat_beacon_core.emission_energy_multiplier = lerpf(3.6, 8.8 if alert_on else 6.2, pulse)
+	if is_instance_valid(_beacon_sweep_spot):
+		var sweep_alert: bool = (not powered) or GameState.is_redline()
+		_beacon_sweep_spot.light_energy = 16.0 if sweep_alert else 4.5
 
 	var temp_norm: float = clampf(
 		(GameState.core_temp - Sector84Types.AMBIENT_TEMP_C) / (Sector84Types.MELTDOWN_TEMP_C - Sector84Types.AMBIENT_TEMP_C),
@@ -396,6 +420,8 @@ func _init_materials() -> void:
 	_mat_soviet_dark_olive = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#16241f", 0.48, 0.22, 0.68, 0.64, world_base_y + 0.12, world_base_y + 2.25, 0.88, 0.65)
 
 	_mat_louver_recess = _make_triplanar_pbr_mat("#101214", 1.1, 0.65, 0.58, rusty_nor, 0.85)
+	_mat_louver_recess.uv1_triplanar = false
+	_mat_louver_recess.uv1_world_triplanar = false
 	_mat_cast_iron = _make_weathered_metal_mat(weathered_shader, 3, "#2e3338", "#5a2815", 1.05, 1.85, 0.56, 0.76, 0.86, rusty_diff, rusty_nor, rusty_arm, world_base_y + 0.55, 3.0)
 	_mat_dark_steel = _make_weathered_metal_mat(weathered_shader, 3, "#23282d", "#4d2212", 0.95, 1.65, 0.52, 0.80, 0.82, rusty_diff, rusty_nor, rusty_arm, world_base_y + 0.55, 3.0)
 
@@ -410,17 +436,29 @@ func _init_materials() -> void:
 	_mat_rusted_steel.roughness = 0.52
 
 	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_rough, BaseMaterial3D.TEXTURE_CHANNEL_RED)
-	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#cfd6da", "#161718", 0.95, 1.45, 0.36, 0.84, 0.78, foil_diff, foil_nor, foil_rough, world_base_y + 0.30, 3.0)
+	_mat_polished_steel.uv1_triplanar = false
+	_mat_polished_steel.uv1_world_triplanar = false
+	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#b4bcc0", "#161718", 0.95, 1.35, 0.40, 0.78, 0.78, foil_diff, foil_nor, foil_rough, world_base_y + 0.30, 3.0)
 	_mat_copper_bus = _make_triplanar_pbr_mat("#b85d32", 1.15, 0.92, 0.28, blue_nor, 0.70, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
+	_mat_copper_bus.uv1_triplanar = false
+	_mat_copper_bus.uv1_world_triplanar = false
 	_mat_brass = _make_triplanar_pbr_mat("#88662a", 1.25, 0.78, 0.50, rusty_nor, 1.05, null, rusty_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, rusty_arm)
+	_mat_brass.uv1_triplanar = false
+	_mat_brass.uv1_world_triplanar = false
 	_mat_aluminum_plaque = _make_triplanar_pbr_mat("#86887f", 1.40, 0.36, 0.58, blue_nor, 0.65, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
+	_mat_aluminum_plaque.uv1_triplanar = false
+	_mat_aluminum_plaque.uv1_world_triplanar = false
 
 	_mat_ceramic = _make_triplanar_pbr_mat("#5c311e", 1.50, 0.04, 0.14, blue_nor, 0.16)
+	_mat_ceramic.uv1_triplanar = false
+	_mat_ceramic.uv1_world_triplanar = false
 	_mat_ceramic.metallic_specular = 0.65
 
 	_mat_alarm_red = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#6b1d17", 0.42, 0.24, 0.74, 0.64, world_base_y + 0.12, world_base_y + 2.35, 0.80, 0.62)
 	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.86, 0.08, 0.15, green_diff, green_nor, green_arm, world_base_y + 0.30, 3.0)
 	_mat_bakelite = _make_triplanar_pbr_mat("#141414", 1.4, 0.06, 0.26, blue_nor, 0.20)
+	_mat_bakelite.uv1_triplanar = false
+	_mat_bakelite.uv1_world_triplanar = false
 
 	_mat_fresnel_glass = StandardMaterial3D.new()
 	_mat_fresnel_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1016,15 +1054,17 @@ func _build_caged_red_beacon() -> void:
 	var sweep_spot: SpotLight3D = SpotLight3D.new()
 	sweep_spot.name = "AuxCrimsonBeaconSweepSpot"
 	sweep_spot.light_color = Sector84Types.COLOR_ALARM_RED
-	sweep_spot.light_energy = 15.0
-	sweep_spot.spot_range = 14.0
-	sweep_spot.spot_angle = 25.0
-	sweep_spot.spot_attenuation = 1.45
-	sweep_spot.light_specular = 2.2
-	sweep_spot.light_volumetric_fog_energy = 0.55
+	sweep_spot.light_energy = 4.5
+	sweep_spot.spot_range = 10.5
+	sweep_spot.spot_angle = 22.0
+	sweep_spot.spot_attenuation = 1.65
+	sweep_spot.light_specular = 1.8
+	sweep_spot.light_volumetric_fog_energy = 0.32
 	sweep_spot.shadow_enabled = false
+	sweep_spot.distance_fade_enabled = false
 	sweep_spot.rotation_degrees = Vector3(14.0, 0.0, 0.0)
 	_beacon_rotor.add_child(sweep_spot)
+	_beacon_sweep_spot = sweep_spot
 
 	_beacon_light = OmniLight3D.new()
 	_beacon_light.name = "AuxCrimsonBeaconLight"
@@ -1035,6 +1075,7 @@ func _build_caged_red_beacon() -> void:
 	_beacon_light.omni_attenuation = 2.25
 	_beacon_light.light_specular = 2.2
 	_beacon_light.shadow_enabled = false
+	_beacon_light.distance_fade_enabled = false
 	beacon.add_child(_beacon_light)
 
 
@@ -1144,6 +1185,7 @@ func _spawn_mm_cyls(
 		mm.set_instance_transform(i, transforms[i])
 	mmi.multimesh = mm
 	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 	return mmi
 

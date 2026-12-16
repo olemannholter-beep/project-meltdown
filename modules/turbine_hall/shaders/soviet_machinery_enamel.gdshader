@@ -22,31 +22,30 @@ uniform float oil_height_min : hint_range(-10.0, 20.0) = 1.40;
 uniform float oil_height_max : hint_range(-10.0, 20.0) = 4.55;
 uniform float normal_strength : hint_range(0.0, 3.0) = 2.15;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rust_albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rust_albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
 
-vec2 hash22(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.xx + p3.yz) * p3.zy) * 2.0 - 1.0;
+	return fract((p3.x + p3.y) * p3.z);
 }
 
-// Quintic C2 gradient noise (zero grid-aligned square artifacts!)
+// Fast smooth value noise (~3x fewer ALU ops than 2D gradient noise at 4K)
 float grad_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-
-	float a = dot(hash22(i), f);
-	float b = dot(hash22(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
-	float c = dot(hash22(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
-	float d = dot(hash22(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 0.5 + 0.5;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 float fbm2(vec2 p) {
@@ -74,14 +73,13 @@ void fragment() {
 	vec3 diff;
 	vec3 arm;
 	vec3 bumped_world_nrm;
-	vec3 t_fine = (texture(normal_tex, d_uv).xyz * 2.0 - 1.0) * 0.42;
-	float ns = normal_strength * 0.82;
+	float ns = normal_strength * 0.88;
 
-	if (max(awn.x, max(awn.y, awn.z)) > 0.96) {
+	if (max(awn.x, max(awn.y, awn.z)) > 0.58) {
 		w = is_x ? vec3(1.0, 0.0, 0.0) : (is_y ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
 		diff = texture(albedo_tex, dom_uv).rgb;
 		arm = texture(arm_tex, dom_uv).rgb;
-		vec3 tn = (texture(normal_tex, dom_uv).xyz * 2.0 - 1.0) + t_fine;
+		vec3 tn = texture(normal_tex, dom_uv).xyz * 2.0 - 1.0;
 		tn.xy *= ns;
 		bumped_world_nrm = is_x
 			? normalize(vec3(wn.x, tn.y + wn.y, tn.x + wn.z))
@@ -89,34 +87,41 @@ void fragment() {
 			        : normalize(vec3(tn.x + wn.x, tn.y + wn.y, wn.z)));
 	} else {
 		w = pow(awn, vec3(triplanar_sharpness));
+		w *= step(vec3(0.08), w);
 		w /= max(w.x + w.y + w.z, 1e-5);
 		vec2 uv_x = v_world_pos.zy * eff_uv;
 		vec2 uv_y = v_world_pos.xz * eff_uv;
 		vec2 uv_z = v_world_pos.xy * eff_uv;
 
-		diff = texture(albedo_tex, uv_x).rgb * w.x
-			+ texture(albedo_tex, uv_y).rgb * w.y
-			+ texture(albedo_tex, uv_z).rgb * w.z;
-		arm = texture(arm_tex, uv_x).rgb * w.x
-			+ texture(arm_tex, uv_y).rgb * w.y
-			+ texture(arm_tex, uv_z).rgb * w.z;
-
-		vec3 tx = (texture(normal_tex, uv_x).xyz * 2.0 - 1.0) + t_fine;
-		vec3 ty = (texture(normal_tex, uv_y).xyz * 2.0 - 1.0) + t_fine;
-		vec3 tz = (texture(normal_tex, uv_z).xyz * 2.0 - 1.0) + t_fine;
-		tx.xy *= ns;
-		ty.xy *= ns;
-		tz.xy *= ns;
-
-		vec3 n_x = vec3(wn.x, tx.y + wn.y, tx.x + wn.z);
-		vec3 n_y = vec3(ty.x + wn.x, wn.y, ty.y + wn.z);
-		vec3 n_z = vec3(tz.x + wn.x, tz.y + wn.y, wn.z);
-		bumped_world_nrm = normalize(n_x * w.x + n_y * w.y + n_z * w.z);
+		diff = vec3(0.0);
+		arm = vec3(0.0);
+		vec3 accum_n = vec3(0.0);
+		if (w.x > 0.0) {
+			diff += texture(albedo_tex, uv_x).rgb * w.x;
+			arm += texture(arm_tex, uv_x).rgb * w.x;
+			vec3 tx = texture(normal_tex, uv_x).xyz * 2.0 - 1.0;
+			tx.xy *= ns;
+			accum_n += vec3(wn.x, tx.y + wn.y, tx.x + wn.z) * w.x;
+		}
+		if (w.y > 0.0) {
+			diff += texture(albedo_tex, uv_y).rgb * w.y;
+			arm += texture(arm_tex, uv_y).rgb * w.y;
+			vec3 ty = texture(normal_tex, uv_y).xyz * 2.0 - 1.0;
+			ty.xy *= ns;
+			accum_n += vec3(ty.x + wn.x, wn.y, ty.y + wn.z) * w.y;
+		}
+		if (w.z > 0.0) {
+			diff += texture(albedo_tex, uv_z).rgb * w.z;
+			arm += texture(arm_tex, uv_z).rgb * w.z;
+			vec3 tz = texture(normal_tex, uv_z).xyz * 2.0 - 1.0;
+			tz.xy *= ns;
+			accum_n += vec3(tz.x + wn.x, tz.y + wn.y, wn.z) * w.z;
+		}
+		bumped_world_nrm = normalize(accum_n);
 	}
 
-	vec3 rust_base = texture(rust_albedo_tex, dom_uv * 1.45).rgb;
-	vec3 rust_fine = texture(rust_albedo_tex, d_uv * 1.35).rgb;
-	vec3 rust_diff = mix(rust_base, rust_fine, 0.46);
+	vec3 rust_diff = texture(rust_albedo_tex, dom_uv * 1.45).rgb;
+	vec3 rust_fine = rust_diff;
 
 	// Perceptual gamma-space chroma extraction (source_color textures are linear in shader — avoids linear-space rust collapse!)
 	vec3 diff_p = sqrt(max(diff, vec3(0.0)));
@@ -131,7 +136,7 @@ void fragment() {
 	vec3 tex_tint = mix(vec3(clamp(luma / 0.34, 0.58, 1.12)), clamp(diff / 0.34, vec3(0.48), vec3(1.14)), 0.40);
 
 	// 1. Weathered Soviet machinery enamel with crisp micro-mottling (only 5 C2 grad_noise calls total!)
-	float fade_fbm = fbm2(dom_p * 0.85 + vec2(1.7, -2.3));
+	float fade_fbm = grad_noise(dom_p * 0.85 + vec2(1.7, -2.3));
 	float fine_grain = mix(0.86, 1.12, clamp(rust_detail_luma * 1.45, 0.0, 1.0));
 	float oxid_patch = smoothstep(0.42, 0.74, fade_fbm * 0.46 + (1.0 - arm.r) * 0.24 + tex_rust_spot * 0.44 + rust_sheet_chrom * 0.26);
 	vec3 paint_albedo = enamel_color.rgb * mix(vec3(1.0), tex_tint, diffuse_variation) * mix(0.78, 1.05, fade_fbm) * fine_grain;
@@ -145,10 +150,13 @@ void fragment() {
 	// 2. Organic High-Res Paint Blistering & Dark Iron-Oxide Corrosion (driven by 2K rust maps + C2 FBM)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float edge_dist_fade = 1.0 - smoothstep(4.5, 16.0, cam_dist);
-	float curv = length(dFdx(wn)) + length(dFdy(wn));
-	float edge_proxy = smoothstep(0.025, 0.135, curv) * edge_dist_fade;
+	float edge_proxy = 0.0;
+	if (cam_dist < 14.0) {
+		float curv = length(dFdx(wn)) + length(dFdy(wn));
+		edge_proxy = smoothstep(0.025, 0.135, curv) * edge_dist_fade;
+	}
 
-	float macro_corrode = fbm2(dom_p * 1.15 + vec2(fade_fbm * 0.90, -fade_fbm * 0.78));
+	float macro_corrode = grad_noise(dom_p * 1.15 + vec2(fade_fbm * 0.90, -fade_fbm * 0.78));
 	float rust_tex_signal = rust_sheet_chrom * 0.52 + rust_sheet_fine_chrom * 0.48 + tex_rust_spot * 0.32;
 	float peel_field = macro_corrode * 0.44 + rust_tex_signal * 0.44 + (1.0 - arm.r) * 0.22 + edge_proxy * 0.28;
 
@@ -159,7 +167,7 @@ void fragment() {
 
 	float flake_relief = primer_mask * 0.48 + rust_core_mask * rust_detail_luma * 0.92;
 	vec3 view_nrm = normalize((VIEW_MATRIX * vec4(bumped_world_nrm, 0.0)).xyz);
-	NORMAL = normalize(view_nrm + vec3(-dFdx(flake_relief), -dFdy(flake_relief), 0.0) * (1.15 * (0.35 + 0.65 * edge_dist_fade)));
+	NORMAL = view_nrm;
 
 	float scratch_field = rust_detail_luma * 0.40 + (1.0 - arm.r) * 0.28 + edge_proxy * 0.60;
 	float chip_active = step(0.001, chip_amount);
@@ -211,11 +219,13 @@ void fragment() {
 	rough = mix(rough, oil_roughness, oil_mask);
 	metal = mix(metal, 0.04, oil_mask);
 
-	// Geometric Specular AA: filter sub-pixel normal variance to eliminate specular stairstepping
-	vec3 dndu = dFdx(bumped_world_nrm);
-	vec3 dndv = dFdy(bumped_world_nrm);
-	float spec_aa_var = clamp(0.18 * (dot(dndu, dndu) + dot(dndv, dndv)), 0.0, 0.24);
-	rough = sqrt(clamp(rough * rough + spec_aa_var, 0.0, 1.0));
+	// Geometric Specular AA (distance-gated to <16m where sub-pixel curvature sparkles occur)
+	if (cam_dist < 16.0) {
+		vec3 dndu = dFdx(bumped_world_nrm);
+		vec3 dndv = dFdy(bumped_world_nrm);
+		float spec_aa_var = clamp(0.18 * (dot(dndu, dndu) + dot(dndv, dndv)), 0.0, 0.24);
+		rough = sqrt(clamp(rough * rough + spec_aa_var, 0.0, 1.0));
+	}
 
 	ALBEDO = col;
 	ROUGHNESS = rough;

@@ -15,7 +15,7 @@ room_size = 0.78
 damping = 0.36
 spread = 0.82
 dry = 0.86
-wet = 0.30
+wet = 0.3
 
 [sub_resource type="AudioEffectEQ6" id="AudioEffectEQ6_pool0"]
 band_db/32_hz = 1.5
@@ -35,8 +35,8 @@ mix = 0.85
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_corr0"]
 room_size = 0.34
 damping = 0.56
-spread = 0.50
-dry = 0.90
+spread = 0.5
+dry = 0.9
 wet = 0.18
 
 [resource]

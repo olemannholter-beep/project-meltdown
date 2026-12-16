@@ -16,6 +16,8 @@ var _tex_tide_orm: ImageTexture
 var _tex_oil_alb: ImageTexture
 var _tex_oil_orm: ImageTexture
 var _tex_rust_alb: ImageTexture
+var _tex_tire_alb: ImageTexture
+var _tex_tire_orm: ImageTexture
 var _procedural_textures: Array[ImageTexture] = []
 var _all_decals: Array[Decal] = []
 
@@ -48,6 +50,8 @@ func _exit_tree() -> void:
 	_tex_oil_alb = null
 	_tex_oil_orm = null
 	_tex_rust_alb = null
+	_tex_tire_alb = null
+	_tex_tire_orm = null
 
 
 func get_decal_count() -> int:
@@ -172,6 +176,33 @@ func _build_shared_decal_textures() -> void:
 	r_alb.generate_mipmaps()
 	_tex_rust_alb = ImageTexture.create_from_image(r_alb)
 
+	# 5. Worn dual forklift rubber tire tracks (256x512 + mipmaps)
+	var trw: int = 256
+	var trh: int = 512
+	var tr_alb: Image = Image.create(trw, trh, false, Image.FORMAT_RGBA8)
+	var tr_orm: Image = Image.create(trw, trh, false, Image.FORMAT_RGBA8)
+	for y: int in range(trh):
+		var vy: float = float(y) / float(trh - 1)
+		var env_v: float = smoothstep(0.02, 0.14, vy) * (1.0 - smoothstep(0.86, 0.98, vy))
+		for x: int in range(trw):
+			var ux: float = float(x) / float(trw - 1)
+			# Dual parallel wheel ruts around ux = 0.24 and 0.76
+			var d_l: float = absf(ux - 0.24)
+			var d_r: float = absf(ux - 0.76)
+			var rut_l: float = 1.0 - smoothstep(0.05, 0.14, d_l)
+			var rut_r: float = 1.0 - smoothstep(0.05, 0.14, d_r)
+			var rut: float = maxf(rut_l, rut_r)
+			var lug: float = 0.65 + 0.35 * sin(vy * 96.0 + ux * 12.0)
+			var grime_n: float = _fbm2(ux * 10.0 + 3.2, vy * 18.0 - 1.4)
+			var a: float = clampf(rut * env_v * lug * lerpf(0.42, 0.95, grime_n) * 0.66, 0.0, 0.68)
+			var tcol: Color = Color("#0c0e0d").lerp(Color("#1e1a15"), grime_n * 0.5)
+			tr_alb.set_pixel(x, y, Color(tcol.r, tcol.g, tcol.b, a))
+			tr_orm.set_pixel(x, y, Color(0.76, lerpf(0.76, 0.56, rut), 0.02, a))
+	tr_alb.generate_mipmaps()
+	tr_orm.generate_mipmaps()
+	_tex_tire_alb = ImageTexture.create_from_image(tr_alb)
+	_tex_tire_orm = ImageTexture.create_from_image(tr_orm)
+
 
 func _build_stencil_tex(text: String, hex_col: String) -> ImageTexture:
 	var glyphs: Dictionary = {
@@ -200,6 +231,16 @@ func _build_stencil_tex(text: String, hex_col: String) -> ImageTexture:
 		"Ь": ["#      ", "#      ", "#####  ", "#    # ", "#    # ", "#####  "],
 		"№": ["#  # ##", "## ## #", "# ### #", "#  # ##", "#  #   ", "#  #   "],
 		"4": ["#     #", "#     #", "#     #", "#######", "      #", "      #"],
+		"8": [" ##### ", "#     #", " ##### ", "#     #", "#     #", " ##### "],
+		"0": [" ##### ", "#    ##", "#   # #", "#  #  #", "##    #", " ##### "],
+		"Г": ["#######", "#      ", "#      ", "#      ", "#      ", "#      "],
+		"Л": ["  #####", " #    #", "#     #", "#     #", "#     #", "#     #"],
+		"Ч": ["#     #", "#     #", " ######", "      #", "      #", "      #"],
+		"Ш": ["#  #  #", "#  #  #", "#  #  #", "#  #  #", "#  #  #", "#######"],
+		"Щ": ["#  #  #", "#  #  #", "#  #  #", "#  #  #", "#######", "      #"],
+		"Ф": ["  ###  ", " # # # ", "#  #  #", " # # # ", "  ###  ", "   #   "],
+		"-": ["       ", "       ", " ##### ", "       ", "       ", "       "],
+		" ": ["       ", "       ", "       ", "       ", "       ", "       "],
 		"«": ["       ", "  #  # ", " #  #  ", "#  #   ", " #  #  ", "  #  # "],
 		"»": ["       ", " #  #  ", "  #  # ", "   #  #", "  #  # ", " #  #  "],
 		".": ["       ", "       ", "       ", "       ", "  ##   ", "  ##   "],
@@ -261,8 +302,8 @@ func _spawn_decal(
 	d.upper_fade = 0.16
 	d.lower_fade = 0.16
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 28.0
-	d.distance_fade_length = 12.0
+	d.distance_fade_begin = 72.0 if pos.z < -70.0 else 58.0
+	d.distance_fade_length = 18.0
 	parent.add_child(d)
 	_all_decals.append(d)
 	_decal_count += 1
@@ -277,11 +318,29 @@ func _spawn_floor_stencils() -> void:
 	var t_rad: ImageTexture = _build_stencil_tex("ОПАСНО РАДИАЦИЯ", "#d49824")
 	var t_pool: ImageTexture = _build_stencil_tex("БАССЕЙН ВЫДЕРЖКИ", "#d4cab0")
 	var t_reac4: ImageTexture = _build_stencil_tex("РЕАКТОР №4", "#d6aa2e")
+	var t_stock: ImageTexture = _build_stencil_tex("СЕКТОР ЗАПАСА ТВС", "#d6aa2e")
+	var t_rail: ImageTexture = _build_stencil_tex("ЖД ПУТЬ - ВЪЕЗД", "#d49824")
+	var t_lane: ImageTexture = _build_stencil_tex("ПРОЕЗД ПОГРУЗЧИКА", "#d6aa2e")
+	var t_park: ImageTexture = _build_stencil_tex("СТОЯНКА ПОГРУЗЧИКА - ВЗГ-84", "#d49824")
+	var t_tunnel: ImageTexture = _build_stencil_tex("ТОННЕЛЬ - ЖД ВЪЕЗД", "#d49824")
 
 	_spawn_decal(root, "Stencil_SchemaE_South", Vector3(0.0, 0.04, -45.2), Vector3(3.10, 0.22, 0.72), Vector3.ZERO, t_elena, null, 0.86)
 	_spawn_decal(root, "Stencil_Reaktor4_Entry", Vector3(0.0, 0.04, -38.8), Vector3(3.20, 0.22, 0.74), Vector3.ZERO, t_reac4, null, 0.84)
 	_spawn_decal(root, "Stencil_OpasnoRad_Pool", Vector3(7.15, 0.04, -54.5), Vector3(3.40, 0.22, 0.64), Vector3(0.0, 90.0, 0.0), t_rad, null, 0.84)
 	_spawn_decal(root, "Stencil_PoolLabel", Vector3(7.75, 0.04, -48.5), Vector3(3.10, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), t_pool, null, 0.80)
+	_spawn_decal(root, "Stencil_StockWing", Vector3(13.20, 0.04, -71.50), Vector3(4.20, 0.22, 0.76), Vector3.ZERO, t_stock, null, 0.86)
+	_spawn_decal(root, "Stencil_RailSpur", Vector3(-6.20, 0.04, -84.0), Vector3(3.60, 0.22, 0.68), Vector3(0.0, 90.0, 0.0), t_rail, null, 0.84)
+	_spawn_decal(root, "Stencil_ForkliftLane", Vector3(0.50, 0.04, -94.0), Vector3(4.60, 0.22, 0.72), Vector3(0.0, 90.0, 0.0), t_lane, null, 0.84)
+	_spawn_decal(root, "Stencil_ForkliftPark", Vector3(-15.70, 0.04, -84.2), Vector3(3.80, 0.22, 0.54), Vector3.ZERO, t_park, null, 0.86)
+	_spawn_decal(root, "Stencil_TunnelMouth", Vector3(-9.50, 0.04, -124.8), Vector3(4.40, 0.22, 0.72), Vector3.ZERO, t_tunnel, null, 0.86)
+	var t_bay_a: ImageTexture = _build_stencil_tex("СЕКЦИЯ А", "#d6aa2e")
+	var t_bay_b: ImageTexture = _build_stencil_tex("СЕКЦИЯ Б", "#d6aa2e")
+	var t_bay_c: ImageTexture = _build_stencil_tex("СЕКЦИЯ В", "#d6aa2e")
+	_spawn_decal(root, "Stencil_StockBayA", Vector3(14.50, 0.04, -48.0), Vector3(2.40, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), t_bay_a, null, 0.84)
+	_spawn_decal(root, "Stencil_StockBayB", Vector3(14.50, 0.04, -58.0), Vector3(2.40, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), t_bay_b, null, 0.84)
+	_spawn_decal(root, "Stencil_StockBayC", Vector3(14.50, 0.04, -68.0), Vector3(2.40, 0.22, 0.56), Vector3(0.0, 90.0, 0.0), t_bay_c, null, 0.84)
+	var t_east_hall: ImageTexture = _build_stencil_tex("ВОСТОЧНЫЙ ЗАЛ", "#d6aa2e")
+	_spawn_decal(root, "Stencil_EastWingThreshold", Vector3(23.80, 0.04, -104.00), Vector3(4.80, 0.22, 0.82), Vector3(0.0, -90.0, 0.0), t_east_hall, null, 0.86)
 
 
 func _spawn_hazard_and_tide_decals() -> void:
@@ -289,15 +348,61 @@ func _spawn_hazard_and_tide_decals() -> void:
 	root.name = "ReactorHazardAndTideDecals"
 	add_child(root)
 
-	# Spent Fuel Pool curb outer hazard chevron border (West side X=+8.30, North/South edges)
+	# Spent Fuel Pool curb outer hazard chevron border (West side X=+8.22, East side X=+12.18, North/South edges)
 	_spawn_decal(root, "PoolChevron_W", Vector3(8.22, 0.04, -54.5), Vector3(15.0, 0.20, 0.24), Vector3(0.0, 90.0, 0.0), _tex_chevron_alb, _tex_chevron_orm, 0.88)
+	_spawn_decal(root, "PoolChevron_E", Vector3(12.18, 0.04, -54.5), Vector3(15.0, 0.20, 0.24), Vector3(0.0, 90.0, 0.0), _tex_chevron_alb, _tex_chevron_orm, 0.88)
 	_spawn_decal(root, "PoolChevron_S", Vector3(10.20, 0.04, -46.72), Vector3(3.80, 0.20, 0.24), Vector3.ZERO, _tex_chevron_alb, _tex_chevron_orm, 0.88)
 	_spawn_decal(root, "PoolChevron_N", Vector3(10.20, 0.04, -62.28), Vector3(3.80, 0.20, 0.24), Vector3.ZERO, _tex_chevron_alb, _tex_chevron_orm, 0.88)
 
-	# Damp capillary tide lines along East & West concrete walls
-	for sz: float in [-42.0, -54.5, -67.0]:
-		_spawn_decal(root, "TideWallW_%d" % int(-sz), Vector3(-12.96, 0.14, sz), Vector3(11.8, 0.28, 0.28), Vector3(90.0, 90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
-		_spawn_decal(root, "TideWallE_%d" % int(-sz), Vector3(12.96, 0.14, sz), Vector3(11.8, 0.28, 0.28), Vector3(90.0, -90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	# Sealed South-East Fuel-Stock Bay (X=+17.2, Z=-48/-58/-68), 14m Forklift Lane & Rail Cargo Portal chevrons
+	var stock_zs: Array[float] = [-48.0, -58.0, -68.0]
+	for s_idx: int in range(stock_zs.size()):
+		var bz: float = stock_zs[s_idx]
+		_spawn_decal(root, "StockBayChevron_%d" % s_idx, Vector3(15.60, 0.04, bz), Vector3(5.60, 0.20, 0.24), Vector3(0.0, 90.0, 0.0), _tex_chevron_alb, _tex_chevron_orm, 0.86)
+	var lane_img: Image = Image.create(512, 16, false, Image.FORMAT_RGBA8)
+	for lx: int in range(512):
+		for ly: int in range(16):
+			var edge: bool = ly < 2 or ly >= 14
+			var dash_on: bool = ((lx / 16) % 2) == 0
+			var c_lane: Color = Color(0.84, 0.65, 0.14, 0.90) if (edge or dash_on) else Color(0.10, 0.10, 0.10, 0.65)
+			lane_img.set_pixel(lx, ly, c_lane)
+	var t_lane_border: ImageTexture = ImageTexture.create_from_image(lane_img)
+	_procedural_textures.append(t_lane_border)
+	_spawn_decal(root, "ForkliftLaneBorder_E", Vector3(4.50, 0.04, -99.0), Vector3(48.0, 0.20, 0.20), Vector3(0.0, 90.0, 0.0), t_lane_border, null, 0.84)
+	_spawn_decal(root, "ForkliftLaneBorder_W", Vector3(-7.45, 0.04, -99.0), Vector3(48.0, 0.20, 0.20), Vector3(0.0, 90.0, 0.0), t_lane_border, null, 0.84)
+	_spawn_decal(root, "ForkliftParkBayChevron_N", Vector3(-15.70, 0.04, -90.2), Vector3(3.80, 0.20, 0.22), Vector3.ZERO, _tex_chevron_alb, _tex_chevron_orm, 0.86)
+	_spawn_decal(root, "ForkliftParkBayChevron_S", Vector3(-15.70, 0.04, -85.8), Vector3(3.80, 0.20, 0.22), Vector3.ZERO, _tex_chevron_alb, _tex_chevron_orm, 0.86)
+	_spawn_decal(root, "RailPortalChevron_S", Vector3(-9.50, 0.04, -123.5), Vector3(11.60, 0.20, 0.28), Vector3.ZERO, _tex_chevron_alb, _tex_chevron_orm, 0.88)
+	var kiosk_b: Basis = Basis(Vector3.UP, deg_to_rad(65.0))
+	var kiosk_p: Vector3 = Vector3(-3.80, 0.04, -118.00)
+	_spawn_decal(root, "DispatchKioskHazard_F", kiosk_p + kiosk_b * Vector3(0.0, 0.0, 1.05), Vector3(2.40, 0.20, 0.24), Vector3(0.0, 65.0, 0.0), _tex_chevron_alb, _tex_chevron_orm, 0.88)
+
+	# Worn forklift rubber tire tracks along the 14m North Wing driving lane & bays
+	for tz: float in [-79.0, -91.0, -103.0, -115.0]:
+		_spawn_decal(root, "ForkliftTireLaneE_%d" % int(-tz), Vector3(1.10, 0.02, tz), Vector3(1.65, 0.14, 11.8), Vector3.ZERO, _tex_tire_alb, _tex_tire_orm, 0.86)
+		_spawn_decal(root, "ForkliftTireLaneW_%d" % int(-tz), Vector3(-3.60, 0.02, tz), Vector3(1.65, 0.14, 11.8), Vector3(0.0, 4.0, 0.0), _tex_tire_alb, _tex_tire_orm, 0.82)
+	_spawn_decal(root, "ForkliftTireTurnCharge", Vector3(-13.80, 0.02, -88.0), Vector3(1.50, 0.14, 8.20), Vector3(0.0, 82.0, 0.0), _tex_tire_alb, _tex_tire_orm, 0.86)
+	_spawn_decal(root, "ForkliftTireTurnStockA", Vector3(13.80, 0.02, -48.0), Vector3(1.45, 0.14, 5.40), Vector3(0.0, -80.0, 0.0), _tex_tire_alb, _tex_tire_orm, 0.80)
+	_spawn_decal(root, "ForkliftTireTurnStockB", Vector3(13.80, 0.02, -58.0), Vector3(1.45, 0.14, 5.40), Vector3(0.0, -78.0, 0.0), _tex_tire_alb, _tex_tire_orm, 0.82)
+
+	# Damp capillary tide lines along West wall (X=-20.96), sealed South-East wall, North-East Corner Piers, and North Wall Dado
+	for sz: float in [-42.0, -54.5, -67.0, -79.5, -92.0, -104.5, -118.0]:
+		_spawn_decal(root, "TideWallW_%d" % int(-sz), Vector3(-20.96, 0.14, sz), Vector3(11.8, 0.28, 0.28), Vector3(90.0, 90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	for sz_es: float in [-42.0, -54.5, -67.0, -79.5]:
+		_spawn_decal(root, "TideWallE_S_%d" % int(-sz_es), Vector3(20.96, 0.14, sz_es), Vector3(11.8, 0.28, 0.28), Vector3(90.0, -90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	_spawn_decal(root, "TideWallE_SouthCornerPier", Vector3(20.96, 0.14, -84.0), Vector3(3.8, 0.28, 0.28), Vector3(90.0, -90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	_spawn_decal(root, "TideWallE_NorthCornerPier", Vector3(20.96, 0.14, -124.0), Vector3(3.8, 0.28, 0.28), Vector3(90.0, -90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	_spawn_decal(root, "TideWallN_W", Vector3(-18.25, 0.14, -125.66), Vector3(5.2, 0.28, 0.28), Vector3(90.0, 0.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	_spawn_decal(root, "TideWallN_E1", Vector3(2.50, 0.14, -125.66), Vector3(11.2, 0.28, 0.28), Vector3(90.0, 0.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+	_spawn_decal(root, "TideWallN_E2", Vector3(14.50, 0.14, -125.66), Vector3(11.2, 0.28, 0.28), Vector3(90.0, 0.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.84)
+
+	# East L-Wing L-Junction Threshold Chevrons + Clean Perimeter Capillary Tide Lines (floor stays 100% empty!)
+	_spawn_decal(root, "EastWingJunctionChevron_MainOpen", Vector3(21.00, 0.04, -104.00), Vector3(35.20, 0.20, 0.28), Vector3(0.0, 90.0, 0.0), _tex_chevron_alb, _tex_chevron_orm, 0.86)
+	for ew_x: float in [28.0, 41.5, 55.0, 68.5, 82.0, 95.5, 108.5]:
+		_spawn_decal(root, "TideEastWingS_%d" % int(ew_x), Vector3(ew_x, 0.14, -82.04), Vector3(13.0, 0.28, 0.28), Vector3(90.0, 0.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.82)
+		_spawn_decal(root, "TideEastWingN_%d" % int(ew_x), Vector3(ew_x, 0.14, -125.96), Vector3(13.0, 0.28, 0.28), Vector3(90.0, 180.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.82)
+	for ew_z: float in [-89.5, -104.0, -118.5]:
+		_spawn_decal(root, "TideEastWingFE_%d" % int(-ew_z), Vector3(114.96, 0.14, ew_z), Vector3(14.0, 0.28, 0.28), Vector3(90.0, -90.0, 0.0), _tex_tide_alb, _tex_tide_orm, 0.82)
 
 
 func _spawn_oil_and_rust_decals() -> void:
@@ -312,13 +417,28 @@ func _spawn_oil_and_rust_decals() -> void:
 		["Oil_TK6_TrackS", Vector3(-9.50, 0.02, -62.2), 1.50],
 		["Oil_TK6_TrackN", Vector3(-9.50, 0.02, -66.8), 1.50],
 		["Oil_ShieldSouthCurb", Vector3(0.0, 0.02, -46.8), 1.25],
-		["Oil_ColW48", Vector3(-12.10, 0.02, -48.66), 0.95],
-		["Oil_ColE48", Vector3(12.10, 0.02, -48.66), 0.95],
+		["Oil_ColW48", Vector3(-20.10, 0.02, -48.66), 0.95],
+		["Oil_ColE48", Vector3(20.10, 0.02, -48.66), 0.95],
+		["Oil_NorthRailCask", Vector3(-9.50, 0.02, -77.50), 1.65],
+		["Oil_NorthRailDock_88", Vector3(-9.50, 0.02, -88.00), 1.45],
+		["Oil_NorthRailDock_102", Vector3(-9.50, 0.02, -102.00), 1.55],
+		["Oil_NorthRailDock_116", Vector3(-9.50, 0.02, -116.00), 1.40],
+		["Oil_NorthPortalThreshold", Vector3(-9.50, 0.02, -124.40), 1.75],
+		["Oil_DispatchKiosk", Vector3(-3.80, 0.02, -118.00), 1.65],
+		["Oil_StockBayA", Vector3(15.80, 0.02, -48.00), 1.25],
+		["Oil_StockBayB", Vector3(15.80, 0.02, -58.00), 1.30],
+		["Oil_StockBayC", Vector3(15.80, 0.02, -68.00), 1.25],
+		["Oil_EastTarpPallet", Vector3(17.50, 0.02, -43.20), 1.45],
+		["Oil_EastDrums", Vector3(18.40, 0.02, -53.00), 1.35],
+		["Oil_ForkliftPark", Vector3(-15.70, 0.02, -88.00), 1.40],
+		["Oil_ChargingBayDrums", Vector3(-19.50, 0.02, -91.60), 1.35],
+		["Oil_ChargingBayBench", Vector3(-18.60, 0.02, -94.40), 1.20],
 	]
 	for spec: Array in spots:
 		var s: float = float(spec[2])
 		_spawn_decal(root, str(spec[0]), spec[1] as Vector3, Vector3(s, 0.16, s), Vector3(0.0, float(_decal_count) * 41.0, 0.0), _tex_oil_alb, _tex_oil_orm, 0.82)
 
-	for rz: float in [-41.0, -49.0, -57.0, -65.0]:
-		_spawn_decal(root, "RustWallE_%d" % int(-rz), Vector3(12.95, 2.35, rz), Vector3(0.55, 0.26, 1.45), Vector3(90.0, -90.0, 0.0), _tex_rust_alb, null, 0.80)
-		_spawn_decal(root, "RustWallW_%d" % int(-rz), Vector3(-12.95, 2.35, rz), Vector3(0.55, 0.26, 1.45), Vector3(90.0, 90.0, 0.0), _tex_rust_alb, null, 0.80)
+	for rz: float in [-41.0, -49.0, -57.0, -65.0, -75.0, -85.0, -95.0, -108.0, -118.0]:
+		if (rz >= -85.5 or rz <= -122.5):
+			_spawn_decal(root, "RustWallE_%d" % int(-rz), Vector3(20.95, 2.35, rz), Vector3(0.55, 0.26, 1.45), Vector3(90.0, -90.0, 0.0), _tex_rust_alb, null, 0.80)
+		_spawn_decal(root, "RustWallW_%d" % int(-rz), Vector3(-20.95, 2.35, rz), Vector3(0.55, 0.26, 1.45), Vector3(90.0, 90.0, 0.0), _tex_rust_alb, null, 0.80)

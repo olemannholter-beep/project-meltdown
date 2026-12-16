@@ -55,6 +55,15 @@ Zero API keys are required (`User-Agent: MeltdownV2-Sector84-Forge/1.0 (Godot4.7
 
 ---
 
+## 3B. Mandatory Room-Overhaul Ingestion & Chiaroscuro Readability
+
+Every room, facade, or terrain overhaul MUST source real CC0 PBR texture sets (`1k` props / `2k` architecture, `nor_gl` + `arm` ORM) through `tools/polyhaven_forge_mcp/server.py` (never fall back to procedural-only noise for stone, tile, plaster, concrete, or wood):
+
+- **Large Wall / Dado Calibration:** Always keep `use_triplanar = true` and `use_world_triplanar = true` on dado panels and monolithic concrete (`brushed_concrete_04`, `concrete_wall_008`, `painted_concrete_02`, `interior_tiles`) with readable Soviet sage/enamel tints (avoid overly dark tints or missing triplanar UVs that crush walls to near `#030504` under low ambient).
+- **Matte Acoustic & Trim Discipline:** Keep large acoustic wall panels matte (`roughness ~0.65–0.85`, `metallic <= 0.35`) so cool architectural fill lights never create harsh grazing specular bands.
+
+---
+
 ## 4. Sector 84 Palette Tints & Grime / Edge-Wear `ShaderMaterial`
 
 Pass official Sector 84 hex codes to `tint_hex` when fetching painted metal, plastic, or concrete bases:

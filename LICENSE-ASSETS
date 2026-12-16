@@ -1,0 +1,44 @@
+# Meltdown is Propaganda — Assets, Lore & Branding License
+
+Copyright (c) 2026 Ole Kristian Østby Holter. All Rights Reserved.
+
+---
+
+## 1. Covered Works (Protected)
+
+Unless explicitly identified as third-party material in `THIRD_PARTY_NOTICES.md` (such as CC0 1.0 assets from Poly Haven or Freesound.org), all rights, title, and interest in and to the following creative works in this repository are strictly reserved by **Ole Kristian Østby Holter**:
+
+1. **3D Models, CAD Assemblies & Textures:** All original `.glb` models, CAD assemblies, meshes, materials, and bespoke textures under `assets/models/` and `assets/materials/` (excluding unmodified third-party CC0 materials under `assets/materials/polyhaven/`).
+2. **Audio & Music:** All original music tracks, compositions, voice/dialogue audio, and mastered sound mixes under `assets/audio/` (excluding unmodified third-party CC0 source recordings documented in `assets/audio/FREESOUND_CREDITS.md`).
+3. **Screenshots, Renders & Media:** All promotional screenshots, renders, posters, and video trailers under `docs/screenshots/` and `docs/media/`.
+4. **Narrative, Lore & Writing:** All original narrative writing, dialogue, directives, security manuals, worldbuilding, lore, and propaganda texts (including narrative strings and scripts inside `modules/`, `PRAVDA_TELEGRAF.md`, and `README.md`).
+5. **Branding & Trademarks:** All game titles, names, logos, and branding associated with this project, including **"Meltdown is Propaganda"**, **"K.O.M.R.A.D.-84"**, **"People's Automated Nuclear Plant No. 4"**, and **"Sector 84"** (when used in connection with this project).
+
+---
+
+## 2. Strictly Prohibited Without Express Prior Written Permission
+
+Without prior express written permission from **Ole Kristian Østby Holter**, you may **NOT**:
+
+- **Redistribute or Sell Assets:** Copy, redistribute, publish, sell, rent, lease, sublicense, or repackage any Covered Works, in whole or in part, including distributing compiled or exported game builds or uploading them to Steam, itch.io, app stores, or asset marketplaces.
+- **Reuse in Other Projects:** Extract, import, or reuse any Covered Works, lore, or branding in other video games, mods, commercial products, or derivative creative works.
+- **AI / ML Training & Scraping:** Scrape, ingest, or use any Covered Works (including 3D assets, textures, audio, screenshots, video, or narrative text) for machine-learning dataset creation or AI model training/fine-tuning.
+- **Misuse Branding:** Use the game's title, branding, or trademarks in any manner that suggests official affiliation, sponsorship, or endorsement.
+
+---
+
+## 3. Permitted Limited Uses
+
+Subject to compliance with this license and `LICENSE-CODE`:
+
+- **Personal Evaluation & Private Play:** You may clone, inspect, and run this repository locally on your own machine solely for personal, non-commercial evaluation, study, or private play.
+- **Upstream Contributions:** You may submit pull requests, bug reports, and issues directly to the upstream repository (`olemannholter-beep/project-meltdown`).
+- **Code-Only Forks:** You may fork, modify, and redistribute the MIT-licensed source code in accordance with `LICENSE-CODE`, **provided** that all Covered Works, lore, and branding governed by this `LICENSE-ASSETS` file are completely removed or replaced prior to any public, non-personal, or commercial distribution.
+
+---
+
+## 4. Disclaimer of Warranty & Inquiries
+
+THE COVERED WORKS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH THE COVERED WORKS.
+
+For commercial licensing, asset permissions, or branding inquiries, contact **Ole Kristian Østby Holter** via the official GitHub repository: `https://github.com/olemannholter-beep/project-meltdown`.

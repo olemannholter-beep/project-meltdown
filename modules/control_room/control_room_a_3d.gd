@@ -304,10 +304,13 @@ func _exit_tree() -> void:
 		_facility_scene_root.call("set_cctv_capture_zones", PackedStringArray())
 	_last_sent_capture_zones = PackedStringArray()
 	_facility_scene_root = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
+		return
+	if not is_visible_in_tree():
 		return
 	_anim_time += delta
 
@@ -489,6 +492,12 @@ func _rebuild_control_room() -> void:
 	_build_volumetrics_and_dust()
 	_build_atmosphere_decals()
 	_build_spatial_audio()
+
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_klaxon_rotor):
+		batch_excl.append(_klaxon_rotor)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 20.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 20.0)
 
 
 func _init_materials() -> void:
@@ -1298,8 +1307,25 @@ func _build_observation_mezzanine_and_stairs() -> void:
 			stair_tread_xf.append(_xf_box(Vector3(sx, sy, sz_c), Vector3(0.36, 0.05, 1.24)))
 
 		_add_box_proxy("StairWalkRampProxy_%s" % tag, Vector3(diag_len + 0.30, 0.16, 1.26), Vector3((x_bot + x_top) * 0.5, FLOOR_Y + MEZZ_Y_OFFSET * 0.5 - 0.08, sz_c), Vector3(0.0, 0.0, tilt_z))
-		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, sz_c + n_dir * 0.66), Vector3(x_top, by, sz_c + n_dir * 0.66), 5)
-		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, sz_c - n_dir * 0.66), Vector3(x_top, by, sz_c - n_dir * 0.66), 5)
+		var x_mid_st: float = (x_bot + x_top) * 0.5
+		var y_mid_st: float = FLOOR_Y + MEZZ_Y_OFFSET * 0.5 + 0.64
+		var x_dir_st: float = 1.0 if x_top > x_bot else -1.0
+		var z_rail_out: float = sz_c + n_dir * 0.66
+		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, z_rail_out), Vector3(x_top, by, z_rail_out), 5)
+		_add_box_proxy("StairRailProxy_%s_Out" % tag, Vector3(diag_len + 0.32, 1.36, 0.14), Vector3(x_mid_st, y_mid_st, sz_c + n_dir * 0.68), Vector3(0.0, 0.0, tilt_z))
+		_add_box_proxy("StairRailEndBot_%s_Out" % tag, Vector3(0.14, 1.36, 0.14), Vector3(x_bot, FLOOR_Y + 0.68, sz_c + n_dir * 0.68))
+		_add_box_proxy("StairRailEndTop_%s_Out" % tag, Vector3(0.14, 1.36, 0.14), Vector3(x_top, by + 0.68, sz_c + n_dir * 0.68))
+
+		var z_rail_in: float = sz_c - n_dir * 0.66
+		var in_x_top: float = -24.60 if tag == "SW" else x_top
+		var in_frac: float = absf(in_x_top - x_bot) / maxf(run_len, 0.01)
+		var in_y_top: float = lerpf(FLOOR_Y, by, in_frac)
+		var in_run: float = absf(in_x_top - x_bot)
+		var in_diag: float = sqrt(in_run * in_run + (in_y_top - FLOOR_Y) * (in_y_top - FLOOR_Y))
+		_append_railing_run_mm(rail_iron_xf, rail_chev_xf, Vector3(x_bot, FLOOR_Y, z_rail_in), Vector3(in_x_top, in_y_top, z_rail_in), 5)
+		_add_box_proxy("StairRailProxy_%s_In" % tag, Vector3(in_diag + 0.28, 1.36, 0.14), Vector3((x_bot + in_x_top) * 0.5, (FLOOR_Y + in_y_top) * 0.5 + 0.64, sz_c - n_dir * 0.68), Vector3(0.0, 0.0, tilt_z))
+		_add_box_proxy("StairRailEndBot_%s_In" % tag, Vector3(0.14, 1.36, 0.14), Vector3(x_bot + x_dir_st * 0.02, FLOOR_Y + 0.68, sz_c - n_dir * 0.68))
+		_add_box_proxy("StairRailEndTop_%s_In" % tag, Vector3(0.14, 1.36, 0.14), Vector3(in_x_top, in_y_top + 0.68, sz_c - n_dir * 0.68))
 
 	_spawn_mm_boxes(mez, "MezzAndStairIronMM", rail_iron_xf, _mat_cast_iron)
 	_spawn_mm_boxes(mez, "MezzAndStairChevronMM", rail_chev_xf, _mat_chevron)
@@ -2082,8 +2108,8 @@ func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot
 	d.lower_fade = 0.16
 	d.cull_mask = 1
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 28.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 

@@ -87,6 +87,8 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	var mat_jewel_ign: StandardMaterial3D = _make_emissive_std("Lada2106JewelIgn", Color("#6a1212"), Color("#ff2a22"), 0.05)
 	var mat_jewel_brake: StandardMaterial3D = _make_emissive_std("Lada2106JewelBrake", Color("#732c0a"), Color("#ff6a18"), 0.05)
 	var mat_jewel_high: StandardMaterial3D = _make_emissive_std("Lada2106JewelHighBeam", Color("#123666"), Color("#3fa2ff"), 0.0)
+	var mat_jewel_low_fuel: StandardMaterial3D = _make_emissive_std("Lada2106JewelLowFuel", Color("#7a1a0e"), Color("#ff3a18"), 0.04)
+	var mat_jewel_boost: StandardMaterial3D = _make_emissive_std("Lada2106JewelBoost", Color("#6b3b0a"), Color("#ff9e18"), 0.04)
 
 	var mat_bakelite: Material = _load_mat(PATH_MAT_BAKELITE, Color("#141414"))
 	var mat_chrome: Material = _load_mat(PATH_MAT_CHROME, Color("#c2c8cc"))
@@ -99,7 +101,7 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		mat_wheel_silver, mat_grille_matte, mat_tail_reflector, mat_walnut,
 		mat_vinyl_seat, mat_headliner, mat_needle, mat_lada_badge, mat_glass,
 		mat_amber_turn, mat_headlight_lens, mat_taillight_lens,
-		mat_brakelight_lens, mat_reverselight_lens, mat_jewel_ign, mat_jewel_brake, mat_jewel_high,
+		mat_brakelight_lens, mat_reverselight_lens, mat_jewel_ign, mat_jewel_brake, mat_jewel_high, mat_jewel_low_fuel, mat_jewel_boost,
 	]:
 		materials.append(m)
 
@@ -160,7 +162,7 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	visual_root.add_child(door_fr_pivot)
 	_instantiate_glb(door_fr_pivot, "DoorFR_CAD", PATH_GLB_DOOR_FR, slot_map, glb_meshes)
 
-	# --- 3. Articulated Rear Cargo Trunk Lid & 2 Cargo Slots ---
+	# --- 3. Articulated Rear Cargo Trunk Lid & 2 Cargo Slots (Left Jerrycan Cradle + Right Bay) ---
 	var trunk_pivot: Node3D = Node3D.new()
 	trunk_pivot.name = "TrunkLidPivot"
 	trunk_pivot.position = Vector3(0.0, 0.840, 1.07)
@@ -169,13 +171,60 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 
 	var cargo_slot_0: Marker3D = Marker3D.new()
 	cargo_slot_0.name = "TrunkCargoSlot_0"
-	cargo_slot_0.position = Vector3(0.26, 0.46, 1.48)
+	cargo_slot_0.position = Vector3(-0.32, 0.455, 1.50)
 	visual_root.add_child(cargo_slot_0)
+
+	# Physical Left Trunk Jerrycan Cradle & Buckled Canvas Strap ("КАНИСТРА 20Л")
+	var cradle_root: Node3D = Node3D.new()
+	cradle_root.name = "TrunkJerrycanCradle"
+	cradle_root.position = Vector3(-0.32, 0.452, 1.50)
+	visual_root.add_child(cradle_root)
+	_add_box(cradle_root, "CradleTrayBase", Vector3(0.34, 0.014, 0.24), Vector3(0.0, 0.004, 0.0), mat_underbody)
+	_add_box(cradle_root, "CradleRailFront", Vector3(0.35, 0.082, 0.016), Vector3(0.0, 0.044, -0.122), mat_underbody)
+	_add_box(cradle_root, "CradleRailRear", Vector3(0.35, 0.082, 0.016), Vector3(0.0, 0.044, 0.122), mat_underbody)
+	_add_box(cradle_root, "CradleRailLeft", Vector3(0.016, 0.082, 0.24), Vector3(-0.172, 0.044, 0.0), mat_underbody)
+	_add_box(cradle_root, "CradleRailRight", Vector3(0.016, 0.082, 0.24), Vector3(0.172, 0.044, 0.0), mat_underbody)
+	_add_plaque_small(cradle_root, "CradlePlaque", Vector3(0.0, 0.056, 0.132), Vector3(-18.0, 0.0, 0.0), 0.20, 0.038, "КАНИСТРА 20Л", mat_plaque, kfont)
+
+	var strap_pivot: Node3D = Node3D.new()
+	strap_pivot.name = "TrunkCradleStrapPivot"
+	strap_pivot.position = Vector3(0.0, 0.068, -0.118)
+	strap_pivot.rotation_degrees = Vector3(-68.0, 0.0, 0.0) # Unfastened rest pose
+	cradle_root.add_child(strap_pivot)
+	_add_box(strap_pivot, "CradleStrapBand", Vector3(0.042, 0.010, 0.26), Vector3(0.0, 0.285, 0.125), mat_vinyl_seat)
+	_add_box(strap_pivot, "CradleStrapDownL", Vector3(0.042, 0.295, 0.012), Vector3(0.0, 0.145, 0.002), mat_vinyl_seat)
+	_add_box(strap_pivot, "CradleStrapDownR", Vector3(0.042, 0.295, 0.012), Vector3(0.0, 0.145, 0.245), mat_vinyl_seat)
+	_add_box(strap_pivot, "CradleStrapBuckle", Vector3(0.054, 0.032, 0.018), Vector3(0.0, 0.175, 0.248), mat_brass)
 
 	var cargo_slot_1: Marker3D = Marker3D.new()
 	cargo_slot_1.name = "TrunkCargoSlot_1"
-	cargo_slot_1.position = Vector3(0.26, 0.46, 1.78)
+	cargo_slot_1.position = Vector3(0.32, 0.455, 1.58)
 	visual_root.add_child(cargo_slot_1)
+	_add_box(visual_root, "RightCargoMat", Vector3(0.38, 0.010, 0.42), Vector3(0.32, 0.450, 1.58), mat_rubber)
+
+	# --- 3B. Physical Hinged Right-Rear Fuel Flap + Recess + Brass Screw Cap ---
+	var fuel_bay_root: Node3D = Node3D.new()
+	fuel_bay_root.name = "FuelFillerBay"
+	fuel_bay_root.position = Vector3(0.794, 0.750, 1.495)
+	visual_root.add_child(fuel_bay_root)
+	_add_box(fuel_bay_root, "FuelPocketBezel", Vector3(0.016, 0.120, 0.134), Vector3(-0.002, 0.0, 0.0), mat_rubber)
+	_add_box(fuel_bay_root, "FuelPocketWell", Vector3(0.012, 0.096, 0.108), Vector3(0.001, 0.0, 0.0), mat_grille_matte)
+	_add_cyl(fuel_bay_root, "FuelFillerNeck", 0.026, 0.024, Vector3(0.005, 0.0, 0.0), mat_chrome, Vector3(0.0, 0.0, 90.0), 14)
+
+	var fuel_cap_pivot: Node3D = Node3D.new()
+	fuel_cap_pivot.name = "FuelCapPivot"
+	fuel_cap_pivot.position = Vector3(0.012, 0.0, 0.0)
+	fuel_bay_root.add_child(fuel_cap_pivot)
+	_add_cyl(fuel_cap_pivot, "FuelBrassCap", 0.028, 0.016, Vector3(0.002, 0.0, 0.0), mat_brass, Vector3(0.0, 0.0, 90.0), 16)
+	_add_box(fuel_cap_pivot, "FuelCapGripBar", Vector3(0.010, 0.014, 0.052), Vector3(0.008, 0.0, 0.0), mat_brass)
+	_add_box(fuel_bay_root, "FuelCapTether", Vector3(0.005, 0.048, 0.008), Vector3(0.008, -0.028, 0.032), mat_rubber, Vector3(14.0, 0.0, 0.0))
+
+	var fuel_flap_pivot: Node3D = Node3D.new()
+	fuel_flap_pivot.name = "FuelFlapPivot"
+	fuel_flap_pivot.position = Vector3(0.012, 0.0, -0.066)
+	fuel_bay_root.add_child(fuel_flap_pivot)
+	_add_box(fuel_flap_pivot, "FuelFlapDoor", Vector3(0.008, 0.112, 0.128), Vector3(0.002, 0.0, 0.066), mat_paint)
+	_add_box(fuel_flap_pivot, "FuelFlapFingerLip", Vector3(0.008, 0.034, 0.012), Vector3(0.006, 0.0, 0.125), mat_chrome)
 
 	# --- 4. Dual Articulated Windshield Wipers (Aligned to Bowed Windshield Plane) ---
 	var wiper_plane: Node3D = Node3D.new()
@@ -271,16 +320,19 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	var dial_tex_speedo: ImageTexture = _build_dial_texture(0, 160, 8, false, textures)
 	var dial_tex_tach: ImageTexture = _build_dial_texture(0, 7, 7, true, textures)
 	var dial_tex_small: ImageTexture = _build_dial_texture(0, 100, 4, false, textures)
+	var dial_tex_boost: ImageTexture = _build_dial_texture(0, 100, 5, false, textures, true)
 
 	var dash_backlight_mats: Array[StandardMaterial3D] = []
 	var speedo_res: Dictionary = _add_3d_gauge(cluster_root, "SpeedometerGauge", Vector3(-0.115, 0.005, 0.0), 0.052, dial_tex_speedo, mat_chrome, mat_needle, materials)
 	var tach_res: Dictionary = _add_3d_gauge(cluster_root, "TachometerGauge", Vector3(0.115, 0.005, 0.0), 0.052, dial_tex_tach, mat_chrome, mat_needle, materials)
 	var fuel_res: Dictionary = _add_3d_gauge(cluster_root, "FuelGauge", Vector3(0.225, 0.012, 0.0), 0.024, dial_tex_small, mat_chrome, mat_needle, materials)
 	var temp_res: Dictionary = _add_3d_gauge(cluster_root, "CoolantTempGauge", Vector3(0.285, 0.012, 0.0), 0.024, dial_tex_small, mat_chrome, mat_needle, materials)
+	var boost_res: Dictionary = _add_3d_gauge(cluster_root, "BoostGauge", Vector3(0.345, 0.012, 0.0), 0.024, dial_tex_boost, mat_chrome, mat_needle, materials)
 	dash_backlight_mats.append(speedo_res["dial_mat"] as StandardMaterial3D)
 	dash_backlight_mats.append(tach_res["dial_mat"] as StandardMaterial3D)
 	dash_backlight_mats.append(fuel_res["dial_mat"] as StandardMaterial3D)
 	dash_backlight_mats.append(temp_res["dial_mat"] as StandardMaterial3D)
+	dash_backlight_mats.append(boost_res["dial_mat"] as StandardMaterial3D)
 
 	_add_box(cluster_root, "JewelBezelIgn", Vector3(0.018, 0.012, 0.006), Vector3(-0.030, 0.036, 0.002), mat_bakelite)
 	_add_box(cluster_root, "JewelLampIgn", Vector3(0.013, 0.008, 0.007), Vector3(-0.030, 0.036, 0.003), mat_jewel_ign)
@@ -288,6 +340,10 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	_add_box(cluster_root, "JewelLampBrake", Vector3(0.013, 0.008, 0.007), Vector3(0.0, 0.036, 0.003), mat_jewel_brake)
 	_add_box(cluster_root, "JewelBezelHigh", Vector3(0.018, 0.012, 0.006), Vector3(0.030, 0.036, 0.002), mat_bakelite)
 	_add_box(cluster_root, "JewelLampHigh", Vector3(0.013, 0.008, 0.007), Vector3(0.030, 0.036, 0.003), mat_jewel_high)
+	_add_box(cluster_root, "JewelBezelBoost", Vector3(0.016, 0.011, 0.006), Vector3(0.345, 0.044, 0.002), mat_bakelite)
+	_add_box(cluster_root, "JewelLampBoost", Vector3(0.011, 0.007, 0.007), Vector3(0.345, 0.044, 0.003), mat_jewel_boost)
+	_add_box(cluster_root, "JewelBezelLowFuel", Vector3(0.016, 0.011, 0.006), Vector3(0.225, 0.044, 0.002), mat_bakelite)
+	_add_box(cluster_root, "JewelLampLowFuel", Vector3(0.011, 0.007, 0.007), Vector3(0.225, 0.044, 0.003), mat_jewel_low_fuel)
 
 	# CAD Steering Wheel + Wiper Stalk + Ignition Key + Headlight Rocker
 	var steering_wheel: Node3D = Node3D.new()
@@ -334,17 +390,37 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		mirror_vp = SubViewport.new()
 		mirror_vp.name = "RearViewMirrorViewport"
 		mirror_vp.size = Vector2i(256, 96)
-		mirror_vp.msaa_3d = Viewport.MSAA_DISABLED
+		var proj_msaa: int = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_4X))
+		mirror_vp.msaa_3d = clampi(proj_msaa, Viewport.MSAA_DISABLED, Viewport.MSAA_8X) as Viewport.MSAA
+		mirror_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		mirror_vp.use_taa = false
 		mirror_vp.use_hdr_2d = false
-		mirror_vp.positional_shadow_atlas_size = 0
 		mirror_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		cockpit_root.add_child(mirror_vp)
+
+		var mirror_env: Environment = Environment.new()
+		mirror_env.background_mode = Environment.BG_COLOR
+		mirror_env.background_color = Color("#0c1420")
+		mirror_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		mirror_env.ambient_light_color = Color("#5a7496")
+		mirror_env.ambient_light_energy = 0.24
+		mirror_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		mirror_env.glow_enabled = false
+		mirror_env.ssao_enabled = false
+		mirror_env.ssil_enabled = false
+		mirror_env.ssr_enabled = false
+		mirror_env.sdfgi_enabled = false
+		mirror_env.volumetric_fog_enabled = false
+		mirror_env.fog_enabled = true
+		mirror_env.fog_light_color = Color("#1b2838")
+		mirror_env.fog_density = 0.008
 
 		mirror_cam = Camera3D.new()
 		mirror_cam.name = "RearMirrorCamera3D"
 		mirror_cam.fov = 52.0
 		mirror_cam.near = 0.25
 		mirror_cam.far = 160.0
+		mirror_cam.environment = mirror_env
 		mirror_vp.add_child(mirror_cam)
 
 		mirror_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -387,9 +463,9 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		sp.shadow_blur = 1.55
 		sp.shadow_opacity = 0.92
 		sp.distance_fade_enabled = true
-		sp.distance_fade_begin = 92.0
-		sp.distance_fade_shadow = 55.0
-		sp.distance_fade_length = 24.0
+		sp.distance_fade_begin = 150.0
+		sp.distance_fade_shadow = 85.0
+		sp.distance_fade_length = 35.0
 		sp.visible = false
 		visual_root.add_child(sp)
 		headlight_spots.append(sp)
@@ -442,6 +518,146 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	exhaust_pts.draw_pass_1 = puff_mesh
 	visual_root.add_child(exhaust_pts)
 
+	# --- 8B. Forsazh Boost Exhaust Flame & Tailpipe Glow + Dual Rear Tire Drift/Slip Smoke/Snow ---
+	var soft_puff_tex: ImageTexture = _make_soft_puff_texture(textures)
+
+	var flame_pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	flame_pm.direction = Vector3(0.0, 0.04, 1.0)
+	flame_pm.spread = 8.0
+	flame_pm.initial_velocity_min = 2.8
+	flame_pm.initial_velocity_max = 4.6
+	flame_pm.gravity = Vector3(0.0, 0.35, 0.0)
+	flame_pm.damping_min = 4.0
+	flame_pm.damping_max = 6.5
+	flame_pm.scale_min = 0.16
+	flame_pm.scale_max = 0.34
+	flame_pm.color = Color(1.0, 0.56, 0.16, 0.92)
+	materials.append(flame_pm)
+
+	var flame_mat: StandardMaterial3D = StandardMaterial3D.new()
+	flame_mat.resource_name = "LadaBoostFlameMat"
+	flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame_mat.albedo_color = Color(1.0, 0.62, 0.22, 0.92)
+	flame_mat.albedo_texture = soft_puff_tex
+	flame_mat.emission_enabled = true
+	flame_mat.emission = Color("#ff6a18")
+	flame_mat.emission_energy_multiplier = 2.8
+	flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flame_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	flame_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	flame_mat.billboard_keep_scale = true
+	flame_mat.vertex_color_use_as_albedo = true
+	materials.append(flame_mat)
+
+	var flame_quad: QuadMesh = QuadMesh.new()
+	flame_quad.size = Vector2(0.28, 0.28)
+	flame_quad.material = flame_mat
+
+	var boost_flame_pts: GPUParticles3D = GPUParticles3D.new()
+	boost_flame_pts.name = "LadaBoostFlame"
+	boost_flame_pts.position = Vector3(-0.48, 0.25, 2.24)
+	boost_flame_pts.amount = 24
+	boost_flame_pts.lifetime = 0.11
+	boost_flame_pts.local_coords = true
+	boost_flame_pts.emitting = false
+	boost_flame_pts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	boost_flame_pts.process_material = flame_pm
+	boost_flame_pts.draw_pass_1 = flame_quad
+	visual_root.add_child(boost_flame_pts)
+
+	var boost_tail_light: OmniLight3D = OmniLight3D.new()
+	boost_tail_light.name = "LadaBoostTailLight"
+	boost_tail_light.position = Vector3(-0.48, 0.30, 2.35)
+	boost_tail_light.light_color = Color("#ff7a1e")
+	boost_tail_light.light_energy = 0.0
+	boost_tail_light.omni_range = 2.8
+	boost_tail_light.omni_attenuation = 1.65
+	boost_tail_light.shadow_enabled = false
+	boost_tail_light.visible = false
+	visual_root.add_child(boost_tail_light)
+
+	var slip_fade_grad: Gradient = Gradient.new()
+	slip_fade_grad.offsets = PackedFloat32Array([0.0, 0.04, 0.45, 1.0])
+	slip_fade_grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 1.0, 1.0, 0.94),
+		Color(1.0, 1.0, 1.0, 0.72),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var slip_fade_tex: GradientTexture1D = GradientTexture1D.new()
+	slip_fade_tex.gradient = slip_fade_grad
+	textures.append(slip_fade_tex)
+
+	var slip_scale_curve: Curve = Curve.new()
+	slip_scale_curve.add_point(Vector2(0.0, 0.42))
+	slip_scale_curve.add_point(Vector2(0.28, 1.25))
+	slip_scale_curve.add_point(Vector2(0.68, 1.95))
+	slip_scale_curve.add_point(Vector2(1.0, 2.45))
+	var slip_scale_tex: CurveTexture = CurveTexture.new()
+	slip_scale_tex.curve = slip_scale_curve
+	textures.append(slip_scale_tex)
+
+	var tire_slip_particles: Array[GPUParticles3D] = []
+	var tire_slip_mats: Array[StandardMaterial3D] = []
+	for s_idx: int in range(2):
+		var sx: float = -0.68 if s_idx == 0 else 0.68
+		var slip_pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+		slip_pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		slip_pm.emission_box_extents = Vector3(0.08, 0.03, 0.12)
+		slip_pm.direction = Vector3(0.0, 0.48, 1.0)
+		slip_pm.spread = 20.0
+		slip_pm.initial_velocity_min = 1.2
+		slip_pm.initial_velocity_max = 2.6
+		slip_pm.gravity = Vector3(0.0, 1.05, 0.0)
+		slip_pm.damping_min = 1.8
+		slip_pm.damping_max = 2.8
+		slip_pm.angle_min = -180.0
+		slip_pm.angle_max = 180.0
+		slip_pm.angular_velocity_min = -45.0
+		slip_pm.angular_velocity_max = 45.0
+		slip_pm.scale_min = 0.90
+		slip_pm.scale_max = 1.30
+		slip_pm.scale_curve = slip_scale_tex
+		slip_pm.color = Color.WHITE
+		slip_pm.color_ramp = slip_fade_tex
+		materials.append(slip_pm)
+
+		var slip_mat: StandardMaterial3D = StandardMaterial3D.new()
+		slip_mat.resource_name = "LadaTireSlipMat_%s" % ("RL" if s_idx == 0 else "RR")
+		slip_mat.albedo_color = Color(0.86, 0.88, 0.92, 0.88)
+		slip_mat.albedo_texture = soft_puff_tex
+		slip_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		slip_mat.disable_receive_shadows = true
+		slip_mat.emission_enabled = true
+		slip_mat.emission = Color(0.36, 0.38, 0.42)
+		slip_mat.emission_energy_multiplier = 0.42
+		slip_mat.roughness = 0.96
+		slip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		slip_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		slip_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		slip_mat.billboard_keep_scale = true
+		slip_mat.vertex_color_use_as_albedo = true
+		materials.append(slip_mat)
+		tire_slip_mats.append(slip_mat)
+
+		var slip_quad: QuadMesh = QuadMesh.new()
+		slip_quad.size = Vector2(0.62, 0.62)
+		slip_quad.material = slip_mat
+
+		var slip_pts: GPUParticles3D = GPUParticles3D.new()
+		slip_pts.name = "TireSlipParticles_%s" % ("RL" if s_idx == 0 else "RR")
+		slip_pts.position = Vector3(sx, 0.34, 1.30)
+		slip_pts.amount = 160
+		slip_pts.lifetime = 1.05
+		slip_pts.local_coords = false
+		slip_pts.emitting = false
+		slip_pts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		slip_pts.process_material = slip_pm
+		slip_pts.draw_pass_1 = slip_quad
+		visual_root.add_child(slip_pts)
+		tire_slip_particles.append(slip_pts)
+
 	# --- 9. Layer-2 Interactables (Doors, Cargo Trunk, Dash Switches) ---
 	var b_door_fl: StaticBody3D = _add_layer2_trigger(door_fl_pivot, "DoorEnter_FL", Vector3(-0.04, 0.18, 0.49), Vector3(0.24, 0.88, 0.98))
 	interactables[b_door_fl.get_rid()] = "door_enter"
@@ -455,13 +671,18 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	var trunk_cargo_triggers: Array[StaticBody3D] = []
 	for ci: int in range(2):
 		var slot_m: Marker3D = cargo_slot_0 if ci == 0 else cargo_slot_1
-		var b_cargo: StaticBody3D = _add_layer2_trigger(visual_root, "TrunkCargoTrigger_%d" % ci, slot_m.position + Vector3(0.0, 0.14, 0.0), Vector3(0.48, 0.34, 0.38))
+		var b_cargo: StaticBody3D = _add_layer2_trigger(visual_root, "TrunkCargoTrigger_%d" % ci, slot_m.position + Vector3(0.0, 0.16, 0.0), Vector3(0.42, 0.36, 0.44))
 		b_cargo.set_meta("lada_trunk_slot_idx", ci)
 		b_cargo.set_meta("lada_vehicle", owner_vehicle)
 		var cs_cargo: CollisionShape3D = b_cargo.get_child(0) as CollisionShape3D
 		if cs_cargo != null:
 			cs_cargo.disabled = true
 		trunk_cargo_triggers.append(b_cargo)
+
+	var b_fuel_cap: StaticBody3D = _add_layer2_trigger(visual_root, "LadaFuelCapTrigger", Vector3(0.835, 0.750, 1.495), Vector3(0.24, 0.24, 0.26))
+	b_fuel_cap.set_meta("lada_fuel_cap", true)
+	b_fuel_cap.set_meta("lada_vehicle", owner_vehicle)
+	interactables[b_fuel_cap.get_rid()] = "lada_fuel_cap"
 
 	var b_ign: StaticBody3D = _add_layer2_trigger(owner_vehicle, "DashIgnitionTrigger", Vector3(-0.22, 0.72, -0.49), Vector3(0.08, 0.08, 0.08))
 	interactables[b_ign.get_rid()] = "dash_ignition"
@@ -479,6 +700,10 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		"door_fl_pivot": door_fl_pivot,
 		"door_fr_pivot": door_fr_pivot,
 		"trunk_pivot": trunk_pivot,
+		"trunk_cradle_strap_pivot": strap_pivot,
+		"fuel_flap_pivot": fuel_flap_pivot,
+		"fuel_cap_pivot": fuel_cap_pivot,
+		"fuel_cap_trigger": b_fuel_cap,
 		"cargo_slots": [cargo_slot_0, cargo_slot_1],
 		"trunk_cargo_triggers": trunk_cargo_triggers,
 		"wiper_pivots": wiper_pivots,
@@ -497,6 +722,7 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		"tach_needle": tach_res["needle"],
 		"fuel_needle": fuel_res["needle"],
 		"temp_needle": temp_res["needle"],
+		"boost_needle": boost_res["needle"],
 		"shifter_pivot": shifter_pivot,
 		"handbrake_pivot": handbrake_pivot,
 		"ignition_key_pivot": ign_pivot,
@@ -506,6 +732,8 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		"jewel_ign_mat": mat_jewel_ign,
 		"jewel_brake_mat": mat_jewel_brake,
 		"jewel_highbeam_mat": mat_jewel_high,
+		"jewel_low_fuel_mat": mat_jewel_low_fuel,
+		"jewel_boost_mat": mat_jewel_boost,
 		"headlight_lens_mat": mat_headlight_lens,
 		"taillight_lens_mat": mat_taillight_lens,
 		"brakelight_lens_mat": mat_brakelight_lens,
@@ -513,6 +741,10 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		"headlight_spots": headlight_spots,
 		"taillight_omni": tail_omni,
 		"exhaust_particles": exhaust_pts,
+		"boost_flame_particles": boost_flame_pts,
+		"boost_tail_light": boost_tail_light,
+		"tire_slip_particles": tire_slip_particles,
+		"tire_slip_mats": tire_slip_mats,
 		"interactables": interactables,
 	}
 
@@ -620,7 +852,8 @@ static func _build_dial_texture(
 	_max_v: int,
 	major_ticks: int,
 	with_redline: bool,
-	textures: Array[Texture2D]
+	textures: Array[Texture2D],
+	low_redline: bool = false
 ) -> ImageTexture:
 	var sz: int = 128
 	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -640,9 +873,11 @@ static func _build_dial_texture(
 				var pcol: Color = col_face
 				if d >= 56.5:
 					pcol = col_ring
-				elif d >= 53.0 and with_redline:
+				elif d >= 53.0 and (with_redline or low_redline):
 					var ang: float = atan2(float(y) - c.y, float(x) - c.x)
-					if ang > -0.35 and ang < 0.72:
+					if with_redline and ang > -0.35 and ang < 0.72:
+						pcol = col_red
+					elif low_redline and ang > 2.35 and ang < 3.05:
 						pcol = col_red
 				elif d <= 5.5:
 					pcol = Color("#282c2a")
@@ -657,7 +892,8 @@ static func _build_dial_texture(
 		var is_major: bool = (ti % 2) == 0
 		var r_in: float = 41.0 if is_major else 46.0
 		var r_out: float = 54.0
-		var tcol: Color = col_red if (with_redline and frac >= 0.78) else (col_green if is_major else col_tick)
+		var is_red_tick: bool = (with_redline and frac >= 0.78) or (low_redline and frac <= 0.24)
+		var tcol: Color = col_red if is_red_tick else (col_green if is_major else col_tick)
 		var steps_r: int = 16
 		for ri: int in range(steps_r):
 			var rr: float = lerpf(r_in, r_out, float(ri) / float(steps_r - 1))
@@ -798,6 +1034,66 @@ static func _add_cyl(
 	mi.rotation_degrees = rot_deg
 	parent.add_child(mi)
 	return mi
+
+
+static func _make_soft_puff_texture(textures: Array[Texture2D]) -> ImageTexture:
+	var sz: int = 96
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half: float = float(sz - 1) * 0.5
+	var inv_r: float = 1.0 / (half - 2.0)
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 8421061
+	var g1_n: int = 6
+	var g2_n: int = 12
+	var g1: PackedFloat32Array = PackedFloat32Array()
+	g1.resize(g1_n * g1_n)
+	for i: int in range(g1.size()):
+		g1[i] = rng.randf()
+	var g2: PackedFloat32Array = PackedFloat32Array()
+	g2.resize(g2_n * g2_n)
+	for i: int in range(g2.size()):
+		g2[i] = rng.randf()
+
+	var sample_grid: Callable = func(grid: PackedFloat32Array, gn: int, u: float, v: float) -> float:
+		var gx: float = u * float(gn)
+		var gy: float = v * float(gn)
+		var x0: int = posmod(int(floor(gx)), gn)
+		var y0: int = posmod(int(floor(gy)), gn)
+		var x1: int = (x0 + 1) % gn
+		var y1: int = (y0 + 1) % gn
+		var fx: float = gx - floor(gx)
+		var fy: float = gy - floor(gy)
+		var sx: float = fx * fx * (3.0 - 2.0 * fx)
+		var sy: float = fy * fy * (3.0 - 2.0 * fy)
+		var n00: float = grid[y0 * gn + x0]
+		var n10: float = grid[y0 * gn + x1]
+		var n01: float = grid[y1 * gn + x0]
+		var n11: float = grid[y1 * gn + x1]
+		return lerpf(lerpf(n00, n10, sx), lerpf(n01, n11, sx), sy)
+
+	for py: int in range(sz):
+		for px: int in range(sz):
+			var nx: float = (float(px) - half) * inv_r
+			var ny: float = (float(py) - half) * inv_r
+			var d_edge: float = sqrt(nx * nx + ny * ny)
+			if d_edge >= 1.0:
+				img.set_pixel(px, py, Color(1.0, 1.0, 1.0, 0.0))
+				continue
+			var u: float = float(px) / float(sz)
+			var v: float = float(py) / float(sz)
+			var n1: float = float(sample_grid.call(g1, g1_n, u, v))
+			var n2: float = float(sample_grid.call(g2, g2_n, u, v))
+			var fbm: float = n1 * 0.65 + n2 * 0.35
+			var warp_d: float = clampf(d_edge + (fbm - 0.5) * 0.24, 0.0, 1.0)
+			var core: float = exp(-warp_d * warp_d * 3.4)
+			var edge_fade: float = 1.0 - smoothstep(0.55, 1.0, d_edge)
+			var alpha: float = clampf(core * edge_fade * (0.76 + 0.36 * fbm), 0.0, 1.0)
+			img.set_pixel(px, py, Color(1.0, 1.0, 1.0, alpha))
+	img.generate_mipmaps()
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	textures.append(tex)
+	return tex
 
 
 static func _make_enamel_micro_normal(textures: Array[Texture2D]) -> ImageTexture:

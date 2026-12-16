@@ -23,5 +23,6 @@ shader_parameter/base_grime_strength = 0.96
 shader_parameter/top_oil_strength = 0.95
 shader_parameter/top_deck_y = 1.35
 shader_parameter/streak_strength = 0.44
+shader_parameter/tie_hole_strength = 0.58
 shader_parameter/sill_y = 7.2
 shader_parameter/ceiling_y = 13.8

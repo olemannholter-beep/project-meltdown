@@ -188,6 +188,7 @@ var _facility_lights: Array[Dictionary] = []
 var _floor_landings: Dictionary = {}  # int floor_idx -> Node3D
 var _loaded_floor_idx: int = 0
 var _loaded_floor_node: Node3D = null
+var _cached_floor_scenes: Dictionary = {}  # int floor_idx -> PackedScene
 var _active_floor_lights: Array[Dictionary] = []
 var _floor_occluders: Array[OccluderInstance3D] = []
 var _base_proxy_count: int = 0
@@ -352,6 +353,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_unload_upper_floor()
+	_cached_floor_scenes.clear()
 	_floor_landings.clear()
 	if not Engine.is_editor_hint() and SignalBus.security_clearance_changed.is_connected(_on_clearance_changed):
 		SignalBus.security_clearance_changed.disconnect(_on_clearance_changed)
@@ -512,6 +514,10 @@ func get_target_floor() -> int:
 	return _target_floor
 
 
+func is_player_inside_cab() -> bool:
+	return _is_player_inside_cab()
+
+
 func apply_facility_power_scale(sodium_scale: float) -> void:
 	for entry: Dictionary in _active_floor_lights:
 		var light_node: Light3D = entry.get("light") as Light3D
@@ -550,7 +556,11 @@ func ensure_floor_loaded(floor_idx: int) -> void:
 
 	if floor_scene_path.is_empty() or not ResourceLoader.exists(floor_scene_path):
 		return
-	var floor_ps: PackedScene = load(floor_scene_path) as PackedScene
+	var floor_ps: PackedScene = _cached_floor_scenes.get(idx) as PackedScene
+	if floor_ps == null:
+		floor_ps = load(floor_scene_path) as PackedScene
+		if floor_ps != null:
+			_cached_floor_scenes[idx] = floor_ps
 	if floor_ps == null:
 		return
 	var floor_inst: Node3D = floor_ps.instantiate() as Node3D
@@ -595,35 +605,10 @@ func _unload_upper_floor() -> void:
 	_loaded_floor_idx = 0
 
 
-func _attach_floor_occluders(floor_inst: Node3D, idx: int) -> void:
-	if idx == 2 or idx == 3:
-		return
-	var fy: float = float(FLOOR_DEFS[idx]["y"])
-	var occ_root: Node3D = Node3D.new()
-	occ_root.name = "FloorOccluderSlabs_%d" % idx
-	floor_inst.add_child(occ_root)
-
-	# Horizontal floor slab occluder (sits 6-14cm below walking surface so subfloor trenches remain unclipped)
-	var floor_y_off: float = -0.14
-	var slab_occ: OccluderInstance3D = OccluderInstance3D.new()
-	slab_occ.name = "FloorSlabOccluder_%d" % idx
-	var slab_box: BoxOccluder3D = BoxOccluder3D.new()
-	slab_box.size = Vector3(17.6, 0.14, 14.0)
-	slab_occ.occluder = slab_box
-	slab_occ.position = Vector3(-6.40, fy + floor_y_off, -40.00)
-	occ_root.add_child(slab_occ)
-	_floor_occluders.append(slab_occ)
-
-	# Upper ceiling slab occluder
-	var ceil_h: float = 4.20 if idx == 2 else 4.10
-	var ceil_occ: OccluderInstance3D = OccluderInstance3D.new()
-	ceil_occ.name = "CeilSlabOccluder_%d" % idx
-	var ceil_box: BoxOccluder3D = BoxOccluder3D.new()
-	ceil_box.size = Vector3(17.6, 0.14, 14.0)
-	ceil_occ.occluder = ceil_box
-	ceil_occ.position = Vector3(-6.40, fy + ceil_h + 0.12, -40.00)
-	occ_root.add_child(ceil_occ)
-	_floor_occluders.append(ceil_occ)
+func _attach_floor_occluders(_floor_inst: Node3D, _idx: int) -> void:
+	# LobbyFloor13D, ControlRoomA3D, and KomradServerRoom3D all build their own exact per-room
+	# floor/ceiling/wall BoxOccluder3Ds; avoid attaching redundant duplicate slabs here.
+	return
 
 
 func get_control_targets() -> Dictionary:
@@ -2127,13 +2112,15 @@ func _command_go_to_floor(floor_idx: int) -> void:
 		return
 
 	if _state == ElevState.MOVING:
-		ensure_floor_loaded(_target_floor)
+		if _is_player_inside_cab():
+			ensure_floor_loaded(_target_floor)
 		_status_banner = "REROUTING TO %s" % str(FLOOR_DEFS[_target_floor]["short"])
 		_update_indicators()
 		return
 
 	if _doors_open_frac <= 0.02:
-		ensure_floor_loaded(_target_floor)
+		if _is_player_inside_cab():
+			ensure_floor_loaded(_target_floor)
 		_state = ElevState.MOVING
 		_cab_vel_y = 0.0
 		_cab_accel_y = 0.0
@@ -2186,7 +2173,8 @@ func _on_doors_finished_closing() -> void:
 		_status_banner = "DOORS CLOSED"
 		_update_indicators()
 		return
-	ensure_floor_loaded(_target_floor)
+	if _is_player_inside_cab():
+		ensure_floor_loaded(_target_floor)
 	_state = ElevState.MOVING
 	_cab_vel_y = 0.0
 	_cab_accel_y = 0.0

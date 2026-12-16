@@ -14,6 +14,16 @@ extends Node3D
 const PATH_CANOPY_KIOSK_GLB: String = "res://assets/models/exterior/soviet_azs84_canopy_and_kiosk.glb"
 const PATH_PUMP_GLB: String = "res://assets/models/exterior/soviet_fuel_pump_nara27.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
+const PATH_VT323_FONT: String = "res://assets/fonts/VT323-Regular.ttf"
+const PATH_PUMP_MOTOR_LOOP: String = "res://assets/audio/exterior/nara27_pump_motor_loop.wav"
+const PATH_METER_BELL_DING: String = "res://assets/audio/exterior/nara27_meter_bell_ding.wav"
+
+const PUMP_RATE_GRID_LPS: float = 4.0
+const PUMP_RATE_TRICKLE_LPS: float = 1.2
+const TRAY_LOCAL_OFFSETS: Array[Vector3] = [
+	Vector3(-3.48, 0.18, 0.0),
+	Vector3(3.48, 0.18, 0.0),
+]
 
 const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
@@ -56,6 +66,21 @@ var _static_body: StaticBody3D = null
 var _proxy_count: int = 0
 var _facility_lights: Array[Dictionary] = []
 var _pump_triggers: Array[StaticBody3D] = []
+var _tray_triggers: Array[StaticBody3D] = []
+var _tray_anchors: Array[Marker3D] = []
+var _tray_items: Array[Dictionary] = [{}, {}]
+var _tray_visuals: Array[Dictionary] = [{}, {}]
+
+var _pump_nodes: Array[Node3D] = []
+var _pump_meter_vps: Array[SubViewport] = []
+var _pump_meter_draws: Array[_Nara27MeterDrawControl] = []
+var _pump_session_liters: Array[float] = [0.0, 0.0]
+var _pump_active_timers: Array[float] = [0.0, 0.0]
+var _pump_was_active: Array[bool] = [false, false]
+var _pump_motor_players: Array[AudioStreamPlayer3D] = []
+var _pump_bell_players: Array[AudioStreamPlayer3D] = []
+var _pump_bell_stream: AudioStream = null
+var _pump_motor_stream: AudioStream = null
 
 var _owned_mats: Array[Material] = []
 var _owned_shaders: Array[ShaderMaterial] = []
@@ -124,10 +149,35 @@ func _exit_tree() -> void:
 			stm.normal_texture = null
 			stm.ao_texture = null
 			stm.roughness_texture = null
+			stm.emission_texture = null
 	_owned_mats.clear()
 	_owned_textures.clear()
 	_facility_lights.clear()
 	_pump_triggers.clear()
+	_tray_triggers.clear()
+	_tray_anchors.clear()
+	for tvis: Dictionary in _tray_visuals:
+		InventoryItemVisuals.cleanup_visual_dict(tvis)
+	_tray_visuals = [{}, {}]
+	_tray_items = [{}, {}]
+	for vp: SubViewport in _pump_meter_vps:
+		if is_instance_valid(vp):
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_pump_meter_vps.clear()
+	_pump_meter_draws.clear()
+	_pump_nodes.clear()
+	for ap: AudioStreamPlayer3D in _pump_motor_players:
+		if is_instance_valid(ap):
+			ap.stop()
+			ap.stream = null
+	_pump_motor_players.clear()
+	for bp: AudioStreamPlayer3D in _pump_bell_players:
+		if is_instance_valid(bp):
+			bp.stop()
+			bp.stream = null
+	_pump_bell_players.clear()
+	_pump_bell_stream = null
+	_pump_motor_stream = null
 	_shared_mats.clear()
 	_flicker_light = null
 	_flicker_cone_mat = null
@@ -199,10 +249,152 @@ func update_runtime(facility_mw: float, delta: float = 0.0) -> void:
 	if _cistern_beacon_mat != null:
 		_cistern_beacon_mat.emission_energy_multiplier = 3.2 * b_pulse
 
+	var is_trickle: bool = facility_mw <= 0.5
+	for pi: int in range(2):
+		if _pump_active_timers[pi] > 0.0:
+			_pump_active_timers[pi] = maxf(0.0, _pump_active_timers[pi] - delta)
+		var active_now: bool = _pump_active_timers[pi] > 0.0
+		if active_now != _pump_was_active[pi]:
+			_pump_was_active[pi] = active_now
+			SignalBus.gas_pump_dispense_changed.emit(pi, active_now, _pump_session_liters[pi])
+		_refresh_pump_meter(pi, active_now, is_trickle)
+		if pi < _pump_motor_players.size() and is_instance_valid(_pump_motor_players[pi]):
+			var mp: AudioStreamPlayer3D = _pump_motor_players[pi]
+			if active_now and not is_trickle:
+				if not mp.playing and mp.stream != null:
+					mp.play()
+			else:
+				if mp.playing:
+					mp.stop()
+
+
+func get_pump_rate_lps() -> float:
+	return PUMP_RATE_GRID_LPS if GameState.facility_mw > 0.5 else PUMP_RATE_TRICKLE_LPS
+
+
+func get_pump_world_position(pump_id: int) -> Vector3:
+	var idx: int = clampi(pump_id, 0, PUMP_LOCAL_OFFSETS.size() - 1)
+	return global_transform * PUMP_LOCAL_OFFSETS[idx]
+
+
+func get_tray_world_position(tray_idx: int) -> Vector3:
+	var idx: int = clampi(tray_idx, 0, TRAY_LOCAL_OFFSETS.size() - 1)
+	return global_transform * (TRAY_LOCAL_OFFSETS[idx] + Vector3(0.0, 0.22, 0.0))
+
+
+func get_pump_session_liters(pump_id: int) -> float:
+	if pump_id < 0 or pump_id >= _pump_session_liters.size():
+		return 0.0
+	return _pump_session_liters[pump_id]
+
+
+func dispense_fuel(pump_id: int, delta_sec: float, target_room_l: float) -> float:
+	if pump_id < 0 or pump_id >= 2 or delta_sec <= 0.0 or target_room_l <= 0.0001:
+		return 0.0
+	var rate: float = get_pump_rate_lps()
+	var poured: float = minf(rate * delta_sec, target_room_l)
+	if poured <= 0.0:
+		return 0.0
+
+	var prev_liters: float = _pump_session_liters[pump_id]
+	var new_liters: float = prev_liters + poured
+	_pump_session_liters[pump_id] = new_liters
+	_pump_active_timers[pump_id] = 0.16
+	var was_active: bool = _pump_was_active[pump_id]
+	_pump_was_active[pump_id] = true
+
+	var is_trickle: bool = GameState.facility_mw <= 0.5
+	_refresh_pump_meter(pump_id, true, is_trickle)
+	if not was_active:
+		SignalBus.gas_pump_dispense_changed.emit(pump_id, true, new_liters)
+
+	if int(floor(new_liters)) > int(floor(prev_liters)):
+		_play_pump_bell(pump_id)
+
+	return poured
+
+
+func place_jerrycan_on_tray(tray_idx: int, item_data: InventoryItemData, item_state: Dictionary) -> bool:
+	if tray_idx < 0 or tray_idx >= 2 or item_data == null:
+		return false
+	if not _tray_items[tray_idx].is_empty():
+		return false
+	_tray_items[tray_idx] = {
+		"item": item_data,
+		"state": item_state.duplicate(true),
+	}
+	_refresh_tray_visual(tray_idx)
+	return true
+
+
+func get_tray_jerrycan(tray_idx: int) -> Dictionary:
+	if tray_idx < 0 or tray_idx >= 2:
+		return {}
+	return _tray_items[tray_idx]
+
+
+func set_tray_jerrycan_liters(tray_idx: int, liters: float) -> void:
+	if tray_idx < 0 or tray_idx >= 2:
+		return
+	var entry: Dictionary = _tray_items[tray_idx]
+	if entry.is_empty():
+		return
+	var st: Dictionary = entry.get("state", {}) as Dictionary
+	var clamped: float = clampf(liters, 0.0, GameState.JERRYCAN_FUEL_CAPACITY_L)
+	st["fuel_liters"] = clamped
+	entry["state"] = st
+	_tray_items[tray_idx] = entry
+	InventoryItemVisuals.update_jerrycan_visual_fuel(_tray_visuals[tray_idx], clamped)
+	SignalBus.jerrycan_fuel_changed.emit(clamped, GameState.JERRYCAN_FUEL_CAPACITY_L)
+
+
+func take_jerrycan_from_tray(tray_idx: int) -> Dictionary:
+	if tray_idx < 0 or tray_idx >= 2:
+		return {}
+	var entry: Dictionary = _tray_items[tray_idx]
+	if entry.is_empty():
+		return {}
+	var out: Dictionary = {
+		"item": entry.get("item"),
+		"state": (entry.get("state", {}) as Dictionary).duplicate(true),
+	}
+	_tray_items[tray_idx] = {}
+	_refresh_tray_visual(tray_idx)
+	return out
+
+
+func find_nearby_lada(pump_id: int, max_dist_m: float = 3.6) -> Lada2106Vehicle3D:
+	if not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	var pump_pos: Vector3 = get_pump_world_position(pump_id)
+	var best_lada: Lada2106Vehicle3D = null
+	var best_d: float = max_dist_m
+	for node: Node in tree.get_nodes_in_group("lada_vehicle_3d"):
+		var lada: Lada2106Vehicle3D = node as Lada2106Vehicle3D
+		if lada == null or not is_instance_valid(lada):
+			continue
+		var d_center: float = pump_pos.distance_to(lada.global_position)
+		var d_cap: float = pump_pos.distance_to(lada.get_fuel_cap_world_position())
+		var d_min: float = minf(d_center, d_cap)
+		if d_min <= best_d:
+			best_d = d_min
+			best_lada = lada
+	return best_lada
+
 
 func _rebuild_station() -> void:
 	_facility_lights.clear()
 	_pump_triggers.clear()
+	_tray_triggers.clear()
+	_tray_anchors.clear()
+	_pump_nodes.clear()
+	_pump_meter_vps.clear()
+	_pump_meter_draws.clear()
+	_pump_motor_players.clear()
+	_pump_bell_players.clear()
 	_cone_mats.clear()
 	_cone_meshes.clear()
 	_all_decals.clear()
@@ -271,22 +463,25 @@ func _rebuild_station() -> void:
 					p_inst.position = PUMP_LOCAL_OFFSETS[pi]
 					add_child(p_inst)
 					_apply_slot_materials(p_inst, slot_map)
+					_pump_nodes.append(p_inst)
 
 	# 4. Grounded Soviet Fire Safety Post ("ПОЖАРНЫЙ ЩИТ / ПЕСОК") beside Kiosk West Corner (-4.80, 0.02, 9.40)
 	_build_fire_safety_post(slot_map)
 
-	# 5. Analytical Jolt BoxShape3D Proxies (both drive-through lanes clear for Lada!)
+	# 5. Analytical Jolt BoxShape3D Proxies (both drive-through lanes clear for Lada & central island top clear for trays/jerrycans!)
 	for sx: float in [-7.20, 7.20]:
 		for sz: float in [-4.20, 4.20]:
 			_add_box_proxy("CanopyColProxy_%d_%d" % [int(sx), int(sz)], Vector3(0.76, 4.50, 0.76), Vector3(sx, 2.25, sz))
 	_add_box_proxy("CanopyRoofProxy", Vector3(18.82, 1.12, 10.82), Vector3(0.0, 5.10, 0.0))
-	_add_box_proxy("CentralFuelIslandProxy", Vector3(12.20, 1.88, 1.24), Vector3(0.0, 0.94, 0.0))
+	_add_box_proxy("CentralFuelIslandDeckProxy", Vector3(12.20, 0.18, 1.24), Vector3(0.0, 0.09, 0.0))
+	for pi_p: int in range(PUMP_LOCAL_OFFSETS.size()):
+		_add_box_proxy("FuelPumpBodyProxy_%d" % pi_p, Vector3(0.96, 1.86, 0.62), PUMP_LOCAL_OFFSETS[pi_p] + Vector3(0.0, 0.93, 0.0))
 	_add_box_proxy("OperatorKioskProxy", Vector3(6.72, 3.60, 4.52), Vector3(0.0, 1.80, 11.50))
 	_add_box_proxy("TwinFuelCisternsProxy", Vector3(7.60, 4.10, 7.60), Vector3(16.00, 2.05, 10.50))
 	_add_box_proxy("PriceTotemProxy", Vector3(1.15, 3.10, 0.36), Vector3(4.65, 1.55, 9.60))
 	_add_box_proxy("FireSandBoxProxy", Vector3(1.30, 1.20, 0.85), Vector3(-4.80, 0.60, 9.40))
 
-	# 6. Layer-2 Pump Trigger Boxes for Refueling Interaction
+	# 6. Layer-2 Pump Trigger Boxes & Grounded Refill Trays for Refueling Interaction
 	for ti: int in range(PUMP_LOCAL_OFFSETS.size()):
 		var sb: StaticBody3D = StaticBody3D.new()
 		sb.name = "FuelPumpTrigger_%d" % ti
@@ -295,14 +490,19 @@ func _rebuild_station() -> void:
 		sb.position = PUMP_LOCAL_OFFSETS[ti] + Vector3(0.0, 0.92, 0.0)
 		sb.set_meta("fuel_pump_id", ti)
 		sb.set_meta("fuel_grade", "AI-76")
+		sb.set_meta("gas_station", self)
 		add_child(sb)
 		var tcs: CollisionShape3D = CollisionShape3D.new()
 		var tbs: BoxShape3D = BoxShape3D.new()
-		tbs.size = Vector3(1.50, 1.85, 1.80)
+		tbs.size = Vector3(1.18, 1.92, 0.86)
 		tcs.shape = tbs
 		sb.add_child(tcs)
 		_pump_triggers.append(sb)
 		_proxy_count += 1
+
+	_build_pump_refill_trays(slot_map)
+	_build_nara27_live_meters()
+	_setup_pump_audio()
 
 	# 7. Signage for canopy, kiosk, cisterns, price totem & NARA-27 pumps is baked flush into the GLBs.
 
@@ -954,3 +1154,245 @@ func _make_glass(m_name: String, col: Color) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = _make_std(m_name, col, 0.08, 0.14)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return mat
+
+
+func _build_pump_refill_trays(slot_map: Dictionary) -> void:
+	var mat_steel: Material = slot_map.get("forged_steel") as Material
+	var mat_hazard: Material = slot_map.get("hazard_striped") as Material
+	var mat_plaque: Material = slot_map.get("plaque_pad") as Material
+
+	for pi: int in range(TRAY_LOCAL_OFFSETS.size()):
+		var tray_pos: Vector3 = TRAY_LOCAL_OFFSETS[pi]
+		var tray_root: Node3D = Node3D.new()
+		tray_root.name = "AZSPumpRefillTrayRoot_%d" % pi
+		tray_root.position = tray_pos
+		add_child(tray_root)
+
+		# Grounded steel drip tray & perimeter curb lip
+		_add_box(tray_root, "TrayPanBase", Vector3(0.38, 0.016, 0.46), Vector3(0.0, 0.008, 0.0), mat_steel)
+		_add_box(tray_root, "TrayLipN", Vector3(0.39, 0.044, 0.022), Vector3(0.0, 0.022, -0.22), mat_hazard)
+		_add_box(tray_root, "TrayLipS", Vector3(0.39, 0.044, 0.022), Vector3(0.0, 0.022, 0.22), mat_hazard)
+		_add_box(tray_root, "TrayLipW", Vector3(0.022, 0.044, 0.44), Vector3(-0.184, 0.022, 0.0), mat_steel)
+		_add_box(tray_root, "TrayLipE", Vector3(0.022, 0.044, 0.44), Vector3(0.184, 0.022, 0.0), mat_steel)
+		for sz: float in [-1.0, 1.0]:
+			_add_box(tray_root, "TraySignBacking_%d" % int(sz), Vector3(0.30, 0.038, 0.012), Vector3(0.0, 0.022, sz * 0.236), mat_plaque)
+			_add_flush_sign(tray_root, "TrayPlaque_%d" % int(sz), Vector3(0.0, 0.022, sz * 0.244), Vector3(0.0, 180.0 if sz < 0.0 else 0.0, 0.0), 0.28, 0.034, "ЛОТОК", "", Color("#ffb000"))
+
+		var anchor: Marker3D = Marker3D.new()
+		anchor.name = "TrayItemAnchor_%d" % pi
+		anchor.position = Vector3(0.0, 0.23, 0.0)
+		tray_root.add_child(anchor)
+		_tray_anchors.append(anchor)
+
+		var sb: StaticBody3D = StaticBody3D.new()
+		sb.name = "PumpRefillTray_%d" % pi
+		sb.collision_layer = 2
+		sb.collision_mask = 0
+		sb.position = tray_pos + Vector3(0.0, 0.22, 0.0)
+		sb.set_meta("azs_pump_tray_idx", pi)
+		sb.set_meta("gas_station", self)
+		add_child(sb)
+		var tcs: CollisionShape3D = CollisionShape3D.new()
+		var tbs: BoxShape3D = BoxShape3D.new()
+		tbs.size = Vector3(0.42, 0.46, 0.50)
+		tcs.shape = tbs
+		sb.add_child(tcs)
+		_tray_triggers.append(sb)
+		_proxy_count += 1
+
+
+func _refresh_tray_visual(tray_idx: int) -> void:
+	if tray_idx < 0 or tray_idx >= _tray_visuals.size():
+		return
+	InventoryItemVisuals.cleanup_visual_dict(_tray_visuals[tray_idx])
+	_tray_visuals[tray_idx] = {}
+	if tray_idx >= _tray_anchors.size():
+		return
+	var anchor: Marker3D = _tray_anchors[tray_idx]
+	if not is_instance_valid(anchor):
+		return
+	var entry: Dictionary = _tray_items[tray_idx]
+	if entry.is_empty():
+		return
+	var item_d: InventoryItemData = entry.get("item") as InventoryItemData
+	var st: Dictionary = entry.get("state", {}) as Dictionary
+	if item_d == null:
+		return
+	var built: Dictionary = InventoryItemVisuals.build_item_visual(item_d, false)
+	var vroot: Node3D = built.get("root") as Node3D
+	if vroot != null:
+		vroot.scale = item_d.world_scale
+		vroot.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		anchor.add_child(vroot)
+	if item_d.id == "soviet_jerrycan_20l":
+		InventoryItemVisuals.update_jerrycan_visual_fuel(built, float(st.get("fuel_liters", 0.0)))
+	_tray_visuals[tray_idx] = built
+
+
+func _build_nara27_live_meters() -> void:
+	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
+		return
+	var vt_font: Font = load(PATH_VT323_FONT) as Font if ResourceLoader.exists(PATH_VT323_FONT) else _get_cyr_font()
+	var is_trickle: bool = GameState.facility_mw <= 0.5
+
+	for pi: int in range(PUMP_LOCAL_OFFSETS.size()):
+		var vp: SubViewport = SubViewport.new()
+		vp.name = "Nara27MeterVP_%d" % pi
+		vp.size = Vector2i(256, 176)
+		vp.transparent_bg = false
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(vp)
+		_pump_meter_vps.append(vp)
+
+		var ctrl: _Nara27MeterDrawControl = _Nara27MeterDrawControl.new()
+		ctrl.setup(vt_font, _get_cyr_font())
+		ctrl.set_state(_pump_session_liters[pi], false, is_trickle)
+		ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vp.add_child(ctrl)
+		_pump_meter_draws.append(ctrl)
+
+		var vtex: ViewportTexture = vp.get_texture()
+		var m_mat: StandardMaterial3D = StandardMaterial3D.new()
+		m_mat.resource_name = "Nara27LiveMeterMat_%d" % pi
+		m_mat.albedo_texture = vtex
+		m_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m_mat.roughness = 0.36
+		m_mat.emission_enabled = true
+		m_mat.emission_texture = vtex
+		m_mat.emission_energy_multiplier = 0.28
+		_owned_mats.append(m_mat)
+
+		var pump_parent: Node3D = _pump_nodes[pi] if pi < _pump_nodes.size() and is_instance_valid(_pump_nodes[pi]) else self
+		var base_off: Vector3 = Vector3.ZERO if pump_parent != self else PUMP_LOCAL_OFFSETS[pi]
+
+		for sz: float in [-1.0, 1.0]:
+			var qm: QuadMesh = QuadMesh.new()
+			qm.size = Vector2(0.45, 0.31)
+			var qmi: MeshInstance3D = MeshInstance3D.new()
+			qmi.name = "Nara27LiveMeterFace_%d_%d" % [pi, int(sz)]
+			qmi.mesh = qm
+			qmi.material_override = m_mat
+			qmi.position = base_off + Vector3(0.0, 1.27, sz * 0.214)
+			qmi.rotation_degrees = Vector3(0.0, 180.0 if sz < 0.0 else 0.0, 0.0)
+			qmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pump_parent.add_child(qmi)
+
+
+func _refresh_pump_meter(pump_id: int, active_now: bool, is_trickle: bool) -> void:
+	if pump_id < 0 or pump_id >= _pump_meter_draws.size():
+		return
+	var ctrl: _Nara27MeterDrawControl = _pump_meter_draws[pump_id]
+	var changed: bool = is_instance_valid(ctrl) and ctrl.set_state(_pump_session_liters[pump_id], active_now, is_trickle)
+	if changed and pump_id < _pump_meter_vps.size() and is_instance_valid(_pump_meter_vps[pump_id]):
+		_pump_meter_vps[pump_id].render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _setup_pump_audio() -> void:
+	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
+		return
+	if ResourceLoader.exists(PATH_PUMP_MOTOR_LOOP):
+		_pump_motor_stream = load(PATH_PUMP_MOTOR_LOOP) as AudioStream
+		if _pump_motor_stream is AudioStreamWAV:
+			(_pump_motor_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if ResourceLoader.exists(PATH_METER_BELL_DING):
+		_pump_bell_stream = load(PATH_METER_BELL_DING) as AudioStream
+
+	for pi: int in range(PUMP_LOCAL_OFFSETS.size()):
+		var mp: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		mp.name = "Nara27PumpMotorAudio_%d" % pi
+		mp.position = PUMP_LOCAL_OFFSETS[pi] + Vector3(0.0, 0.65, 0.0)
+		mp.stream = _pump_motor_stream
+		mp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+		mp.unit_size = 2.8
+		mp.max_distance = 22.0
+		mp.volume_db = -7.0
+		add_child(mp)
+		_pump_motor_players.append(mp)
+
+		var bp: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		bp.name = "Nara27MeterBellAudio_%d" % pi
+		bp.position = PUMP_LOCAL_OFFSETS[pi] + Vector3(0.0, 1.27, 0.0)
+		bp.stream = _pump_bell_stream
+		bp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+		bp.unit_size = 3.2
+		bp.max_distance = 24.0
+		bp.volume_db = -5.5
+		add_child(bp)
+		_pump_bell_players.append(bp)
+
+
+func _play_pump_bell(pump_id: int) -> void:
+	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy":
+		return
+	if pump_id < 0 or pump_id >= _pump_bell_players.size():
+		return
+	var bp: AudioStreamPlayer3D = _pump_bell_players[pump_id]
+	if is_instance_valid(bp) and _pump_bell_stream != null and bp.is_inside_tree():
+		bp.stream = _pump_bell_stream
+		bp.play()
+
+
+class _Nara27MeterDrawControl extends Control:
+	var _font_mono: Font = null
+	var _font_cyr: Font = null
+	var _liters: float = 0.0
+	var _active: bool = false
+	var _trickle: bool = false
+	var _last_key: String = ""
+
+	func setup(mono_f: Font, cyr_f: Font) -> void:
+		_font_mono = mono_f
+		_font_cyr = cyr_f
+
+	func set_state(liters: float, active: bool, trickle: bool) -> bool:
+		var k: String = "%.1f|%s|%s" % [liters, str(active), str(trickle)]
+		if k == _last_key:
+			return false
+		_last_key = k
+		_liters = liters
+		_active = active
+		_trickle = trickle
+		queue_redraw()
+		return true
+
+	func _draw() -> void:
+		draw_rect(Rect2(0.0, 0.0, 256.0, 176.0), Color("#c6beaa"))
+		draw_rect(Rect2(6.0, 6.0, 244.0, 164.0), Color("#dbd4be"))
+		draw_rect(Rect2(10.0, 10.0, 236.0, 2.0), Color("#1e201e"))
+		draw_rect(Rect2(10.0, 164.0, 236.0, 2.0), Color("#1e201e"))
+
+		# Top Liter Drum Window (000.0 Л)
+		draw_rect(Rect2(24.0, 18.0, 208.0, 44.0), Color("#121412"))
+		var tenths_total: int = int(round(_liters * 10.0))
+		var d0: int = (tenths_total / 1000) % 10
+		var d1: int = (tenths_total / 100) % 10
+		var d2: int = (tenths_total / 10) % 10
+		var d3: int = tenths_total % 10
+		var digits: Array[int] = [d0, d1, d2, d3]
+		for di: int in range(4):
+			var rx: float = 34.0 + float(di) * 44.0 + (10.0 if di == 3 else 0.0)
+			var is_tenth: bool = (di == 3)
+			draw_rect(Rect2(rx, 22.0, 36.0, 36.0), Color("#e6dec3") if is_tenth else Color("#1c201e"))
+			if _font_mono != null:
+				var col_d: Color = Color("#141414") if is_tenth else Color("#e6dec3")
+				draw_string(_font_mono, Vector2(rx, 50.0), str(digits[di]), HORIZONTAL_ALIGNMENT_CENTER, 36.0, 34, col_d)
+		draw_circle(Vector2(170.0, 52.0), 3.0, Color("#e6dec3"))
+
+		if _font_cyr != null:
+			draw_string(_font_cyr, Vector2(12.0, 78.0), "ЛИТРЫ  •  АИ-76 / ДТ", HORIZONTAL_ALIGNMENT_CENTER, 232.0, 13, Color("#181a18"))
+
+		# Bottom Rubles Window (0.30 RUB/L)
+		draw_rect(Rect2(44.0, 86.0, 168.0, 34.0), Color("#121412"))
+		var rub_str: String = "%05.2f" % (_liters * 0.30)
+		if _font_mono != null:
+			draw_string(_font_mono, Vector2(48.0, 111.0), rub_str, HORIZONTAL_ALIGNMENT_LEFT, 100.0, 26, Color("#e6dec3"))
+		if _font_cyr != null:
+			draw_string(_font_cyr, Vector2(142.0, 109.0), "РУБ", HORIZONTAL_ALIGNMENT_LEFT, 64.0, 18, Color("#ffb000"))
+
+		# Status Banner
+		var st_col: Color = Color("#223828") if _active else Color("#282824")
+		var txt_col: Color = Color("#33ff66") if (_active and not _trickle) else (Color("#ffb000") if _trickle else Color("#e6dec3"))
+		var st_txt: String = "НАСОС ВКЛ (4.0 Л/С)" if (_active and not _trickle) else ("САМОТЁК 0МВ (1.2 Л/С)" if _trickle else "ОЖИДАНИЕ • 0.30 РУБ/Л")
+		draw_rect(Rect2(16.0, 130.0, 224.0, 26.0), st_col)
+		if _font_cyr != null:
+			draw_string(_font_cyr, Vector2(16.0, 148.0), st_txt, HORIZONTAL_ALIGNMENT_CENTER, 224.0, 13, txt_col)

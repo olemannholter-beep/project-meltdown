@@ -216,6 +216,8 @@ var _west_door_south_pivot: Node3D = null
 var _west_door_north_collider: StaticBody3D = null
 var _west_door_south_collider: StaticBody3D = null
 var _west_door_open_frac: float = 0.0
+var _west_door_swing_sign: float = 1.0
+var _west_door_wants_solid: bool = false
 var _west_door_tween: Tween = null
 var _west_door_dragging: bool = false
 var _west_door_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
@@ -289,12 +291,17 @@ func _exit_tree() -> void:
 	_west_door_south_pivot = null
 	_west_door_north_collider = null
 	_west_door_south_collider = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
 		return
+	if not is_visible_in_tree():
+		return
 	_anim_time += delta
+	if _west_door_wants_solid and not _west_door_dragging:
+		_request_restore_west_door_solid()
 
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var on_floor1: bool = cam != null and cam.global_position.y >= 3.2 and cam.global_position.y <= 9.6
@@ -371,6 +378,8 @@ func _rebuild_lobby() -> void:
 	_west_door_tween = null
 	_west_door_dragging = false
 	_west_door_open_frac = 0.0
+	_west_door_swing_sign = 1.0
+	_west_door_wants_solid = false
 	_west_door_north_pivot = null
 	_west_door_south_pivot = null
 	_west_door_north_collider = null
@@ -399,6 +408,13 @@ func _rebuild_lobby() -> void:
 	_build_volumetrics_and_dust()
 	_build_atmosphere_decals()
 	_build_spatial_audio()
+
+	var batch_excl: Array[Node] = []
+	for ex_n: Node in [_west_door_north_pivot, _west_door_south_pivot]:
+		if is_instance_valid(ex_n):
+			batch_excl.append(ex_n)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 16.0)
 
 
 func _init_materials() -> void:
@@ -1842,10 +1858,6 @@ func _build_lobby_occluders() -> void:
 		["Occ_Vest_EastN", Vector3(0.44, VEST_HEIGHT + 0.20, 1.92), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, -41.60)],
 		["Occ_Vest_EastS", Vector3(0.44, VEST_HEIGHT + 0.20, 1.92), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT * 0.5, -38.40)],
 		["Occ_Vest_EastLintel", Vector3(0.44, 1.10, 1.46), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + 2.96, PORTAL_Z_CENTER)],
-		["Occ_Vest_EastUpper", Vector3(0.44, 11.60, 14.00), Vector3(VEST_X_MAX + 0.22, FLOOR_Y + VEST_HEIGHT + 5.90, PORTAL_Z_CENTER)],
-		["Occ_Vest_EastLower", Vector3(0.44, 5.80, 14.00), Vector3(VEST_X_MAX + 0.22, FLOOR_Y - 3.00, PORTAL_Z_CENTER)],
-		["Occ_Vest_SouthUpper", Vector3(v_wx + 0.60, 11.60, 0.24), Vector3(v_cx, FLOOR_Y + VEST_HEIGHT + 5.90, VEST_Z_MAX + 0.09)],
-		["Occ_Vest_SouthLower", Vector3(v_wx + 0.60, 5.80, 0.24), Vector3(v_cx, FLOOR_Y - 3.00, VEST_Z_MAX + 0.09)],
 	]
 	for sp: Array in occ_specs:
 		var oi: OccluderInstance3D = OccluderInstance3D.new()
@@ -2113,8 +2125,8 @@ func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot
 	d.upper_fade = 0.16
 	d.lower_fade = 0.16
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 26.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 
@@ -2473,11 +2485,58 @@ func cancel_drag() -> void:
 
 
 func _apply_west_door_rotation() -> void:
-	var open_deg: float = lerpf(0.0, WEST_DOOR_MAX_DEG, _west_door_open_frac)
+	var open_deg: float = lerpf(0.0, WEST_DOOR_MAX_DEG, _west_door_open_frac) * _west_door_swing_sign
 	if is_instance_valid(_west_door_north_pivot):
 		_west_door_north_pivot.rotation_degrees.y = -90.0 - open_deg
 	if is_instance_valid(_west_door_south_pivot):
 		_west_door_south_pivot.rotation_degrees.y = 90.0 + open_deg
+
+
+func _compute_west_door_away_swing_sign() -> float:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or not is_instance_valid(_west_door_north_pivot):
+		return 1.0
+	var par: Node3D = _west_door_north_pivot.get_parent() as Node3D
+	var par_xf: Transform3D = par.global_transform if par != null else Transform3D.IDENTITY
+	var leaf_mid_local: Vector3 = Vector3(0.54, 0.0, 0.0)
+	var pos_out: Vector3 = par_xf * (_west_door_north_pivot.position + Basis(Vector3.UP, deg_to_rad(-125.0)) * leaf_mid_local)
+	var pos_in: Vector3 = par_xf * (_west_door_north_pivot.position + Basis(Vector3.UP, deg_to_rad(-55.0)) * leaf_mid_local)
+	var p_pos: Vector3 = op.global_position
+	var d_out: float = Vector2(pos_out.x - p_pos.x, pos_out.z - p_pos.z).length_squared()
+	var d_in: float = Vector2(pos_in.x - p_pos.x, pos_in.z - p_pos.z).length_squared()
+	return 1.0 if d_out >= d_in else -1.0
+
+
+func _is_player_overlapping_west_leaf(col_body: CollisionObject3D, op: CharacterBody3D) -> bool:
+	if col_body == null or not is_instance_valid(col_body) or op == null:
+		return false
+	var cs: CollisionShape3D = null
+	for ch: Node in col_body.get_children():
+		if ch is CollisionShape3D:
+			cs = ch as CollisionShape3D
+			break
+	if cs == null or not (cs.shape is BoxShape3D):
+		return false
+	var half_ext: Vector3 = (cs.shape as BoxShape3D).size * 0.5 + Vector3(0.42, 0.25, 0.42)
+	var local_p: Vector3 = cs.global_transform.affine_inverse() * (op.global_position + Vector3(0.0, 0.90, 0.0))
+	return absf(local_p.x) <= half_ext.x and absf(local_p.y) <= half_ext.y and absf(local_p.z) <= half_ext.z
+
+
+func _set_west_door_leaf_solid(solid: bool) -> void:
+	var target_layer: int = ((1 << 0) | (1 << 1)) if solid else (1 << 1)
+	for body: CollisionObject3D in [_west_door_north_collider, _west_door_south_collider]:
+		if body != null and is_instance_valid(body):
+			body.collision_layer = target_layer
+
+
+func _request_restore_west_door_solid() -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	if _is_player_overlapping_west_leaf(_west_door_north_collider, op) or _is_player_overlapping_west_leaf(_west_door_south_collider, op):
+		_west_door_wants_solid = true
+		_set_west_door_leaf_solid(false)
+	else:
+		_west_door_wants_solid = false
+		_set_west_door_leaf_solid(true)
 
 
 func _setup_west_door_audio(parent: Node3D) -> void:
@@ -2542,6 +2601,10 @@ func toggle_west_doors() -> void:
 	var opening: bool = _west_door_open_frac < 0.35
 	if not opening and _is_player_blocking_west_doors():
 		return
+	if opening and _west_door_open_frac < 0.08:
+		_west_door_swing_sign = _compute_west_door_away_swing_sign()
+	_west_door_wants_solid = false
+	_set_west_door_leaf_solid(false)
 	var target_frac: float = (WEST_DOOR_DEFAULT_DEG / WEST_DOOR_MAX_DEG) if opening else 0.0
 	_west_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN)
 	_west_door_tween.tween_method(_set_west_door_frac_tween, _west_door_open_frac, target_frac, 0.72)
@@ -2549,6 +2612,7 @@ func toggle_west_doors() -> void:
 		_play_west_door_sfx(_west_door_unlatch_sfx, -2.5, 1.08)
 	else:
 		_west_door_tween.tween_callback(_play_west_door_sfx.bind(_west_door_slam_sfx, -4.0, 1.15))
+	_west_door_tween.tween_callback(_request_restore_west_door_solid)
 
 
 func _set_west_door_frac_tween(frac: float) -> void:
@@ -2585,7 +2649,7 @@ func _compute_west_door_screen_dir() -> Vector2:
 	var cam: Camera3D = vp.get_camera_3d()
 	if cam == null:
 		return Vector2(-1.0, 0.0)
-	var open_world_dir: Vector3 = Vector3(-1.0, 0.0, 0.0)
+	var open_world_dir: Vector3 = Vector3(-_west_door_swing_sign, 0.0, 0.0)
 	var cam_right: Vector3 = cam.global_transform.basis.x
 	var cam_fwd: Vector3 = -cam.global_transform.basis.z
 	var dir2d: Vector2 = Vector2(open_world_dir.dot(cam_right), -open_world_dir.dot(cam_fwd))
@@ -2597,6 +2661,10 @@ func _compute_west_door_screen_dir() -> Vector2:
 func _begin_west_door_drag() -> void:
 	if _west_door_tween != null and _west_door_tween.is_valid():
 		_west_door_tween.kill()
+	if _west_door_open_frac < 0.08:
+		_west_door_swing_sign = _compute_west_door_away_swing_sign()
+	_west_door_wants_solid = false
+	_set_west_door_leaf_solid(false)
 	_west_door_dragging = true
 	_west_door_drag_screen_dir = _compute_west_door_screen_dir()
 	_play_west_door_sfx(_west_door_unlatch_sfx, -4.5, 1.10)
@@ -2622,6 +2690,7 @@ func _end_west_door_drag() -> void:
 	_west_door_tween.tween_method(_set_west_door_frac_tween, _west_door_open_frac, target_frac, 0.26)
 	if target_frac <= 0.01:
 		_west_door_tween.tween_callback(_play_west_door_sfx.bind(_west_door_slam_sfx, -4.5, 1.15))
+	_west_door_tween.tween_callback(_request_restore_west_door_solid)
 
 
 func _unhandled_input(event: InputEvent) -> void:

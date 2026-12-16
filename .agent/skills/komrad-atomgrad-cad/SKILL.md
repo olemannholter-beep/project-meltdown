@@ -50,6 +50,18 @@ Use the `blender` MCP server (`execute_blender_code`, `get_scene_info`, `look`) 
 
 ---
 
+## 2B. Organic & Architectural Room Overhaul Benchmark (Blender 5.3 CLI)
+
+Match the density of Floor 1 Lobby, Floor 3 K.O.M.R.A.D.-84 Server Room, and Floor 2 Control Room A whenever overhauling full rooms or exterior landmarks:
+
+1. **Dual-Layer Organic + Industrial Modeling:** Pair monumental structural kits (ribbed arch columns, coffered ceilings, overhead gantry cranes, mezzanine catwalks) with organic lived-in props (potted fiddle-leaf figs/ferns/rubber plants, slatted leather seating, draped jackets on wheeled chairs, brass samovars, briefing tables, catenary cable bundles).
+2. **Blender 5.3 CLI Export Gate:** Run headless Blender (`blender.exe --background --python-exit-code 1 --python <script>.py`) with a `TriangulateNgons` modifier (`min_vertices = 5`, `keep_custom_normals = True`) evaluated before applying modifiers, and assert `missing_uv = 0`, `missing_tan = 0`, and `doubleSided = 0` on every exported `.glb`.
+3. **Human & Animal Scope Boundary:** Do NOT attempt realistic humans or animals from procedural Blender primitives; use dedicated external/Meshy `.glb` assets imported through BasisU (`=2`) instead.
+4. **Sloped `MultiMeshInstance3D` Transform Invariant:** When batching angled stairs, stringers, or railings, always scale locally via `b.scaled_local(size)` — NEVER `b.scaled(size)`, which shears non-axis-aligned geometry.
+5. **Plaque Font Glyph Guard (`kremlin.ttf`):** `res://assets/fonts/kremlin.ttf` lacks `•`, `/`, and `&` glyphs — always use `-` on stamped metal plaques.
+
+---
+
 ## 3. Godot 4.7 `SurfaceTool` & `MultiMeshInstance3D` Pattern
 
 Batch every repeated group of `>= 6` identical bolts, rivets, cooling fins, or louvers into a single `MultiMeshInstance3D` (`100%` statically typed GDScript):

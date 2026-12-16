@@ -497,8 +497,8 @@ func _spawn_decal(
 	d.upper_fade = 0.16
 	d.lower_fade = 0.16
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 28.0
-	d.distance_fade_length = 10.0
+	d.distance_fade_begin = 52.0
+	d.distance_fade_length = 14.0
 	parent.add_child(d)
 	_all_decals.append(d)
 	_decal_count += 1

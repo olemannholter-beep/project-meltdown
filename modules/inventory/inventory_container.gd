@@ -105,6 +105,39 @@ func add_item_prefer_slot(item: InventoryItemData, quantity: int, preferred_idx:
 	return remaining
 
 
+func add_item_with_state(
+	item: InventoryItemData,
+	quantity: int = 1,
+	p_state: Dictionary = {},
+	preferred_idx: int = -1
+) -> int:
+	if item == null or quantity <= 0 or not can_accept_item(item):
+		return quantity
+	if p_state.is_empty():
+		if preferred_idx >= 0:
+			return add_item_prefer_slot(item, quantity, preferred_idx)
+		return add_item(item, quantity)
+
+	var remaining: int = quantity
+	var pref_slot: InventorySlot = get_slot(preferred_idx)
+	if pref_slot != null and pref_slot.is_empty() and remaining > 0:
+		var rem_one: int = pref_slot.add_to_stack(item, 1, p_state)
+		if rem_one == 0:
+			remaining -= 1
+	for sl: InventorySlot in slots:
+		if remaining <= 0:
+			break
+		if sl.is_empty():
+			var rem_slot: int = sl.add_to_stack(item, 1, p_state)
+			if rem_slot == 0:
+				remaining -= 1
+	var added_total: int = quantity - remaining
+	if added_total > 0:
+		item_added.emit(item, added_total)
+		inventory_changed.emit()
+	return remaining
+
+
 func remove_item(item_id: String, quantity: int = 1) -> int:
 	if item_id.is_empty() or quantity <= 0:
 		return 0
@@ -181,8 +214,8 @@ func swap_or_merge_slots(from_idx: int, target_container: InventoryContainer, to
 	if not dst.is_empty() and not can_accept_item(dst.item):
 		return false
 
-	# Merge if same item id and destination has room
-	if dst.can_stack(src.item):
+	# Merge if same item id and destination has room (stateful items never stack)
+	if dst.can_stack(src.item, src.item_state):
 		var before: int = src.quantity
 		var leftover: int = dst.add_to_stack(src.item, src.quantity)
 		if leftover <= 0:
@@ -196,13 +229,16 @@ func swap_or_merge_slots(from_idx: int, target_container: InventoryContainer, to
 			return true
 		return false
 
-	# Full swap
+	# Full swap (deep-copy item_state)
 	var tmp_item: InventoryItemData = dst.item
 	var tmp_qty: int = dst.quantity
+	var tmp_state: Dictionary = dst.item_state.duplicate(true)
 	dst.item = src.item
 	dst.quantity = src.quantity
+	dst.item_state = src.item_state.duplicate(true)
 	src.item = tmp_item
 	src.quantity = tmp_qty
+	src.item_state = tmp_state
 	if src.quantity <= 0:
 		src.clear()
 	if dst.quantity <= 0:

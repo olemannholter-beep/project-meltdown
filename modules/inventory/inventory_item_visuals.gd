@@ -10,6 +10,7 @@ static func build_item_visual(item_data: InventoryItemData, is_viewmodel: bool =
 	var root: Node3D = Node3D.new()
 	var mats: Array[Material] = []
 	var glb_meshes: Array[MeshInstance3D] = []
+	var extras: Dictionary = {}
 	if item_data == null:
 		return {"root": root, "materials": mats, "glb_meshes": glb_meshes}
 
@@ -23,7 +24,12 @@ static func build_item_visual(item_data: InventoryItemData, is_viewmodel: bool =
 				inst.name = "CAD_GLB"
 				root.add_child(inst)
 				_apply_glb_item_materials(inst, item_data, is_viewmodel, mats, glb_meshes)
-				return {"root": root, "materials": mats, "glb_meshes": glb_meshes}
+				if item_data.id == "soviet_jerrycan_20l":
+					extras = _attach_jerrycan_sight_tube(root, is_viewmodel, mats)
+				var res_glb: Dictionary = {"root": root, "materials": mats, "glb_meshes": glb_meshes}
+				for k: Variant in extras.keys():
+					res_glb[k] = extras[k]
+				return res_glb
 
 	match item_data.id:
 		"soviet_flashlight_kb1":
@@ -32,6 +38,7 @@ static func build_item_visual(item_data: InventoryItemData, is_viewmodel: bool =
 			_build_clearance_card(root, is_viewmodel, mats)
 		"soviet_jerrycan_20l":
 			_build_jerrycan_20l(root, is_viewmodel, mats)
+			extras = _attach_jerrycan_sight_tube(root, is_viewmodel, mats)
 		"soviet_wrench_32mm":
 			_build_wrench_32mm(root, is_viewmodel, mats)
 		"soviet_dosimeter_dp5":
@@ -39,10 +46,23 @@ static func build_item_visual(item_data: InventoryItemData, is_viewmodel: bool =
 		_:
 			_build_generic_prop(root, item_data, is_viewmodel, mats)
 
-	return {"root": root, "materials": mats, "glb_meshes": glb_meshes}
+	var res_fb: Dictionary = {"root": root, "materials": mats, "glb_meshes": glb_meshes}
+	for k2: Variant in extras.keys():
+		res_fb[k2] = extras[k2]
+	return res_fb
+
+
+static func update_jerrycan_visual_fuel(vis_dict: Dictionary, liters: float) -> void:
+	var pivot: Node3D = vis_dict.get("jerrycan_liquid_pivot") as Node3D
+	if not is_instance_valid(pivot):
+		return
+	var frac: float = clampf(liters / 20.0, 0.0, 1.0)
+	pivot.visible = liters > 0.02
+	pivot.scale = Vector3(1.0, maxf(frac, 0.001), 1.0)
 
 
 static func cleanup_visual_dict(res: Dictionary) -> void:
+	res.erase("jerrycan_liquid_pivot")
 	var glb_meshes: Array = res.get("glb_meshes", []) as Array
 	for gm_var: Variant in glb_meshes:
 		var gm: MeshInstance3D = gm_var as MeshInstance3D
@@ -181,6 +201,71 @@ static func _build_jerrycan_20l(root: Node3D, is_vm: bool, mats: Array[Material]
 	for hx: float in [-0.046, 0.0, 0.046]:
 		_add_box(root, "HandleRail", Vector3(0.018, 0.048, 0.16), Vector3(hx, 0.20, 0.03), m_red, Vector3.ZERO, is_vm)
 	_add_cyl(root, "PourNeck", 0.026, 0.068, Vector3(0.0, 0.20, -0.10), m_steel, Vector3(-28.0, 0.0, 0.0), is_vm, 14)
+
+
+static func _attach_jerrycan_sight_tube(root: Node3D, is_vm: bool, mats: Array[Material]) -> Dictionary:
+	var m_plate: StandardMaterial3D = _make_mat("SightPlate", Color("#161a18"), 0.25, 0.72, 0.0, mats)
+	var m_brass: StandardMaterial3D = _make_mat("SightBrass", Color("#b88e3a"), 0.86, 0.30, 0.0, mats)
+	var m_tick: StandardMaterial3D = _make_mat("SightTick", Color("#e6dec3"), 0.12, 0.45, 0.0, mats)
+	var m_glass: StandardMaterial3D = StandardMaterial3D.new()
+	m_glass.resource_name = "SightGlass"
+	m_glass.albedo_color = Color(0.82, 0.90, 0.88, 0.24)
+	m_glass.metallic = 0.06
+	m_glass.roughness = 0.08
+	m_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_glass.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mats.append(m_glass)
+
+	var m_fuel: StandardMaterial3D = StandardMaterial3D.new()
+	m_fuel.resource_name = "SightAmberFuel"
+	m_fuel.albedo_color = Color(0.88, 0.56, 0.10, 0.92)
+	m_fuel.metallic = 0.02
+	m_fuel.roughness = 0.18
+	m_fuel.emission_enabled = true
+	m_fuel.emission = Color("#d88616")
+	m_fuel.emission_energy_multiplier = 0.34
+	m_fuel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mats.append(m_fuel)
+
+	var gauge_root: Node3D = Node3D.new()
+	gauge_root.name = "JerrycanSightTubeGauge"
+	gauge_root.position = Vector3(-0.088, 0.0, 0.062)
+	root.add_child(gauge_root)
+
+	# Flush dark backing plate against -X Jerrycan flank
+	_add_box(gauge_root, "SightBackPlate", Vector3(0.008, 0.274, 0.068), Vector3(0.0, 0.0, 0.0), m_plate, Vector3.ZERO, is_vm)
+	# Top and bottom brass compression collars & mounting flanges
+	for sy: float in [-1.0, 1.0]:
+		_add_box(gauge_root, "SightBracket_%d" % int(sy), Vector3(0.018, 0.014, 0.056), Vector3(-0.005, sy * 0.123, 0.0), m_brass, Vector3.ZERO, is_vm)
+		_add_cyl(gauge_root, "SightFerrule_%d" % int(sy), 0.011, 0.016, Vector3(-0.009, sy * 0.123, 0.0), m_brass, Vector3.ZERO, is_vm, 14)
+
+	# Clear borosilicate sight tube
+	_add_cyl(gauge_root, "SightTubeGlass", 0.0085, 0.232, Vector3(-0.009, 0.0, 0.0), m_glass, Vector3.ZERO, is_vm, 14)
+
+	# 0 / 10 / 20 Л graduation ribs & flush stenciled labels on backing plate
+	var ticks: Array[Array] = [[-0.110, "0"], [0.0, "10"], [0.110, "20 Л"]]
+	for tk: Array in ticks:
+		var ty: float = float(tk[0])
+		_add_box(gauge_root, "SightTickRib_%s" % str(tk[1]), Vector3(0.004, 0.004, 0.022), Vector3(-0.005, ty, 0.012), m_tick, Vector3.ZERO, is_vm)
+		var lbl: Label3D = Label3D.new()
+		lbl.name = "SightTickLbl_%s" % str(tk[1])
+		lbl.text = str(tk[1])
+		lbl.font_size = 18
+		lbl.pixel_size = 0.00075
+		lbl.modulate = Color("#e6dec3")
+		lbl.shaded = true
+		lbl.position = Vector3(-0.0055, ty, 0.026)
+		lbl.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		gauge_root.add_child(lbl)
+
+	# Bottom-anchored scaled amber liquid column inside the glass tube
+	var liquid_pivot: Node3D = Node3D.new()
+	liquid_pivot.name = "SightTubeLiquidPivot"
+	liquid_pivot.position = Vector3(-0.009, -0.110, 0.0)
+	gauge_root.add_child(liquid_pivot)
+	_add_cyl(liquid_pivot, "SightTubeLiquidCol", 0.0062, 0.220, Vector3(0.0, 0.110, 0.0), m_fuel, Vector3.ZERO, is_vm, 12)
+
+	return {"jerrycan_liquid_pivot": liquid_pivot}
 
 
 static func _build_wrench_32mm(root: Node3D, is_vm: bool, mats: Array[Material]) -> void:

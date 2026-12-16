@@ -9,7 +9,7 @@ extends CharacterBody3D
 ##   - Hold Right-Mouse OR Z for smooth inspection zoom (72° -> 40° FOV) with zoom-scaled sensitivity
 ##   - F toggles handheld operator flashlight (off by default — preserves Chiaroscuro lighting & QA shots!)
 ##   - V toggles Inspection Fly Mode (3D look-aligned flight to inspect catwalks, 125T crane hook & trusses)
-##   - R resets operator to the South bulkhead doorway overlooking the K-500 main turbine
+##   - R resets operator to the Collapsed Tunnel No. 4 turnaround apron facing the parked Lada 2106
 ##   - Stride-synced spatial 6-surface footsteps, acoustic zone routing & fall-scaled landing impacts
 ##   - Yields cleanly to --qa-smoke auto-camera tour & 3D door/spaker pointer-dragging (never traps OS cursor!)
 
@@ -52,8 +52,8 @@ const ZOOM_DOF_MAX_DIST: float = 22.0
 const ZOOM_DOF_FADE_IN_SEC: float = 0.24
 const ZOOM_DOF_FADE_OUT_SEC: float = 0.20
 
-const SPAWN_POS: Vector3 = Vector3(0.0, 0.02, -40.00)
-const SPAWN_LOOK_TARGET: Vector3 = Vector3(0.0, 1.75, -54.00)
+const SPAWN_POS: Vector3 = Vector3(-1609.2, 4.44, -114.4)
+const SPAWN_LOOK_TARGET: Vector3 = Vector3(-1620.5, 5.65, -111.2)
 const BOOKMARK_HALLWAY_POS: Vector3 = Vector3(0.0, 0.02, 47.60)
 const BOOKMARK_HALLWAY_LOOK: Vector3 = Vector3(0.0, 1.75, 24.0)
 const BOOKMARK_TURBINE_POS: Vector3 = Vector3(0.05, 0.02, 26.28)

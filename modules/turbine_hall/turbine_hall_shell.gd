@@ -22,6 +22,9 @@ const CATWALK_Y: float = 4.25
 
 const PATH_BULKHEAD_GLB: String = "res://assets/models/turbine_hall/bulkhead_druckschott_84.glb"
 const PATH_CRANE_GLB: String = "res://assets/models/turbine_hall/overhead_bridge_crane.glb"
+const PATH_PILASTER_GLB: String = "res://assets/models/turbine_hall/th_monumental_arch_pilaster.glb"
+const PATH_BUSDUCT_GLB: String = "res://assets/models/turbine_hall/th_overhead_busduct_unit.glb"
+const PATH_LOUVER_BAY_GLB: String = "res://assets/models/turbine_hall/th_wall_acoustic_louver_bay.glb"
 const PATH_WET_FLOOR_MAT: String = "res://modules/turbine_hall/wet_turbine_floor.tres"
 const PATH_CONCRETE_WALL_MAT: String = "res://modules/turbine_hall/industrial_concrete_wall.tres"
 const PATH_CONCRETE_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
@@ -79,6 +82,7 @@ const MAT_DIR: String = "res://modules/turbine_hall/materials/"
 var _mat_wet_floor: Material
 var _mat_concrete_wall: Material
 var _mat_concrete_plinth: Material
+var _mat_concrete_pilaster_plinth: ShaderMaterial
 var _mat_olive_steel: Material
 var _mat_catwalk_rail_olive: StandardMaterial3D
 var _mat_catwalk_rail_dark: StandardMaterial3D
@@ -120,6 +124,7 @@ var _catwalk_overhead_sconces: Array[Dictionary] = []
 var _clerestory_centers: Array[Vector3] = []
 var _highbay_lamp_positions: Array[Vector3] = []
 var _flickering_lamp_bulb: MeshInstance3D = null
+var _facility_lights: Array[Dictionary] = []
 var _cyrillic_font: SystemFont
 var _procedural_textures: Array[ImageTexture] = []
 var _owned_proc_mats: Array[StandardMaterial3D] = []
@@ -130,6 +135,8 @@ var _bulkhead_wheel_pivot: Node3D = null
 var _bulkhead_door_collider: AnimatableBody3D = null
 var _bulkhead_wheel_interact_body: StaticBody3D = null
 var _bulkhead_open_frac: float = 0.0
+var _bulkhead_swing_sign: float = 1.0
+var _bulkhead_wants_solid: bool = false
 var _bulkhead_dragging: bool = false
 var _bulkhead_drag_screen_dir: Vector2 = Vector2(-1.0, 0.0)
 var _bulkhead_door_tween: Tween = null
@@ -209,7 +216,10 @@ func _exit_tree() -> void:
 	_mat_catwalk_rail_olive = null
 	_mat_catwalk_rail_dark = null
 	_mat_catwalk_rail_yellow = null
+	_mat_concrete_pilaster_plinth = null
 	_catwalk_overhead_sconces.clear()
+	_facility_lights.clear()
+	Sector84MeshBatcher.cleanup_batches(get_node_or_null("HeroPressureBulkhead84"))
 	Sector84MeshBatcher.cleanup_batches(self)
 
 
@@ -224,6 +234,7 @@ func _ready() -> void:
 	_clerestory_centers.clear()
 	_highbay_lamp_positions.clear()
 	_flickering_lamp_bulb = null
+	_facility_lights.clear()
 	_bulkhead_asm_node = null
 	_bulkhead_door_pivot = null
 	_bulkhead_wheel_pivot = null
@@ -252,7 +263,10 @@ func _ready() -> void:
 	_mat_catwalk_rail_olive = null
 	_mat_catwalk_rail_dark = null
 	_mat_catwalk_rail_yellow = null
+	_mat_concrete_pilaster_plinth = null
 	_catwalk_overhead_sconces.clear()
+	_facility_lights.clear()
+	Sector84MeshBatcher.cleanup_batches(get_node_or_null("HeroPressureBulkhead84"))
 	Sector84MeshBatcher.cleanup_batches(self)
 	_bulkhead_dragging = false
 	_drag_seal_hiss_armed = true
@@ -296,7 +310,16 @@ func _ready() -> void:
 	for br: Node3D in _stanchion_beacon_rotors:
 		if is_instance_valid(br):
 			batch_excl.append(br)
-	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 16.0)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 32.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 32.0)
+	if is_instance_valid(bh_asm) and bh_asm is Node3D:
+		var bh_excl: Array[Node] = []
+		if is_instance_valid(_bulkhead_door_pivot):
+			bh_excl.append(_bulkhead_door_pivot)
+		if is_instance_valid(_bulkhead_wheel_pivot):
+			bh_excl.append(_bulkhead_wheel_pivot)
+		Sector84MeshBatcher.batch_static_primitives(bh_asm as Node3D, bh_excl, 0.0)
+		Sector84MeshBatcher.batch_static_array_meshes(bh_asm as Node3D, bh_excl, 0.0)
 	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
@@ -336,9 +359,12 @@ func set_bulkhead_door_open_immediate(open_frac: float) -> void:
 	_bulkhead_auto_timer = 0.0
 	_bulkhead_auto_closing = false
 	_bulkhead_open_frac = clampf(open_frac, 0.0, 1.0)
+	_bulkhead_swing_sign = 1.0
+	_bulkhead_wants_solid = false
+	_set_bulkhead_leaf_solid(true)
 	_drag_seal_hiss_armed = _bulkhead_open_frac <= 0.02
 	if _bulkhead_door_pivot != null:
-		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac)
+		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac) * _bulkhead_swing_sign
 		_prev_bulkhead_deg = _bulkhead_door_pivot.rotation_degrees.y
 	if _bulkhead_wheel_pivot != null:
 		var latch_t: float = clampf(_bulkhead_open_frac / 0.14, 0.0, 1.0)
@@ -351,6 +377,8 @@ func _process(delta: float) -> void:
 	var cur_deg: float = _bulkhead_door_pivot.rotation_degrees.y
 	var ang_vel: float = absf(cur_deg - _prev_bulkhead_deg) / delta
 	_prev_bulkhead_deg = cur_deg
+	if _bulkhead_wants_solid and not _bulkhead_dragging:
+		_request_restore_bulkhead_solid()
 	_update_bulkhead_auto_close(delta)
 	if not is_instance_valid(_door_hinge_player) or _door_hinge_player.stream == null:
 		return
@@ -386,7 +414,52 @@ func _is_player_blocking_bulkhead_close() -> bool:
 		return false
 	var p: Vector3 = op.global_position
 	# Block closing whenever the operator capsule overlaps the closed leaf / jamb sweep zone
-	return absf(p.x) < 1.38 and p.z > (HALL_Z_SOUTH - 1.05) and p.z < (HALL_Z_SOUTH + 0.45) and p.y < 2.85
+	return absf(p.x) < 1.38 and p.z > (HALL_Z_SOUTH - 1.05) and p.z < (HALL_Z_SOUTH + 1.05) and p.y < 2.85
+
+
+func _compute_bulkhead_away_swing_sign() -> float:
+	var op: CharacterBody3D = _find_operator_player()
+	if op == null or _bulkhead_door_pivot == null or not is_instance_valid(_bulkhead_door_pivot):
+		return 1.0
+	var par: Node3D = _bulkhead_door_pivot.get_parent() as Node3D
+	var par_xf: Transform3D = par.global_transform if par != null else Transform3D.IDENTITY
+	var leaf_mid_local: Vector3 = Vector3(1.19, 0.0, 0.0)
+	var pos_plus: Vector3 = par_xf * (_bulkhead_door_pivot.position + Basis(Vector3.UP, deg_to_rad(35.0)) * leaf_mid_local)
+	var pos_minus: Vector3 = par_xf * (_bulkhead_door_pivot.position + Basis(Vector3.UP, deg_to_rad(-35.0)) * leaf_mid_local)
+	var p_pos: Vector3 = op.global_position
+	var d_plus: float = Vector2(pos_plus.x - p_pos.x, pos_plus.z - p_pos.z).length_squared()
+	var d_minus: float = Vector2(pos_minus.x - p_pos.x, pos_minus.z - p_pos.z).length_squared()
+	return 1.0 if d_plus >= d_minus else -1.0
+
+
+func _is_player_overlapping_bulkhead_leaf(op: CharacterBody3D) -> bool:
+	if _bulkhead_door_collider == null or not is_instance_valid(_bulkhead_door_collider) or op == null:
+		return false
+	var cs: CollisionShape3D = null
+	for ch: Node in _bulkhead_door_collider.get_children():
+		if ch is CollisionShape3D:
+			cs = ch as CollisionShape3D
+			break
+	if cs == null or not (cs.shape is BoxShape3D):
+		return false
+	var half_ext: Vector3 = (cs.shape as BoxShape3D).size * 0.5 + Vector3(0.42, 0.25, 0.42)
+	var local_p: Vector3 = cs.global_transform.affine_inverse() * (op.global_position + Vector3(0.0, 0.90, 0.0))
+	return absf(local_p.x) <= half_ext.x and absf(local_p.y) <= half_ext.y and absf(local_p.z) <= half_ext.z
+
+
+func _set_bulkhead_leaf_solid(solid: bool) -> void:
+	if _bulkhead_door_collider != null and is_instance_valid(_bulkhead_door_collider):
+		_bulkhead_door_collider.collision_layer = ((1 << 0) | (1 << 1)) if solid else (1 << 1)
+
+
+func _request_restore_bulkhead_solid() -> void:
+	var op: CharacterBody3D = _find_operator_player()
+	if _is_player_overlapping_bulkhead_leaf(op):
+		_bulkhead_wants_solid = true
+		_set_bulkhead_leaf_solid(false)
+	else:
+		_bulkhead_wants_solid = false
+		_set_bulkhead_leaf_solid(true)
 
 
 func _is_bulkhead_interact_target(obj: Object) -> bool:
@@ -409,7 +482,7 @@ func toggle_bulkhead_door() -> void:
 		# Operator is standing inside the doorway threshold — shudder leaf gently & play blocked thud instead of crushing!
 		_play_door_sfx_pool(_door_blocked_streams, -1.0, _door_rng.randf_range(0.94, 1.04))
 		var cur_deg: float = _bulkhead_door_pivot.rotation_degrees.y
-		var bump_deg: float = maxf(cur_deg - 4.5, 42.0)
+		var bump_deg: float = move_toward(cur_deg, 0.0, 4.5)
 		_bulkhead_door_tween = create_tween()
 		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", bump_deg, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", cur_deg, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -429,8 +502,12 @@ func _open_bulkhead_door() -> void:
 	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
 		_bulkhead_wheel_tween.kill()
 	_bulkhead_auto_closing = false
+	if _bulkhead_open_frac < 0.08:
+		_bulkhead_swing_sign = _compute_bulkhead_away_swing_sign()
+	_bulkhead_wants_solid = false
+	_set_bulkhead_leaf_solid(false)
 	var target_frac: float = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
-	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac)
+	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac) * _bulkhead_swing_sign
 	_bulkhead_open_frac = target_frac
 	_arm_bulkhead_auto_close()
 
@@ -444,7 +521,12 @@ func _open_bulkhead_door() -> void:
 	else:
 		_play_door_sfx_pool(_door_seal_hiss_streams, -4.0, 1.0)
 	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -2.5, 0.96))
+	_bulkhead_door_tween.tween_callback(_on_bulkhead_open_finish)
+
+
+func _on_bulkhead_open_finish() -> void:
+	_play_door_sfx_pool(_door_stop_streams, -2.5, 0.96)
+	_request_restore_bulkhead_solid()
 
 
 func _arm_bulkhead_auto_close() -> void:
@@ -464,6 +546,8 @@ func _start_bulkhead_blast_close(is_auto: bool) -> void:
 	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
 		_bulkhead_wheel_tween.kill()
 	_bulkhead_open_frac = 0.0
+	_bulkhead_wants_solid = false
+	_set_bulkhead_leaf_solid(false)
 	_bulkhead_auto_armed = false
 	_bulkhead_passed_through = false
 	_bulkhead_auto_timer = 0.0
@@ -486,6 +570,7 @@ func _on_bulkhead_blast_close_finish() -> void:
 	_bulkhead_open_frac = 0.0
 	_drag_seal_hiss_armed = true
 	_play_door_sfx_pool(_door_slam_streams, 0.0, 0.96)
+	_request_restore_bulkhead_solid()
 
 
 func _update_bulkhead_auto_close(delta: float) -> void:
@@ -581,7 +666,7 @@ func _compute_bulkhead_open_screen_dir() -> Vector2:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null or _bulkhead_door_pivot == null:
 		return Vector2(-1.0, 0.0)
-	var open_world_dir: Vector3 = (-_bulkhead_door_pivot.global_transform.basis.z).normalized()
+	var open_world_dir: Vector3 = (-_bulkhead_door_pivot.global_transform.basis.z * _bulkhead_swing_sign).normalized()
 	var cam_right: Vector3 = cam.global_transform.basis.x
 	var cam_fwd: Vector3 = -cam.global_transform.basis.z
 	var right_dot: float = open_world_dir.dot(cam_right)
@@ -597,6 +682,10 @@ func _begin_bulkhead_door_drag() -> void:
 		_bulkhead_door_tween.kill()
 	if _bulkhead_wheel_tween != null and _bulkhead_wheel_tween.is_valid():
 		_bulkhead_wheel_tween.kill()
+	if _bulkhead_open_frac < 0.08:
+		_bulkhead_swing_sign = _compute_bulkhead_away_swing_sign()
+	_bulkhead_wants_solid = false
+	_set_bulkhead_leaf_solid(false)
 	_bulkhead_dragging = true
 	_drag_seal_hiss_armed = _bulkhead_open_frac <= 0.06
 	_bulkhead_drag_screen_dir = _compute_bulkhead_open_screen_dir()
@@ -617,7 +706,7 @@ func _update_bulkhead_door_drag(relative: Vector2) -> void:
 	elif _bulkhead_open_frac <= 0.02:
 		_drag_seal_hiss_armed = true
 	if _bulkhead_door_pivot != null:
-		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac)
+		_bulkhead_door_pivot.rotation_degrees.y = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, _bulkhead_open_frac) * _bulkhead_swing_sign
 	if _bulkhead_wheel_pivot != null:
 		var latch_t: float = clampf(_bulkhead_open_frac / 0.14, 0.0, 1.0)
 		_bulkhead_wheel_pivot.rotation_degrees.z = lerpf(0.0, 210.0, latch_t)
@@ -634,17 +723,19 @@ func _end_bulkhead_door_drag() -> void:
 	elif _bulkhead_open_frac > 0.88:
 		target_frac = BULKHEAD_DOOR_DEFAULT_DEG / BULKHEAD_DOOR_MAX_DEG
 	_bulkhead_open_frac = target_frac
-	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac)
+	var target_deg: float = lerpf(0.0, BULKHEAD_DOOR_MAX_DEG, target_frac) * _bulkhead_swing_sign
 	_bulkhead_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_bulkhead_door_tween.tween_property(_bulkhead_door_pivot, "rotation_degrees:y", target_deg, 0.28)
 	if target_frac <= 0.01:
 		_bulkhead_auto_armed = false
 		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_slam_streams, 0.0, 0.96))
 		_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_unlatch_streams, -2.0, 0.90))
+		_bulkhead_door_tween.tween_callback(_request_restore_bulkhead_solid)
 	else:
 		_arm_bulkhead_auto_close()
 		if absf(target_frac - prev_frac) > 0.04:
 			_bulkhead_door_tween.tween_callback(_play_door_sfx_pool.bind(_door_stop_streams, -3.0, 0.98))
+		_bulkhead_door_tween.tween_callback(_request_restore_bulkhead_solid)
 	if _bulkhead_wheel_pivot != null:
 		var wheel_target: float = 0.0 if target_frac <= 0.01 else 210.0
 		_bulkhead_wheel_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -728,6 +819,14 @@ func get_highbay_lamp_positions() -> Array[Vector3]:
 
 func get_flickering_lamp_bulb() -> MeshInstance3D:
 	return _flickering_lamp_bulb
+
+
+func get_highbay_globe_material() -> StandardMaterial3D:
+	return _mat_rsp_globe
+
+
+func get_facility_lights() -> Array[Dictionary]:
+	return _facility_lights
 
 
 func get_collision_proxy_count() -> int:
@@ -817,6 +916,16 @@ func _init_materials() -> void:
 	_mat_wet_floor = load(PATH_WET_FLOOR_MAT) as Material
 	_mat_concrete_wall = load(PATH_CONCRETE_WALL_MAT) as Material
 	_mat_concrete_plinth = load(PATH_CONCRETE_PLINTH_MAT) as Material
+	if _mat_concrete_plinth is ShaderMaterial:
+		var pil_mat: ShaderMaterial = (_mat_concrete_plinth as ShaderMaterial).duplicate() as ShaderMaterial
+		pil_mat.set_shader_parameter("concrete_tint", Color(0.145, 0.155, 0.152, 1.0))
+		pil_mat.set_shader_parameter("dry_roughness", 0.88)
+		pil_mat.set_shader_parameter("oil_roughness", 0.58)
+		pil_mat.set_shader_parameter("base_grime_strength", 0.74)
+		pil_mat.set_shader_parameter("top_oil_strength", 0.0)
+		pil_mat.set_shader_parameter("streak_strength", 0.65)
+		pil_mat.set_shader_parameter("tie_hole_strength", 0.58)
+		_mat_concrete_pilaster_plinth = pil_mat
 
 	var enamel_shader: Shader = load(PATH_ENAMEL_SHADER) as Shader
 	var weathered_shader: Shader = load(PATH_WEATHERED_METAL_SHADER) as Shader
@@ -1085,6 +1194,30 @@ func _spawn_multimesh_cyls(
 		mm.set_instance_transform(i, transforms[i])
 	mmi.multimesh = mm
 	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+	return mmi
+
+
+func _spawn_multimesh_mesh(
+	parent: Node3D,
+	mm_name: String,
+	mesh: Mesh,
+	transforms: Array[Transform3D],
+	mat: Material = null,
+	cast_shadows: bool = false
+) -> MultiMeshInstance3D:
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = mm_name
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	mmi.multimesh = mm
+	if mat != null:
+		mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 	return mmi
@@ -1393,32 +1526,32 @@ func _build_walls_columns_and_clerestory() -> void:
 	_add_mesh_box(arch, "RoofConcreteDeck", Vector3(HALL_HALF_W * 2.0 + 1.2, 0.50, HALL_LENGTH + 1.2), Vector3(0.0, HALL_HEIGHT + 0.12, mid_z), _mat_concrete_wall)
 	_add_box_proxy("RoofDeckProxy", Vector3(HALL_HALF_W * 2.0, 0.50, HALL_LENGTH), Vector3(0.0, HALL_HEIGHT + 0.12, mid_z))
 
-	# Heavy Ribbed Reinforced-Concrete Columns & Crane Corbels (9 pairs every 7.0m) + Recessed Clerestory Mullions
+	# Heavy Monumental Blender 5.3 Architectural Arch Pilasters (18x batched MultiMesh) + Recessed Clerestory Mullions + Acoustic Wall Louver Bays (12x batched MultiMesh)
 	var mullion_v_xf: Array[Transform3D] = []
 	var mullion_h_xf: Array[Transform3D] = []
-	var col_bolt_xf: Array[Transform3D] = []
+	var glass_xf: Array[Transform3D] = []
+	var pilaster_packed: PackedScene = load(PATH_PILASTER_GLB) as PackedScene
+	var louver_packed: PackedScene = load(PATH_LOUVER_BAY_GLB) as PackedScene
+	var pilaster_xforms: Array[Transform3D] = []
+	var louver_xforms: Array[Transform3D] = []
 
 	for b_idx: int in range(BAY_COUNT + 1):
 		var cz: float = HALL_Z_SOUTH - float(b_idx) * BAY_STEP
 		for side_sign: float in [-1.0, 1.0]:
 			var cx: float = side_sign * (HALL_HALF_W - 0.42)
 			var tag: String = "W" if side_sign < 0.0 else "E"
-			# Lower bumper plinth
-			_add_mesh_box(arch, "ColPlinth_%s_%d" % [tag, b_idx], Vector3(1.12, 1.35, 1.18), Vector3(cx - side_sign * 0.05, 0.675, cz), _mat_concrete_plinth)
-			_add_mesh_box(arch, "ColHazardBand_%s_%d" % [tag, b_idx], Vector3(1.15, 0.16, 1.21), Vector3(cx - side_sign * 0.05, 1.26, cz), _mat_hazard_yellow)
-			# Main ribbed concrete column shaft + twin stiffening pilasters
-			_add_mesh_box(arch, "ColShaft_%s_%d" % [tag, b_idx], Vector3(0.88, 12.6, 0.86), Vector3(cx, 7.65, cz), _mat_concrete_wall)
-			_add_mesh_box(arch, "ColRibFront_%s_%d" % [tag, b_idx], Vector3(0.32, 12.4, 0.44), Vector3(cx - side_sign * 0.46, 7.55, cz), _mat_concrete_plinth)
-			# Cantilevered Concrete Crane Corbel Bracket (Y = 7.42..8.02) + Steel Bearing Pad (Y = 8.06)
-			_add_mesh_box(arch, "ColCorbel_%s_%d" % [tag, b_idx], Vector3(1.18, 0.60, 0.78), Vector3(cx - side_sign * 0.72, 7.72, cz), _mat_concrete_plinth)
-			_add_mesh_box(arch, "ColCorbelKnee_%s_%d" % [tag, b_idx], Vector3(0.60, 0.46, 0.56), Vector3(cx - side_sign * 0.44, 7.26, cz), _mat_concrete_plinth)
-			_add_mesh_box(arch, "ColBearingPad_%s_%d" % [tag, b_idx], Vector3(0.74, 0.08, 0.86), Vector3(side_sign * 10.65, 8.06, cz), _mat_dark_steel)
-			# 4 Anchor bolts per bearing pad
-			for bz_off: float in [-0.30, 0.30]:
-				col_bolt_xf.append(Transform3D(Basis.IDENTITY, Vector3(side_sign * 10.65, 8.12, cz + bz_off)))
+			var pil_yaw: float = PI * 0.5 if side_sign < 0.0 else -PI * 0.5
+			pilaster_xforms.append(Transform3D(Basis(Vector3.UP, pil_yaw), Vector3(side_sign * HALL_HALF_W, 0.0, cz)))
 
 			if b_idx > 0 and b_idx < BAY_COUNT:
 				_add_box_proxy("ColProxy_%s_%d" % [tag, b_idx], Vector3(1.12, HALL_HEIGHT, 1.18), Vector3(cx - side_sign * 0.05, HALL_HEIGHT * 0.5, cz))
+
+		if b_idx < BAY_COUNT:
+			var bay_cz: float = cz - BAY_STEP * 0.5
+			if b_idx < 7:
+				louver_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-HALL_HALF_W + 0.04, 0.0, bay_cz)))
+			if b_idx >= 2 and b_idx <= 6:
+				louver_xforms.append(Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(HALL_HALF_W - 0.04, 0.0, bay_cz)))
 
 		# Build Recessed High-Bay Frosted Clerestory Window in each of the 8 East-Wall bays
 		if b_idx < BAY_COUNT:
@@ -1428,9 +1561,8 @@ func _build_walls_columns_and_clerestory() -> void:
 			var win_cy: float = 9.20
 			var win_x: float = HALL_HALF_W + 0.42  # Recessed 0.42m past inner wall face!
 
-			# Frosted industrial wire-glass glazing pane (no shadow casting so angled daylight god-rays slice through mullions!)
-			var glass_mi: MeshInstance3D = _add_mesh_box(arch, "ClerestoryGlass_%d" % b_idx, Vector3(0.08, win_h, win_w), Vector3(win_x, win_cy, bay_cz), _mat_frosted_glass)
-			glass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Frosted industrial wire-glass glazing pane (no shadow casting; batched into 1 MultiMeshInstance3D!)
+			glass_xf.append(Transform3D(Basis.IDENTITY, Vector3(win_x, win_cy, bay_cz)))
 			# Outer dark-steel window frame surrounds
 			_add_mesh_box(arch, "ClerestoryFrameTop_%d" % b_idx, Vector3(0.28, 0.14, win_w + 0.16), Vector3(win_x - 0.10, win_cy + win_h * 0.5, bay_cz), _mat_dark_steel)
 			_add_mesh_box(arch, "ClerestoryFrameBot_%d" % b_idx, Vector3(0.28, 0.14, win_w + 0.16), Vector3(win_x - 0.10, win_cy - win_h * 0.5, bay_cz), _mat_dark_steel)
@@ -1458,9 +1590,11 @@ func _build_walls_columns_and_clerestory() -> void:
 
 			_clerestory_centers.append(Vector3(HALL_HALF_W - 0.35, win_cy, bay_cz))
 
+	_spawn_glb_multimesh(arch, "MonumentalPilasters", pilaster_packed, pilaster_xforms, false)
+	_spawn_glb_multimesh(arch, "AcousticLouverBays", louver_packed, louver_xforms, false)
+	_spawn_multimesh_boxes(arch, "ClerestoryGlassMM", Vector3(0.08, 3.76, BAY_STEP - 1.15), glass_xf, _mat_frosted_glass, false)
 	_spawn_multimesh_boxes(arch, "ClerestoryMullionsVertMM", Vector3(0.09, 3.74, 0.065), mullion_v_xf, _mat_dark_steel)
 	_spawn_multimesh_boxes(arch, "ClerestoryMullionsHorizMM", Vector3(0.09, 0.065, BAY_STEP - 1.15), mullion_h_xf, _mat_dark_steel)
-	_spawn_multimesh_cyls(arch, "CorbelAnchorBoltsMM", 0.032, 0.08, col_bolt_xf, _mat_brass, 6, false)
 
 
 func _build_crane_runway_and_roof_trusses() -> void:
@@ -1513,6 +1647,14 @@ func _build_crane_runway_and_roof_trusses() -> void:
 	# 7 Longitudinal Steel Roof Purlins spanning full 56m length
 	for px: float in [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]:
 		_add_mesh_box(steel, "RoofPurlin_%d" % int(px), Vector3(0.16, 0.18, HALL_LENGTH), Vector3(px, 13.80, mid_z), _mat_dark_steel)
+
+	# 4 Ceiling-Hung 6kV Phase-Isolated Bus-Duct & Blower Pods (X = +4.50, batched MultiMesh!)
+	var busduct_packed: PackedScene = load(PATH_BUSDUCT_GLB) as PackedScene
+	var busduct_xforms: Array[Transform3D] = []
+	for bi: int in range(4):
+		var b_z: float = 15.5 - float(bi) * 14.0
+		busduct_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(4.50, 13.86, b_z)))
+	_spawn_glb_multimesh(steel, "OverheadBusductUnits", busduct_packed, busduct_xforms, false)
 
 
 func _build_overhead_steam_pipe_gallery() -> void:
@@ -1696,10 +1838,11 @@ func _build_turbine_foundation_island() -> void:
 			10
 		)
 		# Analytical Jolt side stair rail guard proxy
+		var guard_x: float = side_x + (0.03 if side_x > 0.0 else -0.03)
 		_add_box_proxy(
 			"IslandStairGuardProxy_%d" % s_tag,
-			Vector3(0.10, 1.10, str_len + 0.25),
-			Vector3(side_x, (str_bot.y + str_top.y) * 0.5 + 0.55, (str_bot.z + str_top.z) * 0.5),
+			Vector3(0.14, 1.32, str_len + 0.40),
+			Vector3(guard_x, (str_bot.y + str_top.y) * 0.5 + 0.62, (str_bot.z + str_top.z) * 0.5),
 			0.0,
 			str_pitch_rad
 		)
@@ -2155,14 +2298,15 @@ func _build_bulkhead_surround_hardware(bh_root: Node3D) -> void:
 	bh_rim.position = Vector3(0.55, 3.65, -2.35)
 	bh_rim.look_at_from_position(bh_rim.position, Vector3(-0.25, 1.85, -0.32), Vector3.UP)
 	bh_rim.light_color = Color("#eda962")
-	bh_rim.light_energy = 7.5
-	bh_rim.spot_range = 6.5
-	bh_rim.spot_angle = 58.0
-	bh_rim.spot_attenuation = 1.45
+	bh_rim.light_energy = 12.5
+	bh_rim.spot_range = 7.2
+	bh_rim.spot_angle = 64.0
+	bh_rim.spot_attenuation = 1.40
 	bh_rim.shadow_enabled = false
 	bh_rim.light_volumetric_fog_energy = 0.0
 	bh_rim.distance_fade_enabled = false
 	sur.add_child(bh_rim)
+	_facility_lights.append({"node": bh_rim, "base": 12.5, "essential": false})
 
 	_spawn_multimesh_cyls(sur, "DruckschottAnchorBoltsMM", 0.018, 0.024, anchor_bolts, _mat_doorframe_iron, 6, false)
 	_spawn_multimesh_cyls(sur, "DruckschottBrassGussetBoltsMM", 0.015, 0.022, brass_bolts, _mat_brass, 6, false)
@@ -2571,54 +2715,60 @@ func _build_highbay_lamp_fixtures() -> void:
 
 	var hardware_mesh: ArrayMesh = _build_rsp_hardware_mesh()
 	var bell_mesh: ArrayMesh = _build_rsp_bell_reflector_mesh()
+	bell_mesh.surface_set_material(0, _mat_rsp_aluminum_ext)
+	bell_mesh.surface_set_material(1, _mat_rsp_aluminum_int)
 	var globe_mesh: ArrayMesh = _build_rsp_globe_mesh()
 	var cage_mesh: ArrayMesh = _build_rsp_wire_cage_mesh()
+
+	var dead_globe_mat: StandardMaterial3D = StandardMaterial3D.new()
+	dead_globe_mat.albedo_color = Color("#15181a")
+	dead_globe_mat.emission_enabled = false
+	dead_globe_mat.roughness = 0.90
+	_owned_proc_mats.append(dead_globe_mat)
 
 	# 10 Soviet РСП industrial bell reflectors suspended from 5 roof truss bottom chords (skips Z = 5.0 crane bay)
 	var truss_z_rows: Array[float] = [19.0, 12.0, -2.0, -16.0, -23.0]
 	var x_cols: Array[float] = [-4.8, 4.8]
 	var fixture_idx: int = 0
+	var all_xforms: Array[Transform3D] = []
+	var lit_globe_xforms: Array[Transform3D] = []
+	var dead_globe_xforms: Array[Transform3D] = []
+	var dead_indices: Array[int] = [0, 3, 9]
 
 	for lz: float in truss_z_rows:
 		for lx: float in x_cols:
-			var fixture: Node3D = Node3D.new()
-			fixture.name = "RSPHighBay_%02d" % fixture_idx
-			fixture.position = Vector3(lx, 12.04, lz)
-			lamps.add_child(fixture)
+			var fpos: Vector3 = Vector3(lx, 12.04, lz)
+			var fxf: Transform3D = Transform3D(Basis.IDENTITY, fpos)
+			all_xforms.append(fxf)
 
-			var hw_mi: MeshInstance3D = MeshInstance3D.new()
-			hw_mi.name = "Hardware"
-			hw_mi.mesh = hardware_mesh
-			hw_mi.material_override = _mat_cast_iron
-			fixture.add_child(hw_mi)
-
-			var bell_mi: MeshInstance3D = MeshInstance3D.new()
-			bell_mi.name = "SpunAluminumBell"
-			bell_mi.mesh = bell_mesh
-			bell_mi.set_surface_override_material(0, _mat_rsp_aluminum_ext)
-			bell_mi.set_surface_override_material(1, _mat_rsp_aluminum_int)
-			fixture.add_child(bell_mi)
-
-			var globe_mi: MeshInstance3D = MeshInstance3D.new()
-			globe_mi.name = "FrostedGlobe"
-			globe_mi.mesh = globe_mesh
-			globe_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if fixture_idx == 7:
+				var fixture: Node3D = Node3D.new()
+				fixture.name = "RSPHighBay_%02d" % fixture_idx
+				fixture.position = fpos
+				lamps.add_child(fixture)
+
+				var globe_mi: MeshInstance3D = MeshInstance3D.new()
+				globe_mi.name = "FrostedGlobe"
+				globe_mi.mesh = globe_mesh
+				globe_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				globe_mi.material_override = _mat_rsp_globe.duplicate() as StandardMaterial3D
 				_flickering_lamp_bulb = globe_mi
+				fixture.add_child(globe_mi)
+			elif fixture_idx in dead_indices:
+				dead_globe_xforms.append(fxf)
 			else:
-				globe_mi.material_override = _mat_rsp_globe
-			fixture.add_child(globe_mi)
-
-			var cage_mi: MeshInstance3D = MeshInstance3D.new()
-			cage_mi.name = "WireGuardCage"
-			cage_mi.mesh = cage_mesh
-			cage_mi.material_override = _mat_dark_steel
-			cage_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			fixture.add_child(cage_mi)
+				lit_globe_xforms.append(fxf)
 
 			_highbay_lamp_positions.append(Vector3(lx, 12.04 - 1.28, lz))
 			fixture_idx += 1
+
+	_spawn_multimesh_mesh(lamps, "HighBayHardwareMM", hardware_mesh, all_xforms, _mat_cast_iron, false)
+	_spawn_multimesh_mesh(lamps, "HighBayBellMM", bell_mesh, all_xforms, null, false)
+	_spawn_multimesh_mesh(lamps, "HighBayCageMM", cage_mesh, all_xforms, _mat_dark_steel, false)
+	if not lit_globe_xforms.is_empty():
+		_spawn_multimesh_mesh(lamps, "HighBayLitGlobesMM", globe_mesh, lit_globe_xforms, _mat_rsp_globe, false)
+	if not dead_globe_xforms.is_empty():
+		_spawn_multimesh_mesh(lamps, "HighBayDeadGlobesMM", globe_mesh, dead_globe_xforms, dead_globe_mat, false)
 
 
 func _build_catwalk_fluorescent_fixtures() -> void:
@@ -2779,6 +2929,8 @@ func _build_catwalk_overhead_sconces() -> void:
 
 	var gooseneck_mesh: ArrayMesh = _build_catwalk_sconce_gooseneck_mesh()
 	var shade_mesh: ArrayMesh = _build_catwalk_sconce_shade_mesh()
+	shade_mesh.surface_set_material(0, _mat_olive_steel)
+	shade_mesh.surface_set_material(1, _mat_rsp_aluminum_int)
 	var cage_mesh: ArrayMesh = _build_catwalk_sconce_cage_mesh()
 	var bulb_mesh: CapsuleMesh = CapsuleMesh.new()
 	bulb_mesh.radius = 0.060
@@ -2802,6 +2954,12 @@ func _build_catwalk_overhead_sconces() -> void:
 
 	var bolt_xf: Array[Transform3D] = []
 	var bolt_rot_x90: Basis = Basis(Vector3.RIGHT, PI * 0.5)
+	var arm_xf: Array[Transform3D] = []
+	var head_xf: Array[Transform3D] = []
+	var lit_bulb_xf: Array[Transform3D] = []
+	var dead_bulb_xf: Array[Transform3D] = []
+	var head_local_xf: Transform3D = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-18.0)), Vector3(0.0, 0.02, 0.38))
+	var bulb_local_xf: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.130, 0.0))
 
 	for si: int in range(sconce_specs.size()):
 		var spos: Vector3 = sconce_specs[si][0] as Vector3
@@ -2815,56 +2973,39 @@ func _build_catwalk_overhead_sconces() -> void:
 		sconce_root.add_child(unit)
 
 		# Flush cast-iron backing plate + junction box + grounded vertical conduit down to catwalk level (Y = 4.35m)
-		_add_mesh_box(unit, "BackingPlate", Vector3(0.16, 0.22, 0.024), Vector3(0.0, 0.0, 0.012), _mat_cast_iron)
-		_add_mesh_box(unit, "JunctionBox", Vector3(0.095, 0.095, 0.064), Vector3(0.0, 0.0, 0.044), _mat_cast_iron)
-		_add_mesh_cyl(unit, "WallConduit", 0.014, 1.62, Vector3(0.0, -0.86, 0.024), _mat_galvanized_duct, Vector3.ZERO, 8)
-		_add_mesh_box(unit, "ConduitFlange", Vector3(0.075, 0.075, 0.036), Vector3(0.0, -1.67, 0.018), _mat_cast_iron)
-		_add_mesh_box(unit, "ConduitClampA", Vector3(0.052, 0.028, 0.036), Vector3(0.0, -0.55, 0.022), _mat_dark_steel)
-		_add_mesh_box(unit, "ConduitClampB", Vector3(0.052, 0.028, 0.036), Vector3(0.0, -1.18, 0.022), _mat_dark_steel)
+		var bp: MeshInstance3D = _add_mesh_box(unit, "BackingPlate", Vector3(0.16, 0.22, 0.024), Vector3(0.0, 0.0, 0.012), _mat_cast_iron)
+		bp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var jb: MeshInstance3D = _add_mesh_box(unit, "JunctionBox", Vector3(0.095, 0.095, 0.064), Vector3(0.0, 0.0, 0.044), _mat_cast_iron)
+		jb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var wc: MeshInstance3D = _add_mesh_cyl(unit, "WallConduit", 0.014, 1.62, Vector3(0.0, -0.86, 0.024), _mat_galvanized_duct, Vector3.ZERO, 8)
+		wc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cf: MeshInstance3D = _add_mesh_box(unit, "ConduitFlange", Vector3(0.075, 0.075, 0.036), Vector3(0.0, -1.67, 0.018), _mat_cast_iron)
+		cf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cca: MeshInstance3D = _add_mesh_box(unit, "ConduitClampA", Vector3(0.052, 0.028, 0.036), Vector3(0.0, -0.55, 0.022), _mat_dark_steel)
+		cca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ccb: MeshInstance3D = _add_mesh_box(unit, "ConduitClampB", Vector3(0.052, 0.028, 0.036), Vector3(0.0, -1.18, 0.022), _mat_dark_steel)
+		ccb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		for bx: float in [-0.058, 0.058]:
 			for by: float in [-0.088, 0.088]:
 				var local_bolt_xf: Transform3D = Transform3D(bolt_rot_x90, Vector3(bx, by, 0.026))
 				bolt_xf.append(unit.transform * local_bolt_xf)
 
-		var arm_mi: MeshInstance3D = MeshInstance3D.new()
-		arm_mi.name = "GooseneckArm"
-		arm_mi.mesh = gooseneck_mesh
-		arm_mi.material_override = _mat_dark_steel
-		arm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		unit.add_child(arm_mi)
+		arm_xf.append(unit.transform)
+		var world_head_xf: Transform3D = unit.transform * head_local_xf
+		head_xf.append(world_head_xf)
+		if is_lit:
+			lit_bulb_xf.append(world_head_xf * bulb_local_xf)
+		else:
+			dead_bulb_xf.append(world_head_xf * bulb_local_xf)
 
 		var head: Node3D = Node3D.new()
 		head.name = "LampHead"
-		head.position = Vector3(0.0, 0.02, 0.38)
-		head.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		head.transform = head_local_xf
 		unit.add_child(head)
 
 		var sock_mi: MeshInstance3D = _add_mesh_cyl(head, "SocketNeck", 0.032, 0.065, Vector3(0.0, 0.024, 0.0), _mat_cast_iron, Vector3.ZERO, 12)
 		sock_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var shade_mi: MeshInstance3D = MeshInstance3D.new()
-		shade_mi.name = "ConicalShade"
-		shade_mi.mesh = shade_mesh
-		shade_mi.set_surface_override_material(0, _mat_olive_steel)
-		shade_mi.set_surface_override_material(1, _mat_rsp_aluminum_int)
-		shade_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		head.add_child(shade_mi)
-
-		var bulb_mi: MeshInstance3D = MeshInstance3D.new()
-		bulb_mi.name = "FrostedBulb"
-		bulb_mi.mesh = bulb_mesh
-		bulb_mi.position = Vector3(0.0, -0.130, 0.0)
-		bulb_mi.material_override = mat_bulb_lit if is_lit else mat_bulb_dead
-		bulb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		head.add_child(bulb_mi)
-
-		var cage_mi: MeshInstance3D = MeshInstance3D.new()
-		cage_mi.name = "WireGuardCage"
-		cage_mi.mesh = cage_mesh
-		cage_mi.material_override = _mat_dark_steel
-		cage_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		head.add_child(cage_mi)
 
 		var light_world_pos: Vector3 = unit.transform * Vector3(0.0, -0.18, 0.48)
 		var target_world_pos: Vector3 = unit.transform * Vector3(0.0, -1.72, 1.50)
@@ -2875,6 +3016,13 @@ func _build_catwalk_overhead_sconces() -> void:
 			"mat": mat_bulb_lit if is_lit else mat_bulb_dead,
 		})
 
+	_spawn_multimesh_mesh(sconce_root, "CatwalkSconceArmsMM", gooseneck_mesh, arm_xf, _mat_dark_steel, false)
+	_spawn_multimesh_mesh(sconce_root, "CatwalkSconceShadesMM", shade_mesh, head_xf, null, false)
+	_spawn_multimesh_mesh(sconce_root, "CatwalkSconceCagesMM", cage_mesh, head_xf, _mat_dark_steel, false)
+	if not lit_bulb_xf.is_empty():
+		_spawn_multimesh_mesh(sconce_root, "CatwalkSconceLitBulbsMM", bulb_mesh, lit_bulb_xf, mat_bulb_lit, false)
+	if not dead_bulb_xf.is_empty():
+		_spawn_multimesh_mesh(sconce_root, "CatwalkSconceDeadBulbsMM", bulb_mesh, dead_bulb_xf, mat_bulb_dead, false)
 	_spawn_multimesh_cyls(sconce_root, "CatwalkSconceBoltsMM", 0.011, 0.018, bolt_xf, _mat_brass, 6, false)
 
 
@@ -3206,15 +3354,25 @@ func _apply_pbr_overrides_recursive(node: Node, is_bulkhead: bool = false) -> vo
 
 
 func _resolve_pbr_slot(mat_name: String, is_bulkhead: bool = false) -> Material:
-	if mat_name.contains("soviet_olive"):
+	if mat_name.contains("concretewall"):
+		return _mat_concrete_wall
+	if mat_name.contains("concreteplinth"):
+		return _mat_concrete_pilaster_plinth if _mat_concrete_pilaster_plinth != null else _mat_concrete_plinth
+	if mat_name.contains("sovietolive") or mat_name.contains("soviet_olive"):
 		return _mat_blast_door_armor if is_bulkhead else _mat_olive_steel
-	if mat_name.contains("dark_steel"):
+	if mat_name.contains("slatemachinery"):
+		return _mat_catwalk_rail_dark
+	if mat_name.contains("forgedsteel") or mat_name.contains("dark_steel"):
 		return _mat_doorframe_iron if is_bulkhead else _mat_dark_steel
-	if mat_name.contains("cast_iron"):
+	if mat_name.contains("castiron") or mat_name.contains("cast_iron"):
 		return _mat_doorframe_iron if is_bulkhead else _mat_cast_iron
-	if mat_name.contains("alarm_red"):
+	if mat_name.contains("galvanized"):
+		return _mat_galvanized_duct
+	if mat_name.contains("bakelite"):
+		return _mat_bakelite
+	if mat_name.contains("alarmred") or mat_name.contains("alarm_red"):
 		return _mat_alarm_red
-	if mat_name.contains("hazard_yellow") or mat_name.contains("crane_yellow"):
+	if mat_name.contains("hazardyellow") or mat_name.contains("hazard_yellow") or mat_name.contains("crane_yellow"):
 		return _mat_door_chevron if is_bulkhead else _mat_hazard_yellow
 	if mat_name.contains("brass"):
 		return _mat_brass
@@ -3228,7 +3386,73 @@ func _resolve_pbr_slot(mat_name: String, is_bulkhead: bool = false) -> Material:
 		return _mat_cab_glass
 	if mat_name.contains("glass"):
 		return _mat_frosted_glass
+	if mat_name.contains("amberlens") or mat_name.contains("greenlens") or mat_name.contains("ceramic") or mat_name.contains("copper") or mat_name.contains("chrome"):
+		return null
 	return _mat_doorframe_iron if is_bulkhead else _mat_dark_steel
+
+
+func _spawn_glb_multimesh(
+	parent: Node3D,
+	base_name: String,
+	packed: PackedScene,
+	xforms: Array[Transform3D],
+	allow_shadows: bool = true
+) -> void:
+	if packed == null or xforms.is_empty():
+		return
+	var proto: Node3D = packed.instantiate() as Node3D
+	if proto == null:
+		return
+	var entries: Array[Dictionary] = []
+	var stack: Array[Array] = [[proto, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back() as Array
+		var cur: Node = item[0] as Node
+		var xf_acc: Transform3D = item[1] as Transform3D
+		var cur_xf: Transform3D = xf_acc * (cur as Node3D).transform if (cur is Node3D and cur != proto) else xf_acc
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				var surf_mat: Material = mi.get_surface_override_material(0)
+				if surf_mat == null:
+					surf_mat = mi.mesh.surface_get_material(0)
+				var resolved: Material = surf_mat
+				if surf_mat != null:
+					var mname: String = surf_mat.resource_name.to_lower()
+					var ov: Material = _resolve_pbr_slot(mname, false)
+					if ov != null:
+						resolved = ov
+				var lname: String = mi.name.to_lower()
+				var skip_shadow: bool = lname.contains("bolt") or lname.contains("lens") or lname.contains("rivet") or lname.contains("brass") or lname.contains("bakelite") or lname.contains("galvanized") or lname.contains("amber") or lname.contains("green") or lname.contains("hazard")
+				entries.append({
+					"name": mi.name,
+					"mesh": mi.mesh,
+					"mat": resolved,
+					"local_xf": cur_xf,
+					"is_small": lname.contains("bolt") or lname.contains("lens") or lname.contains("rivet") or lname.contains("brass") or lname.contains("bakelite"),
+					"no_shadow": skip_shadow,
+				})
+		for ch: Node in cur.get_children():
+			stack.append([ch, cur_xf])
+
+	for ei: int in range(entries.size()):
+		var ed: Dictionary = entries[ei]
+		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		mmi.name = "%s_%s_MM_%d" % [base_name, str(ed["name"]), ei]
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ed["mesh"] as Mesh
+		mm.instance_count = xforms.size()
+		var lxf: Transform3D = ed["local_xf"] as Transform3D
+		for xi: int in range(xforms.size()):
+			mm.set_instance_transform(xi, xforms[xi] * lxf)
+		mmi.multimesh = mm
+		mmi.material_override = ed["mat"] as Material
+		var is_small: bool = bool(ed["is_small"])
+		var no_shadow: bool = bool(ed.get("no_shadow", is_small))
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (allow_shadows and not no_shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi)
+	proto.free()
 
 
 func _disable_shadows_recursive(node: Node) -> void:

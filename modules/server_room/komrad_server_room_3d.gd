@@ -261,10 +261,13 @@ func _exit_tree() -> void:
 			sm.set_shader_parameter("arm_tex", null)
 	_owned_materials.clear()
 	_owned_textures.clear()
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
+		return
+	if not is_visible_in_tree():
 		return
 	_anim_time += delta
 
@@ -405,6 +408,16 @@ func _rebuild_server_room() -> void:
 	_build_volumetrics_and_dust()
 	_build_atmosphere_decals()
 	_build_spatial_audio()
+
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_core_rotor):
+		batch_excl.append(_core_rotor)
+	for reel: Dictionary in _tape_reels:
+		var r_nd: Node = reel.get("node") as Node
+		if is_instance_valid(r_nd):
+			batch_excl.append(r_nd)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 20.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 20.0)
 
 
 func _init_materials() -> void:
@@ -1084,6 +1097,17 @@ func _build_catwalk_balcony_and_stairs() -> void:
 		)
 		_add_railing_run(cat, "StairRailIn_%s" % st_tag, Vector3(x_bot, FLOOR_Y, sz_c + n_dir * 0.66), Vector3(x_top, by, sz_c + n_dir * 0.66), 6)
 		_add_railing_run(cat, "StairRailOut_%s" % st_tag, Vector3(x_bot, FLOOR_Y, sz_c - n_dir * 0.66), Vector3(x_top, by, sz_c - n_dir * 0.66), 6)
+		var rail_mid_x: float = (x_bot + x_top) * 0.5
+		var rail_mid_y: float = FLOOR_Y + BALCONY_Y_OFFSET * 0.5 + 0.64
+		for side_cfg: Array in [
+			["In", sz_c + n_dir * 0.68],
+			["Out", sz_c - n_dir * 0.68],
+		]:
+			var r_side: String = str(side_cfg[0])
+			var rz: float = float(side_cfg[1])
+			_add_box_proxy("StairRail%sProxy_%s" % [r_side, st_tag], Vector3(diag_len + 0.28, 1.36, 0.14), Vector3(rail_mid_x, rail_mid_y, rz), Vector3(0.0, 0.0, slope_deg))
+			_add_box_proxy("StairRail%sEndBot_%s" % [r_side, st_tag], Vector3(0.14, 1.36, 0.14), Vector3(x_bot, FLOOR_Y + 0.68, rz))
+			_add_box_proxy("StairRail%sEndTop_%s" % [r_side, st_tag], Vector3(0.14, 1.36, 0.14), Vector3(x_top, by + 0.68, rz))
 
 	# 3. Overhead 1-Ton Yellow Monorail Maintenance Hoist Crane Beam (Y = FLOOR_Y + 7.50m)
 	_add_box(cat, "MonorailCraneIBeam", Vector3(h_wx - 2.0, 0.36, 0.24), Vector3(h_cx, FLOOR_Y + 7.50, -40.00), _mat_chevron)
@@ -2159,8 +2183,8 @@ func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot
 	d.lower_fade = 0.16
 	d.cull_mask = 1
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 28.0
-	d.distance_fade_length = 8.0
+	d.distance_fade_begin = 48.0
+	d.distance_fade_length = 12.0
 	parent.add_child(d)
 	_all_decals.append(d)
 

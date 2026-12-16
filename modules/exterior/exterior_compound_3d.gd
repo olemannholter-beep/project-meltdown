@@ -38,6 +38,7 @@ const PATH_PO2_CORNER_GLB: String = "res://assets/models/exterior/po2_concrete_w
 const PATH_WATCHTOWER_GLB: String = "res://assets/models/exterior/soviet_guard_watchtower.glb"
 const PATH_VT2_CROWN_GLB: String = "res://assets/models/exterior/vt2_vent_stack_crown.glb"
 const PATH_FACADE_BAY_GLB: String = "res://assets/models/exterior/rbmk_brutalist_facade_bay.glb"
+const PATH_ABK4_FACADE_GLB: String = "res://assets/models/exterior/abk4_admin_tower_facade.glb"
 const PATH_CATWALK_DUCT_GLB: String = "res://assets/models/exterior/rbmk_exterior_catwalk_duct.glb"
 const PATH_ROOFTOP_SUPER_GLB: String = "res://assets/models/exterior/rbmk_rooftop_superstructure.glb"
 const PATH_MEDALLION_GLB: String = "res://assets/models/exterior/rbmk_soviet_monumental_medallion.glb"
@@ -61,6 +62,7 @@ const PATH_MONOLITH_SHADER: String = "res://modules/exterior/shaders/rbmk_monoli
 const PATH_WINDOW_SHADER: String = "res://modules/exterior/shaders/rbmk_industrial_window.gdshader"
 const PATH_MOSAIC_SHADER: String = "res://modules/exterior/shaders/soviet_mosaic_mural.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
+const PATH_BANNER_WIND_SHADER: String = "res://modules/exterior/shaders/abk4_velvet_banner_wind.gdshader"
 const PATH_NOISE_TEX: String = "res://modules/turbine_hall/materials/wet_floor_puddle_noise_512.png"
 
 const PATH_SNOW2_DIFF: String = "res://assets/materials/polyhaven/snow_02/snow_02_diff_2k.png"
@@ -86,6 +88,42 @@ const PATH_CORR_ARM: String = "res://assets/materials/polyhaven/corrugated_iron_
 const PATH_ASPHALT_DIFF: String = "res://assets/materials/polyhaven/asphalt_02/asphalt_02_diff_2k.png"
 const PATH_ASPHALT_NOR: String = "res://assets/materials/polyhaven/asphalt_02/asphalt_02_nor_gl_2k.png"
 const PATH_ASPHALT_ARM: String = "res://assets/materials/polyhaven/asphalt_02/asphalt_02_arm_2k.png"
+
+const PATH_MARBLE_DIFF: String = "res://assets/materials/polyhaven/marble_01/marble_01_diff_2k.png"
+const PATH_MARBLE_NOR: String = "res://assets/materials/polyhaven/marble_01/marble_01_nor_gl_2k.png"
+const PATH_MARBLE_ARM: String = "res://assets/materials/polyhaven/marble_01/marble_01_arm_2k.png"
+
+const PATH_BOARD_CONC_DIFF: String = "res://assets/materials/polyhaven/concrete_layers_02/concrete_layers_02_diff_2k.png"
+const PATH_BOARD_CONC_NOR: String = "res://assets/materials/polyhaven/concrete_layers_02/concrete_layers_02_nor_gl_2k.png"
+const PATH_BOARD_CONC_ARM: String = "res://assets/materials/polyhaven/concrete_layers_02/concrete_layers_02_arm_2k.png"
+
+const PATH_SNOW3_DIFF: String = "res://assets/materials/polyhaven/snow_03/snow_03_diff_2k.png"
+const PATH_SNOW3_NOR: String = "res://assets/materials/polyhaven/snow_03/snow_03_nor_gl_2k.png"
+const PATH_SNOW3_ARM: String = "res://assets/materials/polyhaven/snow_03/snow_03_arm_2k.png"
+
+const PATH_RUST3_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_diff_2k.png"
+const PATH_RUST3_NOR: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_nor_gl_2k.png"
+const PATH_RUST3_ARM: String = "res://assets/materials/polyhaven/rusty_metal_03/rusty_metal_03_arm_2k.png"
+
+const PATH_GREEN_RUST_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
+const PATH_GREEN_RUST_NOR: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
+const PATH_GREEN_RUST_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
+
+const PATH_METAL2_DIFF: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_diff_2k.png"
+const PATH_METAL2_NOR: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_nor_gl_2k.png"
+const PATH_METAL2_ARM: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_arm_2k.png"
+
+const PATH_VELVET_DIFF: String = "res://assets/materials/polyhaven/velour_velvet/velour_velvet_diff_1k.png"
+const PATH_VELVET_NOR: String = "res://assets/materials/polyhaven/velour_velvet/velour_velvet_nor_gl_1k.png"
+const PATH_VELVET_ARM: String = "res://assets/materials/polyhaven/velour_velvet/velour_velvet_arm_1k.png"
+
+const PATH_BARK_DIFF: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_diff_2k.png"
+const PATH_BARK_NOR: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_nor_gl_2k.png"
+const PATH_BARK_ARM: String = "res://assets/materials/polyhaven/pine_bark/pine_bark_arm_2k.png"
+
+const PATH_BOUGH_DIFF: String = "res://assets/materials/polyhaven/hessian_230/hessian_230_diff_1k.png"
+const PATH_BOUGH_NOR: String = "res://assets/materials/polyhaven/hessian_230/hessian_230_nor_gl_1k.png"
+const PATH_BOUGH_ARM: String = "res://assets/materials/polyhaven/hessian_230/hessian_230_arm_1k.png"
 
 const PATH_STEEL_TRIM_MAT: String = "res://modules/turbine_hall/materials/doorframe_gunmetal_trim.tres"
 const PATH_CAST_IRON_MAT: String = "res://modules/turbine_hall/materials/doorframe_cast_iron.tres"
@@ -129,6 +167,11 @@ var _mat_atomgrad_block: StandardMaterial3D
 var _mat_atomgrad_win: StandardMaterial3D
 var _mat_sign_crimson: StandardMaterial3D
 var _mat_banner_cloth: StandardMaterial3D
+var _mat_granite_dark: StandardMaterial3D
+var _mat_board_concrete: StandardMaterial3D
+var _mat_snow_drift: StandardMaterial3D
+var _mat_pine_bark: StandardMaterial3D
+var _mat_evergreen_bough: StandardMaterial3D
 
 var _owned_materials: Array[Material] = []
 var _owned_shaders: Array[ShaderMaterial] = []
@@ -175,6 +218,8 @@ var _flora_catalog: TaigaFloraV1Catalog = null
 var _indoor_vista_active: bool = false
 var _indoor_culled_nodes: Array[Node3D] = []
 var _indoor_culled_shadow_lights: Array[Light3D] = []
+var _banner_viewports: Array[SubViewport] = []
+var _banner_wind_mats: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
@@ -195,7 +240,13 @@ func _exit_tree() -> void:
 			sm.set_shader_parameter("dirty_arm_tex", null)
 			sm.set_shader_parameter("mosaic_tex", null)
 			sm.set_shader_parameter("noise_tex", null)
+			sm.set_shader_parameter("velvet_albedo_tex", null)
+			sm.set_shader_parameter("velvet_normal_tex", null)
+			sm.set_shader_parameter("velvet_arm_tex", null)
+			sm.set_shader_parameter("emblem_tex", null)
 	_owned_shaders.clear()
+	_banner_wind_mats.clear()
+	_banner_viewports.clear()
 	for d: Decal in _all_decals:
 		if is_instance_valid(d):
 			d.texture_albedo = null
@@ -207,6 +258,8 @@ func _exit_tree() -> void:
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
 	_indoor_overlap_proxies.clear()
+	_banner_wind_mats.clear()
+	_banner_viewports.clear()
 	_indoor_vista_active = false
 	_facility_lights.clear()
 	_beacon_lights.clear()
@@ -256,6 +309,8 @@ func _exit_tree() -> void:
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
 	_indoor_overlap_proxies.clear()
+	_banner_wind_mats.clear()
+	_banner_viewports.clear()
 	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
@@ -268,25 +323,15 @@ func _exit_tree() -> void:
 	_mat_monolith_dark = null
 	_mat_ind_window = null
 	_mat_mosaic = null
-	_mat_foil_duct = null
+	_mat_foil_duct = _clear_pbr_std(_mat_foil_duct)
 	_mat_porcelain = null
-	_mat_enamel_olive = null
-	if _mat_cladding != null:
-		_mat_cladding.albedo_texture = null
-		_mat_cladding.normal_texture = null
-		_mat_cladding.ao_texture = null
-		_mat_cladding.roughness_texture = null
-	_mat_cladding = null
-	if _mat_curb != null:
-		_mat_curb.albedo_texture = null
-		_mat_curb.normal_texture = null
-		_mat_curb.ao_texture = null
-		_mat_curb.roughness_texture = null
-	_mat_curb = null
+	_mat_enamel_olive = _clear_pbr_std(_mat_enamel_olive)
+	_mat_cladding = _clear_pbr_std(_mat_cladding)
+	_mat_curb = _clear_pbr_std(_mat_curb)
 	_mat_asphalt_road = null
 	_mat_forged_steel = null
 	_mat_cast_iron = null
-	_mat_rusted_iron = null
+	_mat_rusted_iron = _clear_pbr_std(_mat_rusted_iron)
 	_mat_barbed_wire = null
 	_mat_brass = null
 	_mat_plaque = null
@@ -305,11 +350,20 @@ func _exit_tree() -> void:
 	_mat_atomgrad_block = null
 	_mat_atomgrad_win = null
 	_mat_sign_crimson = null
-	_mat_banner_cloth = null
+	_mat_banner_cloth = _clear_pbr_std(_mat_banner_cloth)
+	_mat_granite_dark = _clear_pbr_std(_mat_granite_dark)
+	_mat_board_concrete = _clear_pbr_std(_mat_board_concrete)
+	_mat_snow_drift = _clear_pbr_std(_mat_snow_drift)
+	_mat_pine_bark = _clear_pbr_std(_mat_pine_bark)
+	_mat_evergreen_bough = _clear_pbr_std(_mat_evergreen_bough)
+	for bsub_name: String in ["GroundAndApproachTerrace", "PerimeterFortressWall", "RBMK1000PlantExterior"]:
+		Sector84MeshBatcher.cleanup_batches(get_node_or_null(bsub_name))
 
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
+		return
+	if not visible:
 		return
 	_anim_time += delta
 	for sp: Dictionary in _searchlight_pivots:
@@ -391,10 +445,12 @@ func get_surface_type_at(world_pos: Vector3) -> int:
 func update_exterior_runtime(cam_pos: Vector3, env_blend: float, facility_mw: float, is_redline: bool, delta: float) -> void:
 	var alarm_test: bool = is_instance_valid(_kpp_gatehouse) and _kpp_gatehouse.is_alarm_test_active()
 	var is_alert: bool = is_redline or alarm_test
-	if is_instance_valid(_vfx_rig):
-		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta)
 	if is_instance_valid(_audio_rig):
 		_audio_rig.update_audio(env_blend, facility_mw, is_alert, delta, cam_pos)
+	if not visible and env_blend <= 0.001:
+		return
+	if is_instance_valid(_vfx_rig):
+		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta)
 	if _indoor_vista_active:
 		return
 	if is_instance_valid(_forest_road):
@@ -508,7 +564,13 @@ func _rebuild_exterior() -> void:
 			sm.set_shader_parameter("dirty_arm_tex", null)
 			sm.set_shader_parameter("mosaic_tex", null)
 			sm.set_shader_parameter("noise_tex", null)
+			sm.set_shader_parameter("velvet_albedo_tex", null)
+			sm.set_shader_parameter("velvet_normal_tex", null)
+			sm.set_shader_parameter("velvet_arm_tex", null)
+			sm.set_shader_parameter("emblem_tex", null)
 	_owned_shaders.clear()
+	_banner_wind_mats.clear()
+	_banner_viewports.clear()
 	_owned_materials.clear()
 	_owned_textures.clear()
 	_all_decals.clear()
@@ -532,6 +594,8 @@ func _rebuild_exterior() -> void:
 	_indoor_culled_nodes.clear()
 	_indoor_culled_shadow_lights.clear()
 	_indoor_overlap_proxies.clear()
+	_banner_wind_mats.clear()
+	_banner_viewports.clear()
 	_indoor_vista_active = false
 	if _flora_catalog != null:
 		_flora_catalog.dispose()
@@ -632,64 +696,57 @@ func _rebuild_exterior() -> void:
 				lada_node.name = "Lada2106Vehicle3D"
 				add_child(lada_node)
 				var lada_xf: Transform3D = Transform3D(
-					Basis.from_euler(Vector3(0.0, deg_to_rad(90.0), 0.0)),
-					Vector3(-28.5, GRADE_Y + 0.08, -37.2)
+					Basis.from_euler(Vector3(0.0, deg_to_rad(-88.0), 0.0)),
+					Vector3(-1614.2, GRADE_Y + 0.08, -110.4)
 				)
 				lada_node.set_spawn_transform(lada_xf)
 				_lada_vehicle = lada_node
 
+	# Only cull exterior subtrees that are 100% invisible behind opaque Lobby walls or 400m+ behind dense taiga forest.
+	# Keep RBMK1000PlantExterior, CoolingTowersAndSwitchyardM3, CourtyardLandmarksM2, PerimeterFortressWall,
+	# ForestApproachRoad3D, TaigaForestAndAtomgradHorizon, SiberianMountainRing3D, YardSlab_North/South,
+	# OuterGround_N/S, and front courtyard shadow-casting lights ACTIVE so stepping through the Lobby glass doors
+	# has ZERO visible model, switchyard, ground, or shadow pop-in!
 	for culled_name: String in [
-		"RBMK1000PlantExterior",
-		"CourtyardLandmarksM2",
-		"CoolingTowersAndSwitchyardM3",
-		"ForestApproachRoad3D",
 		"SovietGasStation3D",
 		"SovietWarehouse3D",
-		"SiberianMountainRing3D",
 		"SovietBlockedTunnel3D",
 		"SovietForestEasterEgg3D",
-		"TaigaForestAndAtomgradHorizon",
 	]:
 		var cnode: Node3D = get_node_or_null(culled_name) as Node3D
 		if is_instance_valid(cnode):
 			_indoor_culled_nodes.append(cnode)
-	var perim_root: Node = get_node_or_null("PerimeterFortressWall")
-	if perim_root != null:
-		for pch: Node in perim_root.get_children():
-			var pn: String = pch.name
-			if (
-				pn.begins_with("Watchtower_")
-				or pn.begins_with("PO2CornerPier_")
-				or pn.begins_with("PO2WallBatch_")
-			) and pch is Node3D:
-				_indoor_culled_nodes.append(pch as Node3D)
 	var gnd_root: Node = get_node_or_null("GroundAndApproachTerrace")
 	if gnd_root != null:
 		for gch: Node in gnd_root.get_children():
 			var gn: String = gch.name
 			if (
 				gn == "YardSlab_East"
-				or gn == "YardSlab_North"
-				or gn == "YardSlab_South"
 				or gn == "OuterGround_E"
-				or gn == "OuterGround_N"
-				or gn == "OuterGround_S"
 				or gn.begins_with("NorthService")
 			) and gch is Node3D:
 				_indoor_culled_nodes.append(gch as Node3D)
-	var light_root: Node = get_node_or_null("CourtyardSodiumLighting")
-	if light_root != null:
-		for li: int in range(2, 12):
-			var sp_n: Node3D = light_root.get_node_or_null("SodiumFloodSpot_%d" % li) as Node3D
-			if is_instance_valid(sp_n):
-				_indoor_culled_nodes.append(sp_n)
-			var cn_n: Node3D = light_root.get_node_or_null("SodiumFloodCone_%d" % li) as Node3D
-			if is_instance_valid(cn_n):
-				_indoor_culled_nodes.append(cn_n)
 	for fl_item: Dictionary in _facility_lights:
 		var fl_lt: Light3D = fl_item.get("light") as Light3D
 		if is_instance_valid(fl_lt) and fl_lt.shadow_enabled:
+			# Keep front courtyard & canopy shadows visible through Lobby glass (zero threshold shadow pop!)
+			if fl_lt.name == "LobbyCanopyHeroSpot" or fl_lt.name == "SodiumFloodSpot_0" or fl_lt.name == "SodiumFloodSpot_1":
+				continue
 			_indoor_culled_shadow_lights.append(fl_lt)
+
+	# Lossless static primitive batching on permanent compound architecture subtrees
+	var ext_batch_excl: Array[Node] = []
+	for icn: Node3D in _indoor_culled_nodes:
+		if is_instance_valid(icn):
+			ext_batch_excl.append(icn)
+	for sp_d: Dictionary in _searchlight_pivots:
+		var sp_nd: Node = sp_d.get("pivot") as Node
+		if is_instance_valid(sp_nd):
+			ext_batch_excl.append(sp_nd)
+	for bsub_name: String in ["GroundAndApproachTerrace", "PerimeterFortressWall", "RBMK1000PlantExterior"]:
+		var bsub: Node3D = get_node_or_null(bsub_name) as Node3D
+		if is_instance_valid(bsub):
+			Sector84MeshBatcher.batch_static_primitives(bsub, ext_batch_excl, 64.0)
 
 
 func set_indoor_vista_mode(indoor_vista: bool) -> void:
@@ -800,7 +857,7 @@ func _init_materials() -> void:
 			"snow_tint": Color(0.68, 0.74, 0.82, 1.0),
 			"soot_streak_amount": 0.80,
 			"snow_ledge_amount": 0.78,
-			"normal_strength": 0.92,
+			"normal_strength": 0.68,
 		}
 	)
 	for m_mono: ShaderMaterial in [_mat_monolith, _mat_monolith_dark]:
@@ -842,9 +899,15 @@ func _init_materials() -> void:
 	_owned_shaders.append(_mat_mosaic)
 	_owned_materials.append(_mat_mosaic)
 
-	_mat_foil_duct = _make_std("ExteriorFoilDuct", Color("#767d82"), 0.78, 0.36)
+	_mat_foil_duct = _make_pbr_std("ExteriorFoilDuct", PATH_METAL2_DIFF, PATH_METAL2_NOR, PATH_METAL2_ARM, Color("#8d9498"), Vector3(0.45, 0.45, 0.45), 0.40, 0.78)
 	_mat_porcelain = _make_std("ExteriorPorcelainBushing", Color("#c8c2b4"), 0.05, 0.24)
-	_mat_enamel_olive = _make_std("ExteriorEnamelOlive", Color("#2a3c32"), 0.18, 0.50)
+	_mat_enamel_olive = _make_pbr_std("ExteriorEnamelOlive", PATH_GREEN_RUST_DIFF, PATH_GREEN_RUST_NOR, PATH_GREEN_RUST_ARM, Color("#405649"), Vector3(0.55, 0.55, 0.55), 0.56, 0.22)
+	_mat_granite_dark = _make_pbr_std("ExteriorUralGraniteDark", PATH_MARBLE_DIFF, PATH_MARBLE_NOR, PATH_MARBLE_ARM, Color("#201f20"), Vector3(0.32, 0.32, 0.32), 0.50, 0.06)
+	_mat_board_concrete = _make_pbr_std("ExteriorBoardConcrete", PATH_BOARD_CONC_DIFF, PATH_BOARD_CONC_NOR, PATH_BOARD_CONC_ARM, Color("#626662"), Vector3(0.28, 0.28, 0.28), 0.88, 0.02)
+	_mat_snow_drift = _make_pbr_std("ExteriorSnowDrift", PATH_SNOW3_DIFF, PATH_SNOW3_NOR, PATH_SNOW3_ARM, Color("#c2d0de"), Vector3(0.45, 0.45, 0.45), 0.78, 0.02)
+	_mat_pine_bark = _make_pbr_std("ExteriorPineBark", PATH_BARK_DIFF, PATH_BARK_NOR, PATH_BARK_ARM, Color("#604939"), Vector3(0.85, 0.85, 0.85), 0.90, 0.0)
+	_mat_evergreen_bough = _make_pbr_std("ExteriorEvergreenBough", PATH_BOUGH_DIFF, PATH_BOUGH_NOR, PATH_BOUGH_ARM, Color("#1b3022"), Vector3(1.60, 1.60, 1.60), 0.95, 0.0)
+	_mat_evergreen_bough.metallic_specular = 0.12
 
 	_mat_cladding = _make_pbr_std(
 		"ExteriorCorrugatedCladding",
@@ -893,7 +956,7 @@ func _init_materials() -> void:
 		var a_s2a: Texture2D = load(PATH_SNOW2_ARM) as Texture2D
 		_mat_asphalt_road.set_shader_parameter("snow_arm_tex", a_s2a)
 		_owned_textures.append(a_s2a)
-	_mat_rusted_iron = _make_std("ExteriorRustedIron", Color("#3a2219"), 0.62, 0.68)
+	_mat_rusted_iron = _make_pbr_std("ExteriorRustedIron", PATH_RUST3_DIFF, PATH_RUST3_NOR, PATH_RUST3_ARM, Color("#6d4d3e"), Vector3(0.65, 0.65, 0.65), 0.72, 0.60)
 	_mat_barbed_wire = _make_std("ExteriorBarbedWire", Color("#596066"), 0.85, 0.40)
 	_mat_stack_white = _make_std("VT2StackWhite", Color("#aba89e"), 0.04, 0.82)
 	_mat_stack_red = _make_std("VT2StackRed", Color("#9c2520"), 0.06, 0.72)
@@ -904,7 +967,7 @@ func _init_materials() -> void:
 	_mat_beacon_red = _make_emissive_std("ExteriorBeaconRed", Color("#ff2a2a"), Color("#ff2a2a"), 4.2)
 	_mat_lamp_lens = _make_emissive_std("ExteriorSearchlightLens", Color("#dceeff"), Color("#d2e9ff"), 2.4)
 	_mat_sign_crimson = _make_emissive_std("ExteriorRooftopSign", Color("#b8201c"), Color("#ff3026"), 1.85)
-	_mat_banner_cloth = _make_std("ExteriorBannerCrimsonCloth", Color("#6b1110"), 0.02, 0.88)
+	_mat_banner_cloth = _make_pbr_std("ExteriorBannerCrimsonCloth", PATH_VELVET_DIFF, PATH_VELVET_NOR, PATH_VELVET_ARM, Color("#881815"), Vector3(0.75, 0.75, 0.75), 0.88, 0.02)
 
 	var beam_sh: Shader = load(PATH_BEAM_CONE_SHADER) as Shader if ResourceLoader.exists(PATH_BEAM_CONE_SHADER) else null
 	_mat_searchlight_beam = ShaderMaterial.new()
@@ -1000,6 +1063,15 @@ func _make_shader_mat(
 	return sm
 
 
+static func _clear_pbr_std(mat: StandardMaterial3D) -> StandardMaterial3D:
+	if mat != null:
+		mat.albedo_texture = null
+		mat.normal_texture = null
+		mat.ao_texture = null
+		mat.roughness_texture = null
+	return null
+
+
 func _make_pbr_std(
 	m_name: String,
 	p_diff: String,
@@ -1087,7 +1159,9 @@ func _build_ground_and_lobby_terrace() -> void:
 		var cz: float = (z0 + z1) * 0.5
 		_add_box(g_root, sname, Vector3(sx, 0.24, sz), Vector3(cx, GRADE_Y - 0.12, cz), _mat_ground)
 		if walk_proxy:
-			_add_box_proxy("%s_Proxy" % sname, Vector3(sx, 0.40, sz), Vector3(cx, GRADE_Y - 0.20, cz))
+			var slab_proxy: CollisionShape3D = _add_box_proxy("%s_Proxy" % sname, Vector3(sx, 0.40, sz), Vector3(cx, GRADE_Y - 0.20, cz))
+			if sname == "YardSlab_East" and slab_proxy != null:
+				_indoor_overlap_proxies.append(slab_proxy)
 
 	# Outer Winter Horizon Terrain (extended wide under 2.06km x 1.50km valley & 360 mountain base)
 	var outer_slabs: Array[Array] = [
@@ -1121,37 +1195,41 @@ func _build_ground_and_lobby_terrace() -> void:
 	for side_x: float in [-35.35, -24.65]:
 		_add_box(g_root, "NorthServiceCurb_%d" % abs(int(side_x)), Vector3(0.28, 0.16, 93.0), Vector3(side_x, GRADE_Y + 0.08, -91.5), _mat_curb)
 
-	# Lobby Entry Terrace (Y = +5.00m) + 3 Wide Concrete/Granite Steps down to Y = +4.40m + Cantilevered Canopy
-	_add_box(g_root, "LobbyTerraceDeck", Vector3(5.20, 0.62, 8.40), Vector3(-17.60, LOBBY_FLOOR_Y - 0.31, ROAD_Z_CENTER), _mat_concrete_dark)
+	# Lobby Entry Terrace, 3-Step Staircase, Fluted Canopy Columns & Sculpted Planters (visuals via abk4_admin_tower_facade.glb)
+	# Preserve ALL exact analytical Jolt collision proxies + LobbyCanopyHeroSpot contract!
 	_add_box_proxy("LobbyTerraceDeckProxy", Vector3(5.20, 0.62, 8.40), Vector3(-17.60, LOBBY_FLOOR_Y - 0.31, ROAD_Z_CENTER))
 	for si: int in range(3):
 		var step_x: float = -20.41 - float(si) * 0.42
 		var step_top_y: float = LOBBY_FLOOR_Y - float(si + 1) * 0.15
 		var step_h: float = step_top_y - GRADE_Y + 0.04
-		_add_box(g_root, "LobbyEntryStep_%d" % si, Vector3(0.44, step_h, 7.20), Vector3(step_x, step_top_y - step_h * 0.5, ROAD_Z_CENTER), _mat_curb)
 		_add_box_proxy("LobbyStepProxy_%d" % si, Vector3(0.46, step_h, 7.20), Vector3(step_x, step_top_y - step_h * 0.5, ROAD_Z_CENTER))
 
-	# Terrace Cheek Walls & Steel/Brass Safety Handrails (flush with 3-step nose X = -21.47)
+	# Terrace Cheek Walls & Outer Planter Urn Analytical Jolt Proxies (preserving 7.20m clear doorway/stair aisle)
 	for cz_side: Array in [["N", -44.05], ["S", -35.95]]:
 		var ctag: String = str(cz_side[0])
 		var cz: float = float(cz_side[1])
-		_add_box(g_root, "TerraceCheekWall_%s" % ctag, Vector3(6.38, 0.92, 0.32), Vector3(-18.29, LOBBY_FLOOR_Y + 0.20, cz), _mat_precast)
 		_add_box_proxy("TerraceCheekProxy_%s" % ctag, Vector3(6.38, 0.92, 0.32), Vector3(-18.29, LOBBY_FLOOR_Y + 0.20, cz))
-		_add_box(g_root, "TerraceBrassRail_%s" % ctag, Vector3(6.18, 0.05, 0.06), Vector3(-18.29, LOBBY_FLOOR_Y + 0.72, cz), _mat_brass)
+		_add_cyl_proxy("TerracePlanterUrnProxy_%s" % ctag, 0.62, 1.45, Vector3(-21.91, GRADE_Y + 0.725, cz))
 
-	# Monumental Cantilevered Concrete Canopy (КОЗЫРЁК) + Twin Fluted Concrete Columns + Recessed Sodium Soffit
-	_add_box(g_root, "LobbyCanopySlab", Vector3(6.20, 0.58, 9.60), Vector3(-18.10, LOBBY_FLOOR_Y + 3.92, ROAD_Z_CENTER), _mat_concrete_dark)
-	_add_box(g_root, "LobbyCanopyTrim", Vector3(6.32, 0.14, 9.72), Vector3(-18.12, LOBBY_FLOOR_Y + 4.18, ROAD_Z_CENTER), _mat_forged_steel)
+		var ped_lt: OmniLight3D = OmniLight3D.new()
+		ped_lt.name = "CanopyPedestalLanternLight_%s" % ctag
+		ped_lt.position = Vector3(-20.56, LOBBY_FLOOR_Y + 1.66, cz)
+		ped_lt.light_color = Color("#ffae48")
+		ped_lt.light_energy = 2.8
+		ped_lt.omni_range = 9.5
+		ped_lt.omni_attenuation = 1.45
+		ped_lt.shadow_enabled = false
+		ped_lt.distance_fade_enabled = true
+		ped_lt.distance_fade_begin = 120.0
+		ped_lt.distance_fade_length = 28.0
+		g_root.add_child(ped_lt)
+		_facility_lights.append({"light": ped_lt, "base": 2.8})
+
 	for py_z: float in [-43.35, -36.65]:
-		_add_box(g_root, "CanopyColBase_%d" % int(py_z), Vector3(0.68, 0.32, 0.68), Vector3(-19.75, LOBBY_FLOOR_Y + 0.16, py_z), _mat_concrete_dark)
-		_add_box(g_root, "CanopyColShaft_%d" % int(py_z), Vector3(0.46, 3.65, 0.46), Vector3(-19.75, LOBBY_FLOOR_Y + 1.98, py_z), _mat_precast)
 		_add_box_proxy("CanopyColProxy_%d" % int(py_z), Vector3(0.62, 3.80, 0.62), Vector3(-19.75, LOBBY_FLOOR_Y + 1.90, py_z))
-	_add_plaque(g_root, "LobbyCanopyFasciaSign", Vector3(-21.22, LOBBY_FLOOR_Y + 3.92, ROAD_Z_CENTER), Vector3(0.0, -90.0, 0.0), 6.20, 0.46, "MINATOM-84  •  NUCLEAR PLANT NO. 4", "АЭС №4  •  ВХОД В СЕКТОР 84", Color("#ffb000"), true)
+	_add_plaque(g_root, "LobbyCanopyFasciaSign", Vector3(-21.52, LOBBY_FLOOR_Y + 3.92, ROAD_Z_CENTER), Vector3(0.0, -90.0, 0.0), 6.20, 0.46, "MINATOM-84  •  NUCLEAR PLANT NO. 4", "АЭС №4  •  ВХОД В СЕКТОР 84", Color("#ffb000"), true)
+	_add_plaque(g_root, "LobbyPortalLintelPlaque", Vector3(-16.04, 8.00, ROAD_Z_CENTER), Vector3(0.0, -90.0, 0.0), 3.10, 0.42, "SECTOR 84  •  MAIN LOBBY", "АБК-4  •  ГЛАВНЫЙ ВХОД", Color("#e6dec3"), true)
 
-	# Warm Canopy Soffit Sodium Lamps
-	for lz_c: float in [-42.20, -37.80]:
-		_add_box(g_root, "CanopySoffitHousing_%d" % int(lz_c), Vector3(0.55, 0.10, 0.55), Vector3(-18.10, LOBBY_FLOOR_Y + 3.60, lz_c), _mat_forged_steel)
-		_add_box(g_root, "CanopySoffitBulb_%d" % int(lz_c), Vector3(0.42, 0.05, 0.42), Vector3(-18.10, LOBBY_FLOOR_Y + 3.56, lz_c), _mat_sodium_bulb)
 	var canopy_spot: SpotLight3D = SpotLight3D.new()
 	canopy_spot.name = "LobbyCanopyHeroSpot"
 	canopy_spot.position = Vector3(-18.20, LOBBY_FLOOR_Y + 3.45, ROAD_Z_CENTER)
@@ -1354,6 +1432,9 @@ func _build_plant_megastructure() -> void:
 	add_child(m_root)
 
 	var facade_slot_map: Dictionary = {
+		"board_concrete": _mat_board_concrete,
+		"precast_dark": _mat_monolith_dark,
+		"granite_dark": _mat_granite_dark,
 		"concrete_wall": _mat_monolith,
 		"concrete_dark": _mat_monolith_dark,
 		"forged_steel": _mat_forged_steel,
@@ -1363,6 +1444,10 @@ func _build_plant_megastructure() -> void:
 		"industrial_window": _mat_ind_window,
 		"hazard_yellow": _mat_chevron,
 		"alarm_red": _mat_stack_red,
+		"velvet_crimson": _mat_banner_cloth,
+		"snow_drift": _mat_snow_drift,
+		"pine_bark": _mat_pine_bark,
+		"evergreen_bough": _mat_evergreen_bough,
 		"neon_red": _mat_beacon_red,
 		"brass": _mat_brass,
 		"plaque_pad": _mat_plaque,
@@ -1370,55 +1455,35 @@ func _build_plant_megastructure() -> void:
 		"lamp_lens": _mat_sodium_bulb,
 	}
 
-	# 1. Admin & Lobby Operations Tower (X = -15.40..+4.20, Z = -47.20..-32.80, Y = 4.40..22.60m)
-	# Keep Lobby West portal opening (Z = -41.18..-38.82, Y = 5.00..7.48) completely unobstructed!
-	_add_box(m_root, "AdminWestWall_N", Vector3(0.32, 18.20, 5.95), Vector3(-15.26, GRADE_Y + 9.10, -44.225), _mat_monolith)
-	_add_box(m_root, "AdminWestWall_S", Vector3(0.32, 18.20, 5.95), Vector3(-15.26, GRADE_Y + 9.10, -35.775), _mat_monolith)
-	_add_box(m_root, "AdminWestWall_Upper", Vector3(0.32, 15.10, 2.50), Vector3(-15.26, 7.50 + 7.55, ROAD_Z_CENTER), _mat_monolith)
-	_add_box(m_root, "AdminNorthWall", Vector3(19.60, 18.20, 0.34), Vector3(-5.60, GRADE_Y + 9.10, -47.25), _mat_monolith)
-	_add_box(m_root, "AdminSouthWall", Vector3(19.60, 18.20, 0.34), Vector3(-5.60, GRADE_Y + 9.10, -32.75), _mat_monolith)
-	_add_box(m_root, "AdminEastWall", Vector3(0.34, 18.20, 14.80), Vector3(4.15, GRADE_Y + 9.10, ROAD_Z_CENTER), _mat_monolith)
-	_add_box(m_root, "AdminRoofSlab", Vector3(20.60, 0.90, 15.60), Vector3(-5.60, 22.40, ROAD_Z_CENTER), _mat_monolith_dark)
+	# 1. Admin & Lobby Operations Tower (ABK-4 Sculpted Architectural Overhaul, zero overlapping boxes/flags)
+	# Keep Lobby West portal opening (Z = -41.25..-38.75, Y = 5.00..7.52) 100% unobstructed; N/S/E enclosures seal light cleanly.
+	_add_box(m_root, "AdminWestWall_N", Vector3(0.32, 18.20, 5.95), Vector3(-15.08, GRADE_Y + 9.10, -44.225), _mat_monolith)
+	_add_box(m_root, "AdminWestWall_S", Vector3(0.32, 18.20, 5.95), Vector3(-15.08, GRADE_Y + 9.10, -35.775), _mat_monolith)
+	_add_box(m_root, "AdminWestWall_Upper", Vector3(0.32, 15.10, 2.50), Vector3(-15.08, 7.50 + 7.55, ROAD_Z_CENTER), _mat_monolith)
+	_add_box(m_root, "AdminNorthWall", Vector3(25.10, 18.20, 0.34), Vector3(-2.85, GRADE_Y + 9.10, -47.25), _mat_monolith)
+	_add_box(m_root, "AdminSouthWall", Vector3(25.10, 18.20, 0.34), Vector3(-2.85, GRADE_Y + 9.10, -31.85), _mat_monolith)
+	_add_box(m_root, "AdminEastWall", Vector3(0.34, 18.20, 15.74), Vector3(9.65, GRADE_Y + 9.10, -39.55), _mat_monolith)
+	_add_box(m_root, "AdminRoofSlab", Vector3(26.10, 0.90, 16.50), Vector3(-2.85, 22.40, -39.55), _mat_monolith_dark)
 
-	# Heavy Brutalist Concrete Pilasters, Spandrel Belt Courses & Stepped Cornice on Admin Tower
-	for pil_z: float in [-46.80, -43.95, -41.80, -38.20, -36.05, -33.20]:
-		_add_box(m_root, "AdminWestPilaster_%d" % int(pil_z * 10.0), Vector3(0.72, 18.50, 0.62), Vector3(-15.52, GRADE_Y + 9.25, pil_z), _mat_monolith_dark)
-	for ay_belt: float in [9.80, 14.80, 19.60]:
-		_add_box(m_root, "AdminBeltLedge_%d" % int(ay_belt * 10.0), Vector3(0.86, 0.42, 15.40), Vector3(-15.54, ay_belt, ROAD_Z_CENTER), _mat_monolith_dark)
+	var abk4_scene: PackedScene = load(PATH_ABK4_FACADE_GLB) as PackedScene if ResourceLoader.exists(PATH_ABK4_FACADE_GLB) else null
+	if abk4_scene != null:
+		var abk4_inst: Node3D = abk4_scene.instantiate() as Node3D
+		abk4_inst.name = "ABK4AdminTowerFacade"
+		abk4_inst.position = Vector3(-15.26, GRADE_Y, ROAD_Z_CENTER)
+		abk4_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		m_root.add_child(abk4_inst)
+		_apply_slot_materials(abk4_inst, facade_slot_map)
 
-	# Varied Multi-Pane Steel-Sash Windows on Admin Tower F2/F3 (using rbmk_industrial_window.gdshader)
-	for wy: float in [11.6, 16.8]:
-		for wz_win: float in [-45.4, -34.6]:
-			_add_box(m_root, "AdminSlitWinFrame_%d_%d" % [int(wy), int(wz_win)], Vector3(0.28, 1.85, 2.35), Vector3(-15.44, wy, wz_win), _mat_forged_steel)
-			_add_box(m_root, "AdminSlitWinPane_%d_%d" % [int(wy), int(wz_win)], Vector3(0.10, 1.56, 2.08), Vector3(-15.55, wy, wz_win), _mat_ind_window)
-			_add_box(m_root, "AdminSlitWinSill_%d_%d" % [int(wy), int(wz_win)], Vector3(0.42, 0.18, 2.52), Vector3(-15.50, wy - 0.96, wz_win), _mat_monolith_dark)
+	# Wind-animated crimson velvet banners pinned at ABK-4 top brass scroll rods (Z=+0.58m -> X=-15.84m, Y=17.70m)
+	_spawn_animated_abk4_banner(m_root, "AnimatedBanner_Admin_N", Vector3(-15.84, 17.70, -43.06), "GLORY TO", "СЛАВА КПСС!", 0.7)
+	_spawn_animated_abk4_banner(m_root, "AnimatedBanner_Admin_S", Vector3(-15.84, 17.70, -36.94), "PEACEFUL", "МИРНЫЙ АТОМ!", 3.4)
 
-	# Sculpted Soviet Peaceful Atom + Red Star Medallion above Lobby Canopy
-	var med_scene: PackedScene = load(PATH_MEDALLION_GLB) as PackedScene if ResourceLoader.exists(PATH_MEDALLION_GLB) else null
-	if med_scene != null:
-		var admin_med: Node3D = med_scene.instantiate() as Node3D
-		admin_med.name = "AdminPeacefulAtomMedallion"
-		admin_med.position = Vector3(-15.52, 13.80, ROAD_Z_CENTER)
-		admin_med.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-		m_root.add_child(admin_med)
-		_apply_slot_materials(admin_med, facade_slot_map)
-
-	# 4 Vertical Crimson Soviet Propaganda Banners Flanking Admin Tower & Turbine Center Bays
-	_add_vertical_propaganda_banner(m_root, "Banner_Admin_N", Vector3(-15.72, 14.50, -42.85), "GLORY TO", "СЛАВА КПСС!")
-	_add_vertical_propaganda_banner(m_root, "Banner_Admin_S", Vector3(-15.72, 14.50, -37.15), "PEACEFUL", "МИРНЫЙ АТОМ!")
+	# Keep remaining Turbine Hall facade banners + rooftop propaganda sign framed cleanly inside ABK-4 open crown
 	_add_vertical_propaganda_banner(m_root, "Banner_Turbine_S", Vector3(-13.78, 10.60, 4.20), "THE PLAN", "ПЛАН — ЗАКОН!")
 	_add_vertical_propaganda_banner(m_root, "Banner_Turbine_N", Vector3(-13.78, 10.60, -4.20), "SECTOR 84", "СЕКТОР №84!")
+	_add_plaque(m_root, "RooftopPropagandaSign", Vector3(-15.46, 28.44, ROAD_Z_CENTER), Vector3(0.0, -90.0, 0.0), 12.60, 2.45, "PEOPLE'S NUCLEAR PLANT NO. 4", "АЭС №4 • СЕКТОР 84 • РАСПЛАВЛЕНИЕ — ПРОПАГАНДА!", Color("#ffd25a"), true)
 
-	# Monumental Rooftop Penthouse + Open-Lattice Propaganda Truss Scaffold
-	var roof_scene: PackedScene = load(PATH_ROOFTOP_SUPER_GLB) as PackedScene if ResourceLoader.exists(PATH_ROOFTOP_SUPER_GLB) else null
-	if roof_scene != null:
-		var roof_inst: Node3D = roof_scene.instantiate() as Node3D
-		roof_inst.name = "AdminRooftopSuperstructure"
-		roof_inst.position = Vector3(-12.60, 22.85, ROAD_Z_CENTER)
-		roof_inst.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-		m_root.add_child(roof_inst)
-		_apply_slot_materials(roof_inst, facade_slot_map)
-	_add_plaque(m_root, "RooftopPropagandaSign", Vector3(-15.32, 28.55, ROAD_Z_CENTER), Vector3(0.0, -90.0, 0.0), 12.60, 2.45, "PEOPLE'S NUCLEAR PLANT NO. 4", "АЭС №4 • СЕКТОР 84 • РАСПЛАВЛЕНИЕ — ПРОПАГАНДА!", Color("#ffd25a"), true)
+	var med_scene: PackedScene = load(PATH_MEDALLION_GLB) as PackedScene if ResourceLoader.exists(PATH_MEDALLION_GLB) else null
 
 	# 2. Colossal 50m Reactor Block 4 Monolith (X = -15.0..+15.0, Z = -50.0..-96.0, Y = 4.40..54.40m)
 	# Core structural masonry strictly outside ReactorHall3D (-13.0..+13.0, Z=-54..-92, Y=0..18.5)
@@ -1637,7 +1702,10 @@ func _build_plant_megastructure() -> void:
 		{"name": "MosaicUplight_S", "pos": Vector3(-24.5, 16.5, -67.0), "target": Vector3(-15.7, 27.6, -72.0), "col": Color("#ff9e3b"), "e": 55.0, "range": 38.0, "ang": 48.0},
 		{"name": "MosaicUplight_N", "pos": Vector3(-24.5, 16.5, -79.0), "target": Vector3(-15.7, 27.6, -74.0), "col": Color("#ff9e3b"), "e": 55.0, "range": 38.0, "ang": 48.0},
 		{"name": "ReactorLowerWash", "pos": Vector3(-26.0, 5.2, -73.0), "target": Vector3(-15.2, 16.0, -73.0), "col": Color("#7cb2db"), "e": 42.0, "range": 40.0, "ang": 62.0},
-		{"name": "AdminPropagandaWash", "pos": Vector3(-26.5, 8.8, -40.0), "target": Vector3(-15.3, 18.5, -40.0), "col": Color("#ffab4c"), "e": 46.0, "range": 36.0, "ang": 56.0},
+		{"name": "AdminPropagandaWash", "pos": Vector3(-26.5, 8.8, -40.0), "target": Vector3(-15.5, 18.5, -40.0), "col": Color("#ffab4c"), "e": 46.0, "range": 38.0, "ang": 60.0},
+		{"name": "AdminMedallionWash", "pos": Vector3(-23.0, 11.2, -40.0), "target": Vector3(-15.5, 15.2, -40.0), "col": Color("#ffb866"), "e": 32.0, "range": 26.0, "ang": 48.0},
+		{"name": "AdminSteelRim_N", "pos": Vector3(-22.5, 6.2, -45.5), "target": Vector3(-15.6, 17.5, -42.5), "col": Color("#7cb2db"), "e": 24.0, "range": 32.0, "ang": 56.0},
+		{"name": "AdminSteelRim_S", "pos": Vector3(-22.5, 6.2, -34.5), "target": Vector3(-15.6, 17.5, -37.5), "col": Color("#7cb2db"), "e": 24.0, "range": 32.0, "ang": 56.0},
 		{"name": "TurbineFacadeWash", "pos": Vector3(-24.0, 5.4, 2.0), "target": Vector3(-13.2, 11.5, 2.0), "col": Color("#ff9e3b"), "e": 38.0, "range": 42.0, "ang": 68.0},
 		{"name": "VT2StackBaseWash", "pos": Vector3(-16.0, 56.0, -68.0), "target": Vector3(0.0, 96.0, -73.0), "col": Color("#ffb562"), "e": 95.0, "range": 95.0, "ang": 52.0},
 	]
@@ -1664,6 +1732,175 @@ func _build_plant_megastructure() -> void:
 		_add_box(m_root, "InnerEastFencePost_%d" % fz_i, Vector3(0.14, 3.40, 0.14), Vector3(18.50, GRADE_Y + 1.70, fz), _mat_forged_steel)
 	_add_box(m_root, "InnerEastFenceRailTop", Vector3(0.08, 0.08, 218.0), Vector3(18.50, GRADE_Y + 3.10, -40.0), _mat_rusted_iron)
 	_add_box(m_root, "InnerEastFenceRailMid", Vector3(0.08, 0.08, 218.0), Vector3(18.50, GRADE_Y + 1.55, -40.0), _mat_rusted_iron)
+
+
+func _spawn_animated_abk4_banner(
+	parent: Node3D,
+	b_name: String,
+	top_rod_pos: Vector3,
+	top_en: String,
+	main_cyr: String,
+	seed: float
+) -> void:
+	var b_root: Node3D = Node3D.new()
+	b_root.name = b_name
+	b_root.position = top_rod_pos
+	b_root.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+	parent.add_child(b_root)
+
+	var vp: SubViewport = SubViewport.new()
+	vp.name = b_name + "_ArtworkVP"
+	vp.size = Vector2i(512, 1536)
+	vp.disable_3d = true
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	b_root.add_child(vp)
+	_banner_viewports.append(vp)
+
+	var drawer: _ABK4BannerArtworkDrawer = _ABK4BannerArtworkDrawer.new(_get_cyr_font(), top_en, main_cyr)
+	drawer.name = b_name + "_ArtworkDrawer"
+	vp.add_child(drawer)
+
+	var sh: Shader = load(PATH_BANNER_WIND_SHADER) as Shader if ResourceLoader.exists(PATH_BANNER_WIND_SHADER) else null
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	if sh != null:
+		mat.shader = sh
+	if ResourceLoader.exists(PATH_VELVET_DIFF):
+		var vd: Texture2D = load(PATH_VELVET_DIFF) as Texture2D
+		mat.set_shader_parameter("velvet_albedo_tex", vd)
+		_owned_textures.append(vd)
+	if ResourceLoader.exists(PATH_VELVET_NOR):
+		var vn: Texture2D = load(PATH_VELVET_NOR) as Texture2D
+		mat.set_shader_parameter("velvet_normal_tex", vn)
+		_owned_textures.append(vn)
+	if ResourceLoader.exists(PATH_VELVET_ARM):
+		var va: Texture2D = load(PATH_VELVET_ARM) as Texture2D
+		mat.set_shader_parameter("velvet_arm_tex", va)
+		_owned_textures.append(va)
+	mat.set_shader_parameter("emblem_tex", vp.get_texture())
+	mat.set_shader_parameter("velvet_tint", Color(0.56, 0.08, 0.07, 1.0))
+	mat.set_shader_parameter("banner_seed", seed)
+	mat.set_shader_parameter("wind_strength", 1.0)
+	mat.set_shader_parameter("wind_speed", 1.0)
+	mat.set_shader_parameter("banner_width_m", 1.34)
+	mat.set_shader_parameter("banner_height_m", 5.20)
+	_owned_shaders.append(mat)
+	_owned_materials.append(mat)
+	_banner_wind_mats.append(mat)
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = b_name + "_ClothMesh"
+	mi.mesh = _build_swallowtail_banner_mesh(1.34, 5.20, 0.56, 24, 44)
+	mi.material_override = mat
+	mi.extra_cull_margin = 0.80
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	b_root.add_child(mi)
+
+
+static func _build_swallowtail_banner_mesh(
+	width: float,
+	height: float,
+	notch_depth: float,
+	nx: int,
+	ny: int
+) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	var cols: int = nx + 1
+	for iy: int in range(ny + 1):
+		var v: float = float(iy) / float(ny)
+		for ix: int in range(cols):
+			var u: float = float(ix) / float(nx)
+			var lx: float = (u - 0.5) * width
+			var notch_lift: float = (1.0 - absf(2.0 * u - 1.0)) * notch_depth
+			var y_bot: float = -height + notch_lift
+			var ly: float = lerpf(0.0, y_bot, v)
+			verts.append(Vector3(lx, ly, 0.0))
+			uvs.append(Vector2(u, v))
+
+	for iy: int in range(ny):
+		for ix: int in range(nx):
+			var i00: int = iy * cols + ix
+			var i10: int = i00 + 1
+			var i01: int = i00 + cols
+			var i11: int = i01 + 1
+			# CCW winding facing +Z
+			st.set_normal(Vector3(0.0, 0.0, 1.0))
+			st.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+			st.set_uv(uvs[i00]); st.add_vertex(verts[i00])
+			st.set_uv(uvs[i10]); st.add_vertex(verts[i10])
+			st.set_uv(uvs[i11]); st.add_vertex(verts[i11])
+
+			st.set_uv(uvs[i00]); st.add_vertex(verts[i00])
+			st.set_uv(uvs[i11]); st.add_vertex(verts[i11])
+			st.set_uv(uvs[i01]); st.add_vertex(verts[i01])
+	return st.commit()
+
+
+class _ABK4BannerArtworkDrawer extends Control:
+	var _font: Font = null
+	var _top_en: String = ""
+	var _main_cyr: String = ""
+
+	func _init(p_font: Font, p_top_en: String, p_main_cyr: String) -> void:
+		_font = p_font
+		_top_en = p_top_en
+		_main_cyr = p_main_cyr
+		size = Vector2(512.0, 1536.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var gold: Color = Color("#f4c552")
+		var gold_dim: Color = Color("#c89834")
+		var shadow_col: Color = Color(0.18, 0.03, 0.02, 0.85)
+		var w: float = size.x
+		var h: float = size.y
+
+		# Top brass binding header & double side border stripes
+		draw_rect(Rect2(0.0, 14.0, w, 24.0), gold)
+		draw_rect(Rect2(18.0, 18.0, 10.0, h - 70.0), gold)
+		draw_rect(Rect2(w - 28.0, 18.0, 10.0, h - 70.0), gold)
+		draw_rect(Rect2(36.0, 42.0, 3.0, h - 102.0), gold_dim)
+		draw_rect(Rect2(w - 39.0, 42.0, 3.0, h - 102.0), gold_dim)
+
+		# Bottom chevron swallowtail gold hem (v = 0.964..1.0 maps right along V-cut edge!)
+		draw_rect(Rect2(0.0, h - 54.0, w, 54.0), gold)
+		draw_rect(Rect2(36.0, h - 68.0, w - 72.0, 5.0), gold_dim)
+
+		# Centered Soviet 5-pointed gold star above slogan
+		var cx: float = w * 0.5
+		var sy: float = 470.0
+		var star_pts: PackedVector2Array = PackedVector2Array()
+		for i: int in range(10):
+			var ang: float = -PI * 0.5 + float(i) * (TAU / 10.0)
+			var rad: float = 64.0 if (i % 2 == 0) else 26.0
+			star_pts.append(Vector2(cx + cos(ang) * rad, sy + sin(ang) * rad))
+		draw_colored_polygon(star_pts, gold)
+		draw_arc(Vector2(cx, sy), 76.0, 0.0, TAU, 32, gold_dim, 4.0)
+
+		# Rule bars framing central propaganda typography
+		draw_rect(Rect2(64.0, 585.0, w - 128.0, 6.0), gold)
+		draw_rect(Rect2(64.0, 865.0, w - 128.0, 6.0), gold)
+
+		# Decorative diamond crest on lower tail panel
+		for dy: float in [245.0, 1095.0]:
+			var d_pts: PackedVector2Array = PackedVector2Array([
+				Vector2(cx, dy - 42.0),
+				Vector2(cx + 34.0, dy),
+				Vector2(cx, dy + 42.0),
+				Vector2(cx - 34.0, dy),
+			])
+			draw_colored_polygon(d_pts, gold_dim)
+
+		if _font == null:
+			return
+		var text_w: float = w - 96.0
+		draw_string(_font, Vector2(51.0, 693.0), _top_en, HORIZONTAL_ALIGNMENT_CENTER, text_w, 46, shadow_col)
+		draw_string(_font, Vector2(48.0, 690.0), _top_en, HORIZONTAL_ALIGNMENT_CENTER, text_w, 46, gold)
+		draw_string(_font, Vector2(51.0, 793.0), _main_cyr, HORIZONTAL_ALIGNMENT_CENTER, text_w, 54, shadow_col)
+		draw_string(_font, Vector2(48.0, 790.0), _main_cyr, HORIZONTAL_ALIGNMENT_CENTER, text_w, 54, gold)
 
 
 func _add_vertical_propaganda_banner(parent: Node3D, b_name: String, pos: Vector3, top_en: String, main_cyr: String) -> void:
@@ -1820,7 +2057,7 @@ func _build_courtyard_sodium_lighting() -> void:
 
 		_add_box_proxy("YardPoleProxy_%d" % pi, Vector3(1.25, 13.5, 1.25), ppos + Vector3(0.0, 6.75, 0.0))
 
-	_spawn_batched_glb_multimesh(
+	_spawn_chunked_glb_multimesh(
 		l_root,
 		"CourtyardFloodlightMasts",
 		PATH_FLOOD_MAST_GLB,
@@ -1831,7 +2068,8 @@ func _build_courtyard_sodium_lighting() -> void:
 			"rusted_iron": _mat_rusted_iron,
 			"brass": _mat_brass,
 			"lamp_lens": _mat_sodium_bulb,
-		}
+		},
+		380.0
 	)
 
 
@@ -1917,7 +2155,7 @@ func _build_courtyard_landmarks_m2() -> void:
 			_dos_viewport.name = "DosimetryBillboardViewport"
 			_dos_viewport.size = Vector2i(512, 256)
 			_dos_viewport.disable_3d = true
-			_dos_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_dos_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_dos_viewport.transparent_bg = false
 			bb_inst.add_child(_dos_viewport)
 
@@ -2122,6 +2360,8 @@ func _refresh_dosimetry_billboard() -> void:
 		var alarm_test: bool = is_instance_valid(_kpp_gatehouse) and _kpp_gatehouse.is_alarm_test_active()
 		var is_alert: bool = _last_is_redline or alarm_test
 		_dos_drawer.call("update_state", is_alert, _dos_glitch_phase, _last_facility_mw)
+		if is_instance_valid(_dos_viewport) and visible:
+			_dos_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 class _DosimetryBillboardDrawer extends Control:
@@ -2560,8 +2800,8 @@ func _spawn_chunked_glb_multimesh(
 		return
 	var buckets: Dictionary = {}
 	for xf: Transform3D in transforms:
-		var cx: int = int(floor(xf.origin.x / 180.0))
-		var cz: int = int(floor(xf.origin.z / 180.0))
+		var cx: int = int(floor(xf.origin.x / 128.0))
+		var cz: int = int(floor(xf.origin.z / 128.0))
 		var key: String = "%d_%d" % [cx, cz]
 		if not buckets.has(key):
 			var empty_arr: Array[Transform3D] = []
@@ -2591,6 +2831,10 @@ func _spawn_batched_glb_multimesh(
 	var tmp: Node3D = ps.instantiate() as Node3D
 	if tmp == null:
 		return
+	var centroid: Vector3 = Vector3.ZERO
+	for xf_c: Transform3D in transforms:
+		centroid += xf_c.origin
+	centroid /= float(transforms.size())
 	var mesh_entries: Array[Dictionary] = []
 	_collect_glb_mesh_entries(tmp, Transform3D.IDENTITY, mesh_entries)
 	for ei: int in range(mesh_entries.size()):
@@ -2608,17 +2852,20 @@ func _spawn_batched_glb_multimesh(
 			mat_ovr = entry["orig_mat"] as Material
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "%s_%d" % [batch_name, ei]
+		mmi.position = centroid
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if vis_range_end > 0.0:
-			mmi.visibility_range_end = vis_range_end
-			mmi.visibility_range_end_margin = 25.0
-			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			mmi.visibility_range_end = maxf(vis_range_end, 360.0)
+			mmi.visibility_range_end_margin = 45.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh_res
 		mm.instance_count = transforms.size()
 		for ti: int in range(transforms.size()):
-			mm.set_instance_transform(ti, transforms[ti] * rel_xf)
+			var local_t: Transform3D = transforms[ti] * rel_xf
+			local_t.origin -= centroid
+			mm.set_instance_transform(ti, local_t)
 		mmi.multimesh = mm
 		if mat_ovr != null:
 			mmi.material_override = mat_ovr
@@ -2667,17 +2914,16 @@ func _spawn_multimesh_transforms(
 
 
 func _apply_compound_far_distance_culling() -> void:
-	## Reclaims native 4K FPS headroom for distant outer-valley cameras (e.g., outer_06 at 350-550m)
-	## by distance-culling small/mid yard & switchyard compound details past 250m while preserving
-	## the colossal RBMK Block 4, VT-2 Vent Stack, 90m Cooling Towers, PO-2 wall & Watchtowers!
+	## Reclaims native 4K FPS headroom for distant outer-valley cameras (380-550m) using smooth
+	## fog-dissolved VISIBILITY_RANGE_FADE_SELF (zero hard popping!) while preserving monumental landmarks!
 	var m2_node: Node = get_node_or_null("CourtyardLandmarksM2")
 	if m2_node != null:
-		_set_subtree_vis_range(m2_node, 250.0, 220.0)
+		_set_subtree_vis_range(m2_node, 380.0, 310.0)
 	var fl_node: Node = get_node_or_null("CourtyardSodiumFloodlights")
 	if fl_node != null:
-		_set_subtree_vis_range(fl_node, 250.0, 220.0)
+		_set_subtree_vis_range(fl_node, 380.0, 310.0)
 	if is_instance_valid(_kpp_gatehouse):
-		_set_subtree_vis_range(_kpp_gatehouse, 260.0, 220.0)
+		_set_subtree_vis_range(_kpp_gatehouse, 380.0, 310.0)
 	var m3_node: Node = get_node_or_null("CoolingTowersAndSwitchyardM3")
 	if m3_node != null:
 		for ch: Node in m3_node.get_children():
@@ -2685,7 +2931,7 @@ func _apply_compound_far_distance_culling() -> void:
 			# Keep monumental 90m cooling towers & their skyline lights visible across the entire valley!
 			if cname.begins_with("CoolingTower90m") or cname.begins_with("TowerShellFill"):
 				continue
-			_set_subtree_vis_range(ch, 250.0, 215.0)
+			_set_subtree_vis_range(ch, 380.0, 300.0)
 
 
 func _set_subtree_vis_range(root: Node, mesh_end_m: float, light_fade_m: float) -> void:
@@ -2698,14 +2944,14 @@ func _set_subtree_vis_range(root: Node, mesh_end_m: float, light_fade_m: float) 
 			var gi: GeometryInstance3D = cur as GeometryInstance3D
 			if gi.visibility_range_end <= 0.0 or gi.visibility_range_end > mesh_end_m:
 				gi.visibility_range_end = mesh_end_m
-				gi.visibility_range_end_margin = 25.0
-				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				gi.visibility_range_end_margin = 45.0
+				gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		elif cur is Light3D:
 			var lt: Light3D = cur as Light3D
 			if not lt.distance_fade_enabled or lt.distance_fade_begin > light_fade_m:
 				lt.distance_fade_enabled = true
 				lt.distance_fade_begin = light_fade_m
-				lt.distance_fade_length = 35.0
+				lt.distance_fade_length = 55.0
 
 
 func _apply_slot_materials(node: Node, slot_map: Dictionary) -> void:
@@ -2736,8 +2982,8 @@ func _spawn_decal(parent: Node3D, d_name: String, pos: Vector3, sz: Vector3, rot
 	d.upper_fade = 0.16
 	d.lower_fade = 0.16
 	d.distance_fade_enabled = true
-	d.distance_fade_begin = 38.0
-	d.distance_fade_length = 14.0
+	d.distance_fade_begin = 64.0
+	d.distance_fade_length = 18.0
 	parent.add_child(d)
 	_all_decals.append(d)
 

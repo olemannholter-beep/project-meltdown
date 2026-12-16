@@ -175,6 +175,26 @@ func _ready() -> void:
 	_build_spatial_sfx_emitter()
 	_sync_knife_collider_gate()
 
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_door_pivot):
+		batch_excl.append(_door_pivot)
+	if is_instance_valid(_knife_pivot):
+		batch_excl.append(_knife_pivot)
+	var fbank: Node = get_node_or_null("FiveCircuitFuseBank")
+	if is_instance_valid(fbank):
+		batch_excl.append(fbank)
+	var fchute: Node = get_node_or_null("FuseDisposalChute")
+	if is_instance_valid(fchute):
+		batch_excl.append(fchute)
+	for nd_n: Node3D in _ammeter_needles:
+		if is_instance_valid(nd_n):
+			batch_excl.append(nd_n)
+	for fil_mi: MeshInstance3D in _arc_filaments:
+		if is_instance_valid(fil_mi):
+			batch_excl.append(fil_mi)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 0.0)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 0.0)
+
 	if not Engine.is_editor_hint():
 		if not SignalBus.hv_breaker_changed.is_connected(_on_hv_breaker_changed):
 			SignalBus.hv_breaker_changed.connect(_on_hv_breaker_changed)
@@ -233,6 +253,7 @@ func _exit_tree() -> void:
 	_owned_fuse_mats.clear()
 	_mat_porcelain_blown = null
 	_cached_ammeter_dial_tex = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func is_dragging() -> bool:
@@ -1359,6 +1380,7 @@ func _build_arc_sparks_and_lights() -> void:
 	_arc_flash_light.light_specular = 1.6
 	_arc_flash_light.light_volumetric_fog_energy = 0.25
 	_arc_flash_light.shadow_enabled = false
+	_arc_flash_light.distance_fade_enabled = false
 	add_child(_arc_flash_light)
 
 	_arc_micro_light = OmniLight3D.new()
@@ -1371,6 +1393,7 @@ func _build_arc_sparks_and_lights() -> void:
 	_arc_micro_light.light_specular = 2.6
 	_arc_micro_light.light_volumetric_fog_energy = 0.0
 	_arc_micro_light.shadow_enabled = false
+	_arc_micro_light.distance_fade_enabled = false
 	add_child(_arc_micro_light)
 
 	# 3. Gentle Maintenance Work-Fill inside open cabinet so copper knife switches, fuses & ammeters read cleanly
@@ -1383,6 +1406,7 @@ func _build_arc_sparks_and_lights() -> void:
 	_cabinet_interior_light.omni_attenuation = 1.85
 	_cabinet_interior_light.light_volumetric_fog_energy = 0.0
 	_cabinet_interior_light.shadow_enabled = false
+	_cabinet_interior_light.distance_fade_enabled = false
 	add_child(_cabinet_interior_light)
 
 	# 4. Tight Surgical Crimson Exit Sign OmniLight3D confined close to the steel maintenance doorway!
@@ -1396,6 +1420,7 @@ func _build_arc_sparks_and_lights() -> void:
 	_exit_sign_light.light_specular = 2.2
 	_exit_sign_light.light_volumetric_fog_energy = 1.8
 	_exit_sign_light.shadow_enabled = false
+	_exit_sign_light.distance_fade_enabled = false
 	add_child(_exit_sign_light)
 
 

@@ -116,4 +116,14 @@ The core temperature is climbing. The lights are dying. And across the screen, i
 
 ---
 
+### License
+
+This repository uses a **Split License** — see [`LICENSE`](LICENSE) for full details:
+
+- **Original Source Code** (`modules/`, `shared/`, `tools/`, scripts & scene configs): **MIT License** — [`LICENSE-CODE`](LICENSE-CODE) (`Copyright (c) 2026 Ole Kristian Østby Holter`).
+- **Original Game Assets, Lore & Branding** (3D CAD models, bespoke textures, audio mixes, trailers/screenshots, narrative text, and **Meltdown is Propaganda** branding): **All Rights Reserved** — [`LICENSE-ASSETS`](LICENSE-ASSETS).
+- **Third-Party & CC0 Notices** (Poly Haven, Freesound.org, fonts, addons, Godot Engine): [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+---
+
 *Built in Godot 4.7+ (`godot --path .`). Materials from [Poly Haven](https://polyhaven.com/) (CC0); soundscapes from [Freesound](https://freesound.org/) (CC0).*

@@ -91,12 +91,25 @@ static func run_all(
 	await _walk_player_to_xz(player, tree, Vector2(-9.90, -29.75), 420)
 	var stair_down_ok: bool = player.global_position.x <= -9.20 and absf(player.global_position.y - fy) < 0.25
 
+	# Verify solid Jolt guardrail collision mid-flight on NE (Z=-50.25) & SE (Z=-29.75) stairs
+	var srv_guards_ok: bool = true
+	for sz_rail: float in [-50.25, -29.75]:
+		var mid_sx: float = -6.40
+		var mid_sy: float = fy + KomradServerRoom3D.BALCONY_Y_OFFSET * 0.5 + 0.02
+		for dz_push: float in [-1.20, 1.20]:
+			player.global_position = Vector3(mid_sx, mid_sy, sz_rail)
+			player.velocity = Vector3.ZERO
+			await _wait_physics_frames(tree, 2)
+			await _walk_player_to_xz(player, tree, Vector2(mid_sx, sz_rail + dz_push), 70)
+			if absf(player.global_position.z - sz_rail) > 0.48:
+				srv_guards_ok = false
+
 	_record(
 		failures,
 		"2_FULL_BALCONY_LOOP_AND_BOTH_STAIRS",
-		stair_up_ok and balc_nw_ok and balc_sw_ok and balc_se_ok and stair_down_ok,
-		"ne_up=%s nw=%s sw=%s se=%s se_down=%s pos=%s" % [
-			str(stair_up_ok), str(balc_nw_ok), str(balc_sw_ok), str(balc_se_ok), str(stair_down_ok),
+		stair_up_ok and balc_nw_ok and balc_sw_ok and balc_se_ok and stair_down_ok and srv_guards_ok,
+		"ne_up=%s nw=%s sw=%s se=%s se_down=%s guards_ok=%s pos=%s" % [
+			str(stair_up_ok), str(balc_nw_ok), str(balc_sw_ok), str(balc_se_ok), str(stair_down_ok), str(srv_guards_ok),
 			str(player.global_position.snapped(Vector3(0.01, 0.01, 0.01))),
 		]
 	)

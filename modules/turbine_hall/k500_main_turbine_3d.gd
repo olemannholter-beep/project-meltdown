@@ -70,6 +70,7 @@ var _bearing_caps: Array[Node3D] = []
 var _bearing_cap_base_pos: Array[Vector3] = []
 var _beacon_rotor: Node3D
 var _beacon_light: OmniLight3D
+var _beacon_sweep_spot: SpotLight3D
 var _gauge_needles: Array[Dictionary] = []
 
 var _trip_pivot: Node3D
@@ -99,6 +100,8 @@ func _exit_tree() -> void:
 			dm.emission_texture = null
 	_owned_dial_mats.clear()
 	_owned_dial_textures.clear()
+	_beacon_sweep_spot = null
+	Sector84MeshBatcher.cleanup_batches(self)
 
 
 func _ready() -> void:
@@ -113,6 +116,8 @@ func _ready() -> void:
 	_gauge_needles.clear()
 	_owned_dial_mats.clear()
 	_owned_dial_textures.clear()
+	_beacon_sweep_spot = null
+	Sector84MeshBatcher.cleanup_batches(self)
 	_proxy_count = 0
 	_bolt_count = 0
 
@@ -124,6 +129,28 @@ func _ready() -> void:
 	_build_twin_manifold_gauge_trees()
 	_build_emergency_trip_lever()
 	_build_analytical_jolt_proxies()
+
+	var batch_excl: Array[Node] = []
+	if is_instance_valid(_rotor_node):
+		batch_excl.append(_rotor_node)
+	if is_instance_valid(_beacon_rotor):
+		batch_excl.append(_beacon_rotor)
+	if is_instance_valid(_trip_pivot):
+		batch_excl.append(_trip_pivot)
+	if is_instance_valid(_trip_collider):
+		batch_excl.append(_trip_collider)
+	for cap: Node3D in _bearing_caps:
+		if is_instance_valid(cap):
+			batch_excl.append(cap)
+	for g_entry: Dictionary in _gauge_needles:
+		var npiv: Node = g_entry.get("pivot") as Node
+		if is_instance_valid(npiv):
+			batch_excl.append(npiv)
+	Sector84MeshBatcher.batch_static_primitives(self, batch_excl, 0.0)
+	for skip_sub: String in ["gauge", "pipe", "brass", "copper", "plate", "plaque", "ladder", "handrail", "glass", "beacon", "batch_", "dial", "needle"]:
+		_disable_shadow_on_slot(self, skip_sub)
+	Sector84MeshBatcher.batch_static_array_meshes(self, batch_excl, 0.0)
+	Sector84MeshBatcher.apply_micro_hardware_cull_range(self, 28.0)
 
 
 func get_collision_proxy_count() -> int:
@@ -178,11 +205,14 @@ func _process(delta: float) -> void:
 		var beacon_speed: float = 9.5 if (not circuit_ok) else (7.5 if (_trip_engaged or GameState.is_redline()) else 4.2)
 		_beacon_rotor.rotation.y += delta * beacon_speed
 	if _beacon_light != null:
-		var alarm_fast: bool = (not circuit_ok) or _trip_engaged
+		var alarm_fast: bool = (not circuit_ok) or _trip_engaged or GameState.is_redline()
 		var pulse: float = 0.5 + 0.5 * sin(_elapsed_time * (11.5 if not circuit_ok else (9.5 if _trip_engaged else 5.2)))
-		_beacon_light.light_energy = lerpf(3.4 if not circuit_ok else 2.8, 5.8 if not circuit_ok else 4.6, pulse)
+		_beacon_light.light_energy = lerpf(3.4 if not circuit_ok else 1.8, 5.8 if not circuit_ok else (4.6 if alarm_fast else 2.6), pulse)
 		if _mat_beacon_core != null:
-			_mat_beacon_core.emission_energy_multiplier = lerpf(4.8, 9.6 if alarm_fast else 8.2, pulse)
+			_mat_beacon_core.emission_energy_multiplier = lerpf(4.2, 9.6 if alarm_fast else 6.8, pulse)
+	if is_instance_valid(_beacon_sweep_spot):
+		var sweep_alert: bool = (not circuit_ok) or _trip_engaged or GameState.is_redline()
+		_beacon_sweep_spot.light_energy = 24.0 if sweep_alert else 7.5
 
 	# 4. Live GameState-driven 3D gauge needles with high-frequency mechanical steam flutter
 	var temp_norm: float = clampf(
@@ -441,6 +471,8 @@ func _init_materials() -> void:
 	_mat_soviet_dark_olive = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#16241f", 0.48, 0.22, 0.70, 0.66, 1.40, 4.45, 0.88, 0.65)
 
 	_mat_louver_recess = _make_triplanar_pbr_mat("#101214", 1.1, 0.65, 0.58, rusty_nor, 0.85)
+	_mat_louver_recess.uv1_triplanar = false
+	_mat_louver_recess.uv1_world_triplanar = false
 
 	# 3-4. Pitted, Rust-Crusted & Grease-Caked Cast Iron & Forged Dark Steel (wear_mode = 3)
 	_mat_cast_iron = _make_weathered_metal_mat(weathered_shader, 3, "#2e3338", "#5a2815", 1.05, 1.85, 0.56, 0.76, 0.86, rusty_diff, rusty_nor, rusty_arm, 1.85, 4.0)
@@ -448,20 +480,32 @@ func _init_materials() -> void:
 
 	# 5. Bright Machined Rotor Steel (#b8c2c7, metallic=0.96, roughness=0.16)
 	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_rough, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+	_mat_polished_steel.uv1_triplanar = false
+	_mat_polished_steel.uv1_world_triplanar = false
 
-	# 6. Heat-Discolored & Soot-Stained Corrugated Metallic Aluminum Thermal Lagging
-	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#cfd6da", "#161718", 0.90, 1.45, 0.36, 0.84, 0.78, foil_diff, foil_nor, foil_rough, 1.62, 4.0)
+	# 6. Heat-Discolored & Soot-Stained Sheet-Aluminum Thermal Lagging (toned to prevent sodium highlight clip)
+	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#a8b0b5", "#161718", 0.90, 1.35, 0.42, 0.78, 0.78, foil_diff, foil_nor, foil_rough, 1.62, 4.0)
 
 	# 7-9. Oxidized Copper (#b85d32), Heavily Aged/Grimy Brass (#88662a), Weathered Matte Aluminum (#86887f)
 	_mat_copper_bus = _make_triplanar_pbr_mat("#b85d32", 1.15, 0.92, 0.28, blue_nor, 0.70, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
+	_mat_copper_bus.uv1_triplanar = false
+	_mat_copper_bus.uv1_world_triplanar = false
 	_mat_brass = _make_triplanar_pbr_mat("#88662a", 1.25, 0.78, 0.50, rusty_nor, 1.05, null, rusty_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, rusty_arm)
+	_mat_brass.uv1_triplanar = false
+	_mat_brass.uv1_world_triplanar = false
 	_mat_aluminum_plaque = _make_triplanar_pbr_mat("#86887f", 1.40, 0.36, 0.58, blue_nor, 0.65, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
+	_mat_aluminum_plaque.uv1_triplanar = false
+	_mat_aluminum_plaque.uv1_world_triplanar = false
 	# Dark etched/anodized steel face for the 45-deg Fore Lectern nameplate (eliminates grazing specular washout!)
 	_mat_lectern_etched_steel = _make_triplanar_pbr_mat("#1a201e", 1.60, 0.26, 0.80, blue_nor, 0.42, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
+	_mat_lectern_etched_steel.uv1_triplanar = false
+	_mat_lectern_etched_steel.uv1_world_triplanar = false
 	_mat_lectern_etched_steel.metallic_specular = 0.14
 
 	# 10. Glazed Brown Porcelain Ceramic Standoffs (roughness=0.14)
 	_mat_ceramic = _make_triplanar_pbr_mat("#5c311e", 1.50, 0.04, 0.14, blue_nor, 0.16)
+	_mat_ceramic.uv1_triplanar = false
+	_mat_ceramic.uv1_world_triplanar = false
 	_mat_ceramic.metallic_specular = 0.65
 
 	# 11-12. Weathered Oxide-Red (#6b1d17) & Hand-Worn Chipped Hazard Ochre (#9e6e14)
@@ -469,8 +513,12 @@ func _init_materials() -> void:
 	_mat_hazard_yellow = _make_weathered_metal_mat(weathered_shader, 0, "#9e6e14", "#3c1e15", 0.85, 1.25, 0.86, 0.08, 0.15, green_diff, green_nor, green_arm, 1.62, 4.0)
 
 	_mat_bakelite = _make_triplanar_pbr_mat("#141414", 1.4, 0.06, 0.26, blue_nor, 0.20)
+	_mat_bakelite.uv1_triplanar = false
+	_mat_bakelite.uv1_world_triplanar = false
 	# Matte dark pitted cast-iron/steel tachometer boss face (prevents crimson beacon grazing-angle glare)
 	_mat_tach_boss_face = _make_triplanar_pbr_mat("#1c2022", 1.2, 0.32, 0.88, rusty_nor, 1.15, null, rusty_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, rusty_arm)
+	_mat_tach_boss_face.uv1_triplanar = false
+	_mat_tach_boss_face.uv1_world_triplanar = false
 	_mat_tach_boss_face.metallic_specular = 0.08
 
 	_mat_fresnel_glass = StandardMaterial3D.new()
@@ -830,15 +878,16 @@ func _build_caged_crimson_beacon() -> void:
 	var beacon_spot: SpotLight3D = SpotLight3D.new()
 	beacon_spot.name = "K500CrimsonBeaconSweepSpot"
 	beacon_spot.light_color = Sector84Types.COLOR_ALARM_RED
-	beacon_spot.light_energy = 24.0
-	beacon_spot.spot_range = 19.0
-	beacon_spot.spot_angle = 26.0
-	beacon_spot.spot_attenuation = 1.35
-	beacon_spot.light_specular = 2.6
-	beacon_spot.light_volumetric_fog_energy = 0.55
+	beacon_spot.light_energy = 7.5
+	beacon_spot.spot_range = 14.5
+	beacon_spot.spot_angle = 24.0
+	beacon_spot.spot_attenuation = 1.50
+	beacon_spot.light_specular = 2.2
+	beacon_spot.light_volumetric_fog_energy = 0.40
 	beacon_spot.shadow_enabled = false
 	beacon_spot.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 	_beacon_rotor.add_child(beacon_spot)
+	_beacon_sweep_spot = beacon_spot
 
 	# Surgical Tight Crimson OmniLight3D confined close to beacon housing (zero hall-wide red wash!)
 	_beacon_light = OmniLight3D.new()
@@ -981,7 +1030,7 @@ func _build_single_manifold_tree(
 		var run_len: float = absf(riser_local_x + 0.048)
 		_add_cyl(
 			tree,
-			"DeckImpulseTube_%d" % pi,
+			"DeckImpulsePipe_%d" % pi,
 			0.012,
 			run_len,
 			Vector3((riser_local_x - 0.048) * 0.5, 0.024, z_off),
@@ -991,7 +1040,7 @@ func _build_single_manifold_tree(
 		)
 
 		# 3. Vertical brass riser climbing cleanly from bedplate flange + horizontal stub into cast-iron wall union flange
-		_add_cyl(tree, "CasingRiserTube_%d" % pi, 0.012, union_y, Vector3(riser_local_x, union_y * 0.5 + 0.012, z_off), _mat_brass, Vector3.ZERO, 8)
+		_add_cyl(tree, "CasingRiserPipe_%d" % pi, 0.012, union_y, Vector3(riser_local_x, union_y * 0.5 + 0.012, z_off), _mat_brass, Vector3.ZERO, 8)
 		var stub_len: float = maxf(0.06, riser_local_x - wall_local_x)
 		_add_cyl(
 			tree,
@@ -1405,6 +1454,7 @@ func _spawn_mm_cyls(
 		mm.set_instance_transform(i, transforms[i])
 	mmi.multimesh = mm
 	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
 	return mmi
 
