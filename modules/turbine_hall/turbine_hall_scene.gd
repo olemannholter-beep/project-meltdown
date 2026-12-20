@@ -319,10 +319,11 @@ func _ready() -> void:
 		if fl != null:
 			fl.setup_world_refs(operator_player, _inventory_ctrl)
 
+	var lada_egg_ref: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle() if exterior_compound != null else null
 	_outdoor_idle_egg = OutdoorIdleEasterEgg.new()
 	_outdoor_idle_egg.name = "OutdoorIdleEasterEgg"
 	add_child(_outdoor_idle_egg)
-	_outdoor_idle_egg.setup(operator_player, Callable(self, "is_position_exterior"))
+	_outdoor_idle_egg.setup(operator_player, Callable(self, "is_position_exterior"), lada_egg_ref)
 
 	if _qa_elevator_test:
 		if operator_player != null:
@@ -6194,15 +6195,38 @@ func _run_qa_idle_egg_test() -> void:
 	if not bool(trig_state.get("is_playing", false)):
 		failures.append("Video did not start after idle threshold: state=%s" % str(trig_state))
 
-	# Wait ~1.0s into playback so Theora decodes crisp frames
-	await get_tree().create_timer(1.0).timeout
+	# Wait ~0.8s into playback so Theora decodes crisp frames, then verify inputs DO NOT stop playback
+	await get_tree().create_timer(0.8).timeout
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var esc_ev: InputEventKey = InputEventKey.new()
+	esc_ev.physical_keycode = KEY_ESCAPE
+	esc_ev.pressed = true
+	_outdoor_idle_egg._input(esc_ev)
+	var w_ev: InputEventKey = InputEventKey.new()
+	w_ev.physical_keycode = KEY_W
+	w_ev.pressed = true
+	_outdoor_idle_egg._input(w_ev)
+	var sp_ev: InputEventKey = InputEventKey.new()
+	sp_ev.physical_keycode = KEY_SPACE
+	sp_ev.pressed = true
+	_outdoor_idle_egg._input(sp_ev)
+	var mb_ev: InputEventMouseButton = InputEventMouseButton.new()
+	mb_ev.button_index = MOUSE_BUTTON_LEFT
+	mb_ev.pressed = true
+	_outdoor_idle_egg._input(mb_ev)
+	var mm_skip_ev: InputEventMouseMotion = InputEventMouseMotion.new()
+	mm_skip_ev.relative = Vector2(40.0, -25.0)
+	_outdoor_idle_egg._input(mm_skip_ev)
+	await get_tree().create_timer(0.2).timeout
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
 	var play_state: Dictionary = _outdoor_idle_egg.qa_get_state()
 	var tex_sz: Vector2i = play_state.get("video_tex_size", Vector2i.ZERO) as Vector2i
 	if tex_sz != Vector2i(720, 1280):
 		failures.append("Unexpected video texture size: %s (expected 720x1280)" % str(tex_sz))
 	if not bool(play_state.get("is_playing", false)) or not bool(play_state.get("video_player_playing", false)):
-		failures.append("Video player stopped prematurely at 1.0s: %s" % str(play_state))
+		failures.append("On-foot video stopped on input or prematurely at 1.0s: %s" % str(play_state))
+	print("[QA-IDLE-EGG] on_foot_unskippable_check playing=%s tex_size=%s" % [str(play_state.get("is_playing", false)), str(tex_sz)])
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.qa_shots"))
 	var img: Image = get_viewport().get_texture().get_image()
@@ -6217,7 +6241,7 @@ func _run_qa_idle_egg_test() -> void:
 	if save_err != OK:
 		failures.append("Failed to save QA screenshot: err=%d" % save_err)
 
-	# 4. Wait for video to finish naturally and verify cleanup / control restore / re-arm lock
+	# 4. Wait for on-foot video to finish naturally and verify cleanup / control restore / re-arm lock
 	var waited: float = 0.0
 	while waited < 5.5 and bool(_outdoor_idle_egg.qa_get_state().get("is_playing", false)):
 		await get_tree().create_timer(0.15).timeout
@@ -6226,18 +6250,90 @@ func _run_qa_idle_egg_test() -> void:
 
 	var end_state: Dictionary = _outdoor_idle_egg.qa_get_state()
 	if bool(end_state.get("is_playing", true)):
-		failures.append("Video did not finish within timeout: %s" % str(end_state))
+		failures.append("On-foot video did not finish within timeout: %s" % str(end_state))
 	if not bool(end_state.get("needs_rearm", false)):
-		failures.append("Easter egg did not set needs_rearm after finishing: %s" % str(end_state))
+		failures.append("Easter egg did not set needs_rearm after on-foot finish: %s" % str(end_state))
 	if not operator_player.is_controls_enabled():
-		failures.append("Player controls were not restored after video ended")
+		failures.append("Player controls were not restored after on-foot video ended")
+
+	# 5. In-car (Lada 2106) outside check: reset on input, trigger while parked, unskippable until finished
+	var lada: Lada2106Vehicle3D = exterior_compound.get_lada_vehicle() if exterior_compound != null else null
+	if lada == null:
+		failures.append("Missing Lada 2106 vehicle for in-car check")
+	else:
+		lada.enter_vehicle(operator_player)
+		lada.linear_velocity = Vector3.ZERO
+		lada.angular_velocity = Vector3.ZERO
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		for i: int in range(12):
+			await get_tree().physics_frame
+			lada.linear_velocity = Vector3.ZERO
+			lada.angular_velocity = Vector3.ZERO
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		_outdoor_idle_egg.qa_configure_test(true, 0.45)
+
+		await get_tree().create_timer(0.25).timeout
+		var car_pre_mouse: float = float(_outdoor_idle_egg.qa_get_state().get("idle_sec", 0.0))
+		if car_pre_mouse <= 0.10:
+			failures.append("In-car idle did not accumulate before mouse reset: idle=%.3f ext=%s driven=%s" % [
+				car_pre_mouse,
+				str(is_position_exterior(lada.global_position)),
+				str(lada.is_driven()),
+			])
+		var car_mm: InputEventMouseMotion = InputEventMouseMotion.new()
+		car_mm.relative = Vector2(12.0, 0.0)
+		_outdoor_idle_egg._input(car_mm)
+		var car_post_mouse: float = float(_outdoor_idle_egg.qa_get_state().get("idle_sec", 99.0))
+		if car_post_mouse > 0.001:
+			failures.append("In-car mouse motion did not reset idle timer: %.3f" % car_post_mouse)
+
+		await get_tree().create_timer(0.65).timeout
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		var car_trig_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+		if not bool(car_trig_state.get("is_playing", false)):
+			failures.append("In-car video did not start after idle threshold: %s" % str(car_trig_state))
+
+		# Wait ~0.6s then fire ESC, W, E — video MUST keep playing until finished
+		await get_tree().create_timer(0.6).timeout
+		var e_ev: InputEventKey = InputEventKey.new()
+		e_ev.physical_keycode = KEY_E
+		e_ev.pressed = true
+		_outdoor_idle_egg._input(esc_ev)
+		_outdoor_idle_egg._input(w_ev)
+		_outdoor_idle_egg._input(e_ev)
+		await get_tree().create_timer(0.25).timeout
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+		var car_mid_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+		if not bool(car_mid_state.get("is_playing", false)) or not bool(car_mid_state.get("video_player_playing", false)):
+			failures.append("In-car video stopped on input or prematurely: %s" % str(car_mid_state))
+		print("[QA-IDLE-EGG] in_car_check pre_mouse=%.3f post_mouse=%.3f mid_playing=%s" % [
+			car_pre_mouse,
+			car_post_mouse,
+			str(car_mid_state.get("is_playing", false)),
+		])
+
+		var car_waited: float = 0.0
+		while car_waited < 5.5 and bool(_outdoor_idle_egg.qa_get_state().get("is_playing", false)):
+			await get_tree().create_timer(0.15).timeout
+			car_waited += 0.15
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+		var car_end_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+		if bool(car_end_state.get("is_playing", true)):
+			failures.append("In-car video did not finish within timeout: %s" % str(car_end_state))
+		if not bool(car_end_state.get("needs_rearm", false)):
+			failures.append("Easter egg did not set needs_rearm after in-car finish: %s" % str(car_end_state))
+
+		lada.exit_vehicle_for_warp()
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 	GameState.qa_smoke_mode = true
 	_outdoor_idle_egg.qa_configure_test(false, OutdoorIdleEasterEgg.IDLE_TRIGGER_SEC)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 	if failures.is_empty():
-		print("[QA-IDLE-EGG] PASS indoor_idle=0 reset_ok=true tex_size=%s finished_ok=true controls_restored=true needs_rearm=true" % str(tex_sz))
+		print("[QA-IDLE-EGG] PASS indoor_idle=0 reset_ok=true on_foot_unskippable=true in_car_ok=true in_car_unskippable=true tex_size=%s finished_ok=true controls_restored=true needs_rearm=true" % str(tex_sz))
 		get_tree().quit(0)
 	else:
 		for f: String in failures:

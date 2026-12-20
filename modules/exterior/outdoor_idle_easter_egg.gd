@@ -2,20 +2,24 @@ class_name OutdoorIdleEasterEgg
 extends Node
 
 ## Outdoor 2-minute AFK video easter egg.
-## Triggers `res://assets/video/real_midnight_snack.ogv` when the operator stands
-## completely still outside on foot for 120 seconds without any keyboard, mouse,
-## or gamepad input. Re-arms only after new input or movement so it does not loop
-## endlessly on an unattended machine.
+## Triggers `res://assets/video/real_midnight_snack.ogv` when the operator stays
+## completely still outside (on foot OR inside the Lada 2106) for 120 seconds
+## without any keyboard, mouse, or gamepad input. Once started, the video plays
+## all the way to completion regardless of inputs, then re-arms only after new
+## input or movement so it does not loop endlessly on an unattended machine.
 
 const IDLE_TRIGGER_SEC: float = 120.0
 const VIDEO_PATH: String = "res://assets/video/real_midnight_snack.ogv"
 const DEFAULT_VIDEO_ASPECT: float = 720.0 / 1280.0
 const POS_EPSILON_SQ: float = 0.0001
 const VEL_EPSILON: float = 0.05
+const CAR_POS_EPSILON_SQ: float = 0.0009
+const CAR_VEL_EPSILON: float = 0.12
 const JOY_AXIS_DEADZONE: float = 0.15
 const MAX_PLAYBACK_SEC: float = 10.0
 
 var _player: TurbineHallPlayerController = null
+var _lada: Lada2106Vehicle3D = null
 var _exterior_check: Callable = Callable()
 var _can_audio: bool = false
 
@@ -33,13 +37,19 @@ var _has_last_pos: bool = false
 var _is_playing: bool = false
 var _needs_activity_to_rearm: bool = false
 var _prev_controls_enabled: bool = true
+var _blocked_lada_input: bool = false
 var _qa_override_enabled: bool = false
 var _aspect_updated: bool = false
 
 
-func setup(player: TurbineHallPlayerController, exterior_check: Callable) -> void:
+func setup(
+	player: TurbineHallPlayerController,
+	exterior_check: Callable,
+	lada: Lada2106Vehicle3D = null
+) -> void:
 	_player = player
 	_exterior_check = exterior_check
+	_lada = lada
 	if is_instance_valid(_player):
 		_last_player_pos = _player.global_position
 		_has_last_pos = true
@@ -106,8 +116,10 @@ func _exit_tree() -> void:
 		_overlay_layer.queue_free()
 	_overlay_layer = null
 	_player = null
+	_lada = null
 	_exterior_check = Callable()
 	_is_playing = false
+	_blocked_lada_input = false
 	_idle_sec = 0.0
 	_play_elapsed = 0.0
 	_has_last_pos = false
@@ -119,14 +131,21 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if _is_playing:
-		var is_esc: bool = event.is_action_pressed("toggle_mouse")
-		if not is_esc and event is InputEventKey:
-			var ek: InputEventKey = event as InputEventKey
-			if ek.pressed and not ek.echo and ek.physical_keycode == KEY_ESCAPE:
-				is_esc = true
-		if is_esc:
-			# Do not consume ESC so cursor release remains responsive.
-			_stop_playback()
+		# Never stop the video on input: once started, play all the way until finished.
+		# Allow fullscreen toggle (F11) and cursor release (ESC) to pass through cleanly;
+		# swallow other gameplay inputs so driving/actions don't fire behind the video.
+		if event.is_action_pressed("toggle_fullscreen") or event.is_action_pressed("toggle_mouse"):
+			return
+		if (
+			event is InputEventKey
+			or event is InputEventMouseButton
+			or event is InputEventMouseMotion
+			or event is InputEventJoypadButton
+			or event is InputEventJoypadMotion
+		):
+			var vp: Viewport = get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
 		return
 
 	var has_activity: bool = false
@@ -179,28 +198,38 @@ func _process(delta: float) -> void:
 		_idle_sec = 0.0
 		return
 
-	var cur_pos: Vector3 = _player.global_position
+	var in_lada: bool = _player.is_in_vehicle() and is_instance_valid(_lada) and _lada.is_driven()
+	var cur_pos: Vector3 = _lada.global_position if in_lada else _player.global_position
+	var pos_eps_sq: float = CAR_POS_EPSILON_SQ if in_lada else POS_EPSILON_SQ
 	if not _has_last_pos:
 		_last_player_pos = cur_pos
 		_has_last_pos = true
-	elif cur_pos.distance_squared_to(_last_player_pos) > POS_EPSILON_SQ:
+	elif cur_pos.distance_squared_to(_last_player_pos) > pos_eps_sq:
 		_last_player_pos = cur_pos
 		_idle_sec = 0.0
 		_needs_activity_to_rearm = false
 		return
 
-	var standing_still_outside: bool = (
-		not _player.is_in_vehicle()
-		and not _player.is_fly_mode()
-		and _player.is_controls_enabled()
-		and not _player.is_satchel_open()
-		and _player.is_on_floor()
-		and _player.velocity.length() < VEL_EPSILON
-		and not Input.is_anything_pressed()
-		and _exterior_check.is_valid()
-		and bool(_exterior_check.call(cur_pos))
-	)
-	if not standing_still_outside:
+	var still_outside: bool = false
+	if in_lada:
+		still_outside = (
+			_lada.linear_velocity.length() < CAR_VEL_EPSILON
+			and not Input.is_anything_pressed()
+			and _exterior_check.is_valid()
+			and bool(_exterior_check.call(cur_pos))
+		)
+	elif not _player.is_in_vehicle():
+		still_outside = (
+			not _player.is_fly_mode()
+			and _player.is_controls_enabled()
+			and not _player.is_satchel_open()
+			and _player.is_on_floor()
+			and _player.velocity.length() < VEL_EPSILON
+			and not Input.is_anything_pressed()
+			and _exterior_check.is_valid()
+			and bool(_exterior_check.call(cur_pos))
+		)
+	if not still_outside:
 		_idle_sec = 0.0
 		return
 
@@ -234,9 +263,15 @@ func _start_playback() -> void:
 		_needs_activity_to_rearm = true
 		return
 
-	_prev_controls_enabled = _player.is_controls_enabled() if is_instance_valid(_player) else true
-	if is_instance_valid(_player):
-		_player.set_controls_enabled(false)
+	var lada_active: bool = is_instance_valid(_lada) and _lada.is_driven()
+	_blocked_lada_input = false
+	if lada_active:
+		_blocked_lada_input = true
+		_lada.set_input_blocked(true)
+	else:
+		_prev_controls_enabled = _player.is_controls_enabled() if is_instance_valid(_player) else true
+		if is_instance_valid(_player):
+			_player.set_controls_enabled(false)
 
 	_aspect_updated = false
 	if is_instance_valid(_aspect_container):
@@ -274,7 +309,13 @@ func _stop_playback() -> void:
 	if is_instance_valid(_overlay_layer):
 		_overlay_layer.visible = false
 
-	if is_instance_valid(_player) and _prev_controls_enabled:
+	if _blocked_lada_input:
+		if is_instance_valid(_lada):
+			_lada.set_input_blocked(false)
+		_blocked_lada_input = false
+		if _qa_override_enabled:
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	elif is_instance_valid(_player) and _prev_controls_enabled:
 		_player.set_controls_enabled(true)
 
 
@@ -288,7 +329,8 @@ func qa_configure_test(enabled: bool, threshold_sec: float = IDLE_TRIGGER_SEC) -
 	_idle_sec = 0.0
 	_needs_activity_to_rearm = false
 	if is_instance_valid(_player):
-		_last_player_pos = _player.global_position
+		var in_lada: bool = _player.is_in_vehicle() and is_instance_valid(_lada) and _lada.is_driven()
+		_last_player_pos = _lada.global_position if in_lada else _player.global_position
 		_has_last_pos = true
 
 
