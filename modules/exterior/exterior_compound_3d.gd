@@ -594,7 +594,8 @@ func update_exterior_runtime(
 				if is_instance_valid(bmat):
 					bmat.set_shader_parameter("wind_strength", cloth_strength)
 	if is_instance_valid(_vfx_rig):
-		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta)
+		var local_gnd_y: float = _forest_road.sample_terrain_y(cam_pos.x, cam_pos.z) if is_instance_valid(_forest_road) and cam_pos.x < -190.0 else GRADE_Y
+		_vfx_rig.update_vfx(cam_pos, env_blend, is_alert, facility_mw, delta, wind_dir_v, gust_strength, local_gnd_y)
 	if _indoor_vista_active:
 		return
 	if is_instance_valid(_forest_road):
@@ -3741,15 +3742,20 @@ func _build_taiga_forest_and_horizon() -> void:
 			ty = SiberianMountainRing3D.sample_mountain_y(tx, tz)
 			if ty > GRADE_Y + 42.0:
 				continue
+		var macro_stand: float = ForestApproachRoad3D._fbm2d(tx * 0.0042 + 11.7, tz * 0.0042 - 8.3)
 		var grove_n: float = ForestApproachRoad3D._fbm2d(tx * 0.011, tz * 0.011)
-		if rng.randf() > clampf(grove_n * 0.65 + 0.52, 0.54, 1.0):
+		var stand_d: float = clampf(macro_stand * 0.56 + grove_n * 0.44, 0.0, 1.0)
+		var cl_prob: float = lerpf(0.16, 1.0, smoothstep(0.28, 0.62, stand_d))
+		if rng.randf() > cl_prob:
 			continue
-		if not bool(try_insert_trunk.call(Vector2(tx, tz), 2.85)):
+		if not bool(try_insert_trunk.call(Vector2(tx, tz), lerpf(3.4, 2.35, stand_d))):
 			continue
-		var alt_sc: float = lerpf(1.08, 0.74, clampf((ty - GRADE_Y) / 42.0, 0.0, 1.0))
-		var sc: float = rng.randf_range(0.88, 1.44) * alt_sc
+		var alt_sc: float = lerpf(1.08, 0.72, clampf((ty - GRADE_Y) / 42.0, 0.0, 1.0))
+		var sc: float = rng.randf_range(0.65, 1.35) * lerpf(0.84, 1.06, stand_d) * alt_sc
 		var yaw: float = rng.randf_range(0.0, TAU)
-		var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.02, 0.02), yaw, rng.randf_range(-0.02, 0.02))).scaled(Vector3(sc, sc * rng.randf_range(0.94, 1.24), sc)), Vector3(tx, ty - 0.22, tz))
+		var lean_r: float = deg_to_rad(rng.randf_range(1.0, 3.5))
+		var lean_az: float = rng.randf_range(-0.65, 0.65) + atan2(0.37, -0.93)
+		var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(sin(lean_az) * lean_r, yaw, cos(lean_az) * lean_r)).scaled(Vector3(sc, sc * rng.randf_range(0.92, 1.24), sc)), Vector3(tx, ty - 0.22, tz))
 		placements.append({"species": pick_species.call(m_sd, rng), "transform": xf, "near_road": false})
 		perim_spawned += 1
 		if m_sd < 0.0 and rng.randf() < 0.40:
@@ -3781,11 +3787,13 @@ func _build_taiga_forest_and_horizon() -> void:
 		var ey: float = SiberianMountainRing3D.sample_mountain_y(ex, ez) if e_sd > 0.0 else GRADE_Y
 		if ey > GRADE_Y + 44.0:
 			continue
-		if not bool(try_insert_trunk.call(Vector2(ex, ez), 2.95)):
+		if not bool(try_insert_trunk.call(Vector2(ex, ez), 2.55)):
 			continue
-		var e_alt_sc: float = lerpf(1.12, 0.72, clampf((ey - GRADE_Y) / 44.0, 0.0, 1.0))
-		var esc: float = rng.randf_range(0.92, 1.46) * e_alt_sc
-		var exf: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)).scaled(Vector3(esc, esc * rng.randf_range(0.98, 1.26), esc)), Vector3(ex, ey - 0.24, ez))
+		var e_alt_sc: float = lerpf(1.10, 0.68, clampf((ey - GRADE_Y) / 44.0, 0.0, 1.0))
+		var esc: float = rng.randf_range(0.66, 1.35) * e_alt_sc
+		var e_lean: float = deg_to_rad(rng.randf_range(1.0, 3.5))
+		var e_az: float = rng.randf_range(-0.75, 0.75) + atan2(0.37, -0.93)
+		var exf: Transform3D = Transform3D(Basis.from_euler(Vector3(sin(e_az) * e_lean, rng.randf_range(0.0, TAU), cos(e_az) * e_lean)).scaled(Vector3(esc, esc * rng.randf_range(0.94, 1.24), esc)), Vector3(ex, ey - 0.24, ez))
 		placements.append({"species": pick_species.call(e_sd, rng), "transform": exf, "near_road": false})
 		es_spawned += 1
 

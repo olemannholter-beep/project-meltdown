@@ -109,10 +109,19 @@ void fragment() {
 	float base_rough = mix(mix(s_arm_mac.g, s_arm_mic.g, mic_blend), d_arm.g, grime_blend);
 	float base_ao = mix(mix(s_arm_mac.r, s_arm_mic.r, mic_blend), d_arm.r * 0.88, grime_blend);
 
-	// Subtle view-dependent frozen snow crystal sparkle (glint micro-facets under moonlight/lamps)
-	vec2 cell = floor(v_world_pos.xz * 26.0);
-	float spark_rand = hash21(cell + floor(VIEW.xz * 5.0));
-	float spark = smoothstep(0.972, 0.999, spark_rand) * (1.0 - grime_blend) * border_in * sparkle_strength;
+	// Smooth distance-faded camera-view crystalline snow micro-glint (zero noisy shimmer at distance!)
+	float view_dist = length(VERTEX);
+	float spark_dist = 1.0 - smoothstep(10.0, 56.0, view_dist);
+	vec2 cell = floor(v_world_pos.xz * 28.0);
+	float r1 = hash21(cell);
+	float r2 = hash21(cell + vec2(19.7, 7.3));
+	float r3 = hash21(cell + vec2(-11.3, 29.1));
+	vec3 crystal_n = normalize(vec3((r1 - 0.5) * 1.15, 0.85 + 0.30 * r2, (r3 - 0.5) * 1.15));
+	vec3 v_world_dir = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	float crystal_align = pow(clamp(dot(crystal_n, normalize(v_world_dir + vec3(0.0, 0.48, 0.0))), 0.0, 1.0), 36.0);
+	float spark = crystal_align * step(0.86, r2) * spark_dist * (1.0 - grime_blend) * border_in * sparkle_strength;
+	// Subtle crystalline micro-facet normal perturbation on active glints
+	final_n = normalize(mix(final_n * 2.0 - 1.0, crystal_n, spark * 0.48)) * 0.5 + 0.5;
 
 	// Match OuterGround_W exact rotated snow_02 UVs, tint, and [0..1] normal encoding along perimeter
 	if (border_in < 0.999) {
@@ -127,11 +136,11 @@ void fragment() {
 		base_ao = mix(out_ao, base_ao, border_in);
 	}
 
-	ALBEDO = col + vec3(spark * 0.25);
+	ALBEDO = col + vec3(spark * 0.22);
 	NORMAL_MAP = final_n;
 	NORMAL_MAP_DEPTH = mix(1.15, normal_strength, border_in);
 	AO = base_ao;
-	ROUGHNESS = clamp(mix(base_rough, 0.14, spark), 0.12, 0.96);
+	ROUGHNESS = clamp(mix(base_rough, 0.09, spark), 0.08, 0.96);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.42, mix(0.44, 0.85, spark), border_in);
+	SPECULAR = mix(0.42, mix(0.46, 0.92, spark), border_in);
 }

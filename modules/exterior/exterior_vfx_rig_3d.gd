@@ -24,12 +24,14 @@ var _tower_plumes: Array[GPUParticles3D] = []
 var _basin_mists: Array[GPUParticles3D] = []
 var _snow_particles: GPUParticles3D = null
 var _ground_spindrift: GPUParticles3D = null
+var _bough_snow_dust: GPUParticles3D = null
 var _corona_sparks: Array[GPUParticles3D] = []
 var _corona_light: OmniLight3D = null
 
 var _plume_shader_mat: ShaderMaterial = null
 var _basin_shader_mat: ShaderMaterial = null
 var _spindrift_shader_mat: ShaderMaterial = null
+var _bough_dust_shader_mat: ShaderMaterial = null
 var _snow_mat: StandardMaterial3D = null
 var _corona_mat: StandardMaterial3D = null
 var _snow_tex: ImageTexture = null
@@ -44,46 +46,49 @@ func _ready() -> void:
 	_rebuild_vfx()
 
 
+func _cleanup_gpu_particle_node(gp: GPUParticles3D) -> void:
+	if not is_instance_valid(gp):
+		return
+	gp.emitting = false
+	if gp.process_material is ParticleProcessMaterial:
+		var pm_c: ParticleProcessMaterial = gp.process_material as ParticleProcessMaterial
+		pm_c.color_ramp = null
+		pm_c.scale_curve = null
+	if gp.draw_pass_1 is QuadMesh:
+		(gp.draw_pass_1 as QuadMesh).material = null
+	gp.process_material = null
+	gp.draw_pass_1 = null
+
+
 func _exit_tree() -> void:
 	for gp: GPUParticles3D in _tower_plumes:
-		if is_instance_valid(gp):
-			gp.emitting = false
-			gp.process_material = null
-			gp.draw_pass_1 = null
+		_cleanup_gpu_particle_node(gp)
 	_tower_plumes.clear()
 
 	for gp_b: GPUParticles3D in _basin_mists:
-		if is_instance_valid(gp_b):
-			gp_b.emitting = false
-			gp_b.process_material = null
-			gp_b.draw_pass_1 = null
+		_cleanup_gpu_particle_node(gp_b)
 	_basin_mists.clear()
 
-	if is_instance_valid(_snow_particles):
-		_snow_particles.emitting = false
-		_snow_particles.process_material = null
-		_snow_particles.draw_pass_1 = null
+	_cleanup_gpu_particle_node(_snow_particles)
 	_snow_particles = null
 
-	if is_instance_valid(_ground_spindrift):
-		_ground_spindrift.emitting = false
-		_ground_spindrift.process_material = null
-		_ground_spindrift.draw_pass_1 = null
+	_cleanup_gpu_particle_node(_ground_spindrift)
 	_ground_spindrift = null
 
+	_cleanup_gpu_particle_node(_bough_snow_dust)
+	_bough_snow_dust = null
+
 	for gp_c: GPUParticles3D in _corona_sparks:
-		if is_instance_valid(gp_c):
-			gp_c.emitting = false
-			gp_c.process_material = null
-			gp_c.draw_pass_1 = null
+		_cleanup_gpu_particle_node(gp_c)
 	_corona_sparks.clear()
 
-	for sm: ShaderMaterial in [_plume_shader_mat, _basin_shader_mat, _spindrift_shader_mat]:
+	for sm: ShaderMaterial in [_plume_shader_mat, _basin_shader_mat, _spindrift_shader_mat, _bough_dust_shader_mat]:
 		if sm != null:
 			sm.set_shader_parameter("billow_tex", null)
 	_plume_shader_mat = null
 	_basin_shader_mat = null
 	_spindrift_shader_mat = null
+	_bough_dust_shader_mat = null
 
 	if _snow_mat != null:
 		_snow_mat.albedo_texture = null
@@ -97,11 +102,22 @@ func _exit_tree() -> void:
 	_owned_materials.clear()
 
 
-func update_vfx(cam_pos: Vector3, env_blend: float, is_alert: bool, facility_mw: float, delta: float) -> void:
+func update_vfx(
+	cam_pos: Vector3,
+	env_blend: float,
+	is_alert: bool,
+	facility_mw: float,
+	delta: float,
+	wind_dir: Vector2 = Vector2(-0.93, 0.37),
+	gust_strength: float = 1.0,
+	ground_y: float = 4.40
+) -> void:
 	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
 		return
 	var is_outdoor: bool = env_blend >= 0.25
 	var show_low_weather: bool = is_outdoor and cam_pos.y < 24.0
+	var wd_n: Vector2 = wind_dir.normalized() if wind_dir.length_squared() > 0.0001 else Vector2(-0.93, 0.37).normalized()
+	var g_cl: float = clampf(gust_strength, 0.45, 1.85)
 	if is_instance_valid(_snow_particles):
 		_snow_particles.visible = show_low_weather
 		_snow_particles.emitting = show_low_weather
@@ -111,7 +127,24 @@ func update_vfx(cam_pos: Vector3, env_blend: float, is_alert: bool, facility_mw:
 		_ground_spindrift.visible = show_low_weather
 		_ground_spindrift.emitting = show_low_weather
 		if show_low_weather:
-			_ground_spindrift.global_position = Vector3(cam_pos.x, 5.25, cam_pos.z)
+			# Thin dry snow wisps skimming 0.15m..1.10m above local ground aligned to tree wind vector
+			_ground_spindrift.global_position = Vector3(cam_pos.x, ground_y + 0.58, cam_pos.z)
+			if _ground_spindrift.process_material is ParticleProcessMaterial:
+				var sdpm_rt: ParticleProcessMaterial = _ground_spindrift.process_material as ParticleProcessMaterial
+				sdpm_rt.direction = Vector3(wd_n.x, 0.03, wd_n.y)
+				sdpm_rt.initial_velocity_min = 1.6 * g_cl
+				sdpm_rt.initial_velocity_max = 3.2 * g_cl
+				sdpm_rt.gravity = Vector3(wd_n.x * 0.28 * g_cl, -0.02, wd_n.y * 0.28 * g_cl)
+	if is_instance_valid(_bough_snow_dust):
+		var show_bough_dust: bool = show_low_weather and cam_pos.x < -200.0
+		_bough_snow_dust.visible = show_bough_dust
+		_bough_snow_dust.emitting = show_bough_dust
+		if show_bough_dust:
+			_bough_snow_dust.global_position = Vector3(cam_pos.x, ground_y + 9.5, cam_pos.z)
+			if _bough_snow_dust.process_material is ParticleProcessMaterial:
+				var bdpm_rt: ParticleProcessMaterial = _bough_snow_dust.process_material as ParticleProcessMaterial
+				bdpm_rt.direction = Vector3(wd_n.x * 0.65, -0.45, wd_n.y * 0.65)
+				bdpm_rt.gravity = Vector3(wd_n.x * 0.45 * g_cl, -0.58, wd_n.y * 0.45 * g_cl)
 
 	var grid_on: bool = facility_mw > 5.0
 	_corona_acc += delta
@@ -135,7 +168,7 @@ func update_vfx(cam_pos: Vector3, env_blend: float, is_alert: bool, facility_mw:
 
 
 func get_active_emitter_count() -> int:
-	return _tower_plumes.size() + _basin_mists.size() + _corona_sparks.size() + (1 if _snow_particles != null else 0) + (1 if _ground_spindrift != null else 0)
+	return _tower_plumes.size() + _basin_mists.size() + _corona_sparks.size() + (1 if _snow_particles != null else 0) + (1 if _ground_spindrift != null else 0) + (1 if _bough_snow_dust != null else 0)
 
 
 func _rebuild_vfx() -> void:
@@ -149,9 +182,11 @@ func _rebuild_vfx() -> void:
 	_owned_materials.clear()
 	_snow_particles = null
 	_ground_spindrift = null
+	_bough_snow_dust = null
 	_plume_shader_mat = null
 	_basin_shader_mat = null
 	_spindrift_shader_mat = null
+	_bough_dust_shader_mat = null
 
 	# Skip GPU particle construction in headless lint/import passes
 	if DisplayServer.get_name() == "headless":
@@ -340,49 +375,51 @@ func _rebuild_vfx() -> void:
 	_snow_particles.emitting = false
 	add_child(_snow_particles)
 
-	# 3b. Camera-Following Low-Altitude Freezing Ground Spindrift Mist (street/courtyard level)
+	# 3b. Camera-Following Wind-Aligned Ground Spindrift Wisps (0.15m-1.10m above snow; faint in shadows, bright in beams)
 	if sh != null and billow_tex != null:
 		_spindrift_shader_mat = ShaderMaterial.new()
 		_spindrift_shader_mat.shader = sh
 		_spindrift_shader_mat.set_shader_parameter("billow_tex", billow_tex)
-		_spindrift_shader_mat.set_shader_parameter("steam_color_core", Color("#a6c0d8"))
-		_spindrift_shader_mat.set_shader_parameter("steam_color_edge", Color("#4b6178"))
-		_spindrift_shader_mat.set_shader_parameter("ambient_floor_color", Color("#1b2736"))
-		_spindrift_shader_mat.set_shader_parameter("density_multiplier", 0.26)
-		_spindrift_shader_mat.set_shader_parameter("max_alpha", 0.15)
-		_spindrift_shader_mat.set_shader_parameter("near_fade_start", 2.0)
-		_spindrift_shader_mat.set_shader_parameter("near_fade_end", 7.0)
-		_spindrift_shader_mat.set_shader_parameter("tex_scale", 0.65)
-		_spindrift_shader_mat.set_shader_parameter("erosion_strength", 0.90)
+		_spindrift_shader_mat.set_shader_parameter("steam_color_core", Color("#b8cee2"))
+		_spindrift_shader_mat.set_shader_parameter("steam_color_edge", Color("#516880"))
+		_spindrift_shader_mat.set_shader_parameter("ambient_floor_color", Color("#090f17"))
+		_spindrift_shader_mat.set_shader_parameter("light_response", 1.75)
+		_spindrift_shader_mat.set_shader_parameter("forward_scatter_strength", 1.15)
+		_spindrift_shader_mat.set_shader_parameter("density_multiplier", 0.22)
+		_spindrift_shader_mat.set_shader_parameter("max_alpha", 0.11)
+		_spindrift_shader_mat.set_shader_parameter("near_fade_start", 3.2)
+		_spindrift_shader_mat.set_shader_parameter("near_fade_end", 7.5)
+		_spindrift_shader_mat.set_shader_parameter("tex_scale", 0.72)
+		_spindrift_shader_mat.set_shader_parameter("erosion_strength", 0.92)
 
 		var sd_grad: Gradient = Gradient.new()
-		sd_grad.offsets = PackedFloat32Array([0.0, 0.20, 0.72, 1.0])
-		sd_grad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.50), Color(1, 1, 1, 0)])
+		sd_grad.offsets = PackedFloat32Array([0.0, 0.22, 0.70, 1.0])
+		sd_grad.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.48), Color(1, 1, 1, 0)])
 		var sd_ramp: GradientTexture1D = GradientTexture1D.new()
 		sd_ramp.gradient = sd_grad
 
 		var sd_quad: QuadMesh = QuadMesh.new()
-		sd_quad.size = Vector2(1.0, 1.0)
+		sd_quad.size = Vector2(1.35, 0.34)
 		sd_quad.material = _spindrift_shader_mat
 
 		_ground_spindrift = GPUParticles3D.new()
 		_ground_spindrift.name = "WinterGroundSpindrift"
-		_ground_spindrift.amount = 34
-		_ground_spindrift.lifetime = 7.5
-		_ground_spindrift.preprocess = 6.0
+		_ground_spindrift.amount = 22
+		_ground_spindrift.lifetime = 5.4
+		_ground_spindrift.preprocess = 4.5
 		_ground_spindrift.local_coords = false
-		_ground_spindrift.visibility_aabb = AABB(Vector3(-46.0, -8.0, -46.0), Vector3(92.0, 22.0, 92.0))
+		_ground_spindrift.visibility_aabb = AABB(Vector3(-38.0, -4.0, -38.0), Vector3(76.0, 12.0, 76.0))
 
 		var sdpm: ParticleProcessMaterial = ParticleProcessMaterial.new()
 		sdpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		sdpm.emission_box_extents = Vector3(26.0, 0.8, 26.0)
-		sdpm.direction = Vector3(-0.85, 0.08, 0.32)
-		sdpm.spread = 18.0
-		sdpm.initial_velocity_min = 1.4
-		sdpm.initial_velocity_max = 2.8
-		sdpm.gravity = Vector3(-0.15, 0.02, 0.06)
-		sdpm.scale_min = 6.5
-		sdpm.scale_max = 12.5
+		sdpm.emission_box_extents = Vector3(18.0, 0.42, 18.0)
+		sdpm.direction = Vector3(-0.93, 0.03, 0.37)
+		sdpm.spread = 14.0
+		sdpm.initial_velocity_min = 1.6
+		sdpm.initial_velocity_max = 3.2
+		sdpm.gravity = Vector3(-0.26, -0.02, 0.10)
+		sdpm.scale_min = 1.0
+		sdpm.scale_max = 2.1
 		sdpm.color_ramp = sd_ramp
 		sdpm.anim_offset_min = 0.0
 		sdpm.anim_offset_max = 1.0
@@ -391,6 +428,55 @@ func _rebuild_vfx() -> void:
 		_ground_spindrift.visible = false
 		_ground_spindrift.emitting = false
 		add_child(_ground_spindrift)
+
+		# 3c. Rare Wind-Shaken Upper Bough Snow Dust Drifting Down Through Headlights/Lamps
+		_bough_dust_shader_mat = ShaderMaterial.new()
+		_bough_dust_shader_mat.shader = sh
+		_bough_dust_shader_mat.set_shader_parameter("billow_tex", billow_tex)
+		_bough_dust_shader_mat.set_shader_parameter("steam_color_core", Color("#bed3e6"))
+		_bough_dust_shader_mat.set_shader_parameter("steam_color_edge", Color("#566e85"))
+		_bough_dust_shader_mat.set_shader_parameter("ambient_floor_color", Color("#070d14"))
+		_bough_dust_shader_mat.set_shader_parameter("light_response", 1.55)
+		_bough_dust_shader_mat.set_shader_parameter("forward_scatter_strength", 0.90)
+		_bough_dust_shader_mat.set_shader_parameter("density_multiplier", 0.18)
+		_bough_dust_shader_mat.set_shader_parameter("max_alpha", 0.10)
+		_bough_dust_shader_mat.set_shader_parameter("near_fade_start", 3.8)
+		_bough_dust_shader_mat.set_shader_parameter("near_fade_end", 8.5)
+		_bough_dust_shader_mat.set_shader_parameter("tex_scale", 0.85)
+		_bough_dust_shader_mat.set_shader_parameter("erosion_strength", 0.94)
+
+		var bd_quad: QuadMesh = QuadMesh.new()
+		bd_quad.size = Vector2(0.55, 0.72)
+		bd_quad.material = _bough_dust_shader_mat
+
+		_bough_snow_dust = GPUParticles3D.new()
+		_bough_snow_dust.name = "TaigaBoughSnowDust"
+		_bough_snow_dust.amount = 14
+		_bough_snow_dust.lifetime = 4.8
+		_bough_snow_dust.preprocess = 3.8
+		_bough_snow_dust.local_coords = false
+		_bough_snow_dust.visibility_aabb = AABB(Vector3(-32.0, -14.0, -32.0), Vector3(64.0, 22.0, 64.0))
+
+		var bdpm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+		bdpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		bdpm.emission_box_extents = Vector3(18.0, 3.0, 18.0)
+		bdpm.direction = Vector3(-0.62, -0.45, 0.24)
+		bdpm.spread = 22.0
+		bdpm.initial_velocity_min = 0.65
+		bdpm.initial_velocity_max = 1.45
+		bdpm.gravity = Vector3(-0.42, -0.58, 0.16)
+		bdpm.turbulence_enabled = true
+		bdpm.turbulence_noise_strength = 0.75
+		bdpm.scale_min = 0.75
+		bdpm.scale_max = 1.55
+		bdpm.color_ramp = sd_ramp
+		bdpm.anim_offset_min = 0.0
+		bdpm.anim_offset_max = 1.0
+		_bough_snow_dust.process_material = bdpm
+		_bough_snow_dust.draw_pass_1 = bd_quad
+		_bough_snow_dust.visible = false
+		_bough_snow_dust.emitting = false
+		add_child(_bough_snow_dust)
 
 	# 4. 330kV Switchyard Intermittent Corona Arc Sparks
 	_spark_tex = _make_radial_dot_texture(24, Color(0.75, 0.92, 1.0, 1.0))

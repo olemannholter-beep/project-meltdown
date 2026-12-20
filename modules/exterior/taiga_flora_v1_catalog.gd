@@ -24,6 +24,10 @@ const SPECIES_GRANITE_BOULDER_A: String = "taiga_granite_boulder_a"
 const SPECIES_GRANITE_BOULDER_B: String = "taiga_granite_boulder_b"
 const SPECIES_CUT_STUMP_A: String = "taiga_cut_stump_a"
 const SPECIES_CUT_STUMP_B: String = "taiga_cut_stump_b"
+const SPECIES_PROP_SNOW_BOULDER: String = "prop_taiga_snow_boulder"
+const SPECIES_PROP_FALLEN_LOG: String = "prop_taiga_fallen_log"
+const SPECIES_PROP_WINTER_BRUSH: String = "prop_taiga_winter_brush"
+const SPECIES_PROP_SAPLING_CLUSTER: String = "prop_taiga_sapling_cluster"
 
 const MODEL_DIR: String = "res://assets/models/taiga_flora_v1"
 
@@ -46,6 +50,10 @@ const BIRCH_BARK_ARM_PATH: String = "res://assets/materials/polyhaven/japanese_s
 const GRANITE_DIFF_PATH: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_diff_2k.png"
 const GRANITE_NRM_PATH: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_nor_gl_2k.png"
 const GRANITE_ARM_PATH: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_arm_2k.png"
+
+const SNOW_DIFF_PATH: String = "res://assets/materials/polyhaven/snow_02/snow_02_diff_2k.png"
+const SNOW_NRM_PATH: String = "res://assets/materials/polyhaven/snow_02/snow_02_nor_gl_2k.png"
+const SNOW_ARM_PATH: String = "res://assets/materials/polyhaven/snow_02/snow_02_arm_2k.png"
 
 const SHADER_FOLIAGE_PATH: String = "res://modules/exterior/shaders/taiga_wind_foliage.gdshader"
 const SHADER_BARK_PATH: String = "res://modules/exterior/shaders/taiga_bark_height.gdshader"
@@ -88,6 +96,10 @@ static func get_all_species_ids() -> PackedStringArray:
 		SPECIES_GRANITE_BOULDER_B,
 		SPECIES_CUT_STUMP_A,
 		SPECIES_CUT_STUMP_B,
+		SPECIES_PROP_SNOW_BOULDER,
+		SPECIES_PROP_FALLEN_LOG,
+		SPECIES_PROP_WINTER_BRUSH,
+		SPECIES_PROP_SAPLING_CLUSTER,
 	])
 
 
@@ -123,6 +135,14 @@ static func get_species_spec(species_id: String) -> Dictionary:
 			return {"has_lod1": false, "has_lod2": false, "bark_key": "rock_granite", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 290.0, "lod1_end": 0.0, "lod2_end": 0.0}
 		SPECIES_CUT_STUMP_A, SPECIES_CUT_STUMP_B:
 			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_stump", "trunk_radius": 0.36, "trunk_height": 0.95, "lod0_end": 165.0, "lod1_end": 0.0, "lod2_end": 0.0}
+		SPECIES_PROP_SNOW_BOULDER:
+			return {"has_lod1": false, "has_lod2": false, "direct_glb": true, "bark_key": "rock_granite", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 78.0, "lod1_end": 0.0, "lod2_end": 0.0}
+		SPECIES_PROP_FALLEN_LOG:
+			return {"has_lod1": false, "has_lod2": false, "direct_glb": true, "bark_key": "bark_log", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 78.0, "lod1_end": 0.0, "lod2_end": 0.0}
+		SPECIES_PROP_WINTER_BRUSH:
+			return {"has_lod1": false, "has_lod2": false, "direct_glb": true, "bark_key": "bark_twig", "foliage_key": "foliage_brush", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 78.0, "lod1_end": 0.0, "lod2_end": 0.0}
+		SPECIES_PROP_SAPLING_CLUSTER:
+			return {"has_lod1": false, "has_lod2": false, "direct_glb": true, "bark_key": "bark_pine", "foliage_key": "foliage", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 78.0, "lod1_end": 0.0, "lod2_end": 0.0}
 	return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_pine", "trunk_radius": 0.20, "trunk_height": 8.0, "lod0_end": 180.0, "lod1_end": 0.0, "lod2_end": 0.0}
 
 
@@ -179,9 +199,20 @@ func _build_shared_materials() -> void:
 	m_fol.set_shader_parameter("wind_speed", 1.15)
 	m_fol.set_shader_parameter("trunk_sway_amp", 0.58)
 	m_fol.set_shader_parameter("branch_flutter_amp", 0.20)
-	m_fol.set_shader_parameter("backlight_strength", 0.56)
+	m_fol.set_shader_parameter("backlight_strength", 0.78)
+	m_fol.set_shader_parameter("frost_sparkle", 0.14)
 	m_fol.set_shader_parameter("snow_amount", _snow_amount)
 	_materials["foliage"] = m_fol
+
+	# 1b. Frosted winter brush / dead rust-brown sedge foliage synced to exact same wind phase with higher frequency/stiffness
+	var m_fol_br: ShaderMaterial = m_fol.duplicate() as ShaderMaterial
+	m_fol_br.set_shader_parameter("foliage_tint", Color(1.12, 0.92, 0.76, 1.0))
+	m_fol_br.set_shader_parameter("wind_speed", 1.15 * 1.45)
+	m_fol_br.set_shader_parameter("trunk_sway_amp", 0.24)
+	m_fol_br.set_shader_parameter("branch_flutter_amp", 0.27)
+	m_fol_br.set_shader_parameter("backlight_strength", 0.62)
+	m_fol_br.set_shader_parameter("frost_sparkle", 0.18)
+	_materials["foliage_brush"] = m_fol_br
 
 	# 2. Shared multi-species LOD2 impostor material (single 2048x2048 impostor atlas)
 	var m_imp: ShaderMaterial = ShaderMaterial.new()
@@ -197,7 +228,7 @@ func _build_shared_materials() -> void:
 	m_imp.set_shader_parameter("wind_speed", 1.15)
 	m_imp.set_shader_parameter("trunk_sway_amp", 0.58)
 	m_imp.set_shader_parameter("branch_flutter_amp", 0.045)
-	m_imp.set_shader_parameter("backlight_strength", 0.28)
+	m_imp.set_shader_parameter("backlight_strength", 0.38)
 	m_imp.set_shader_parameter("albedo_gain", 1.0)
 	m_imp.set_shader_parameter("snow_amount", _snow_amount)
 	_materials["impostor"] = m_imp
@@ -205,15 +236,19 @@ func _build_shared_materials() -> void:
 	# 3. Spruce / standard boreal pine bark
 	var m_pine: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
 	m_pine.set_shader_parameter("albedo_tint", Color(0.84, 0.80, 0.76, 1.0))
-	m_pine.set_shader_parameter("collar_height", 0.90)
-	m_pine.set_shader_parameter("collar_strength", 0.62)
+	m_pine.set_shader_parameter("collar_height", 1.15)
+	m_pine.set_shader_parameter("collar_strength", 0.66)
+	m_pine.set_shader_parameter("base_snow_collar_height", 0.74)
+	m_pine.set_shader_parameter("base_snow_collar_strength", 0.96)
 	_materials["bark_pine"] = m_pine
 
 	# 4. Scots Pine bark (dark fissured lower trunk -> flaky cinnamon/reddish upper crown above 5.0m)
 	var m_scots: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
 	m_scots.set_shader_parameter("albedo_tint", Color(0.82, 0.76, 0.70, 1.0))
-	m_scots.set_shader_parameter("collar_height", 0.95)
-	m_scots.set_shader_parameter("collar_strength", 0.60)
+	m_scots.set_shader_parameter("collar_height", 1.15)
+	m_scots.set_shader_parameter("collar_strength", 0.64)
+	m_scots.set_shader_parameter("base_snow_collar_height", 0.74)
+	m_scots.set_shader_parameter("base_snow_collar_strength", 0.96)
 	m_scots.set_shader_parameter("upper_bark_start_y", 5.0)
 	m_scots.set_shader_parameter("upper_bark_end_y", 9.2)
 	m_scots.set_shader_parameter("upper_bark_strength", 0.78)
@@ -223,9 +258,11 @@ func _build_shared_materials() -> void:
 	# 5. Winter Silver Birch bark (Poly Haven 2K japanese_sycamore pale peeling bark + dark base collar)
 	var m_birch: ShaderMaterial = _make_bark_mat(bark_sh, birch_diff, birch_nrm, birch_arm)
 	m_birch.set_shader_parameter("albedo_tint", Color(1.06, 1.05, 1.02, 1.0))
-	m_birch.set_shader_parameter("collar_height", 0.80)
-	m_birch.set_shader_parameter("collar_strength", 0.72)
+	m_birch.set_shader_parameter("collar_height", 1.15)
+	m_birch.set_shader_parameter("collar_strength", 0.76)
 	m_birch.set_shader_parameter("collar_tint", Color(0.10, 0.095, 0.09, 1.0))
+	m_birch.set_shader_parameter("base_snow_collar_height", 0.74)
+	m_birch.set_shader_parameter("base_snow_collar_strength", 0.96)
 	m_birch.set_shader_parameter("normal_strength", 1.10)
 	_materials["bark_birch"] = m_birch
 
@@ -234,11 +271,27 @@ func _build_shared_materials() -> void:
 	m_dead.set_shader_parameter("albedo_tint", Color(0.76, 0.76, 0.75, 1.0))
 	m_dead.set_shader_parameter("deadwood_bleach", 0.76)
 	m_dead.set_shader_parameter("deadwood_color", Color(0.42, 0.44, 0.47, 1.0))
-	m_dead.set_shader_parameter("collar_height", 0.75)
-	m_dead.set_shader_parameter("collar_strength", 0.55)
+	m_dead.set_shader_parameter("collar_height", 1.15)
+	m_dead.set_shader_parameter("collar_strength", 0.58)
+	m_dead.set_shader_parameter("base_snow_collar_height", 0.74)
+	m_dead.set_shader_parameter("base_snow_collar_strength", 0.96)
 	m_dead.set_shader_parameter("trunk_sway_amp", 0.32)
 	m_dead.set_shader_parameter("branch_flutter_amp", 0.08)
 	_materials["bark_deadwood"] = m_dead
+
+	# 6b. Understory winter brush woody twigs (higher stiffness/frequency, exact same wind_dir/gust phase!)
+	var m_twig: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
+	m_twig.set_shader_parameter("albedo_tint", Color(0.74, 0.62, 0.54, 1.0))
+	m_twig.set_shader_parameter("deadwood_bleach", 0.46)
+	m_twig.set_shader_parameter("deadwood_color", Color(0.38, 0.34, 0.31, 1.0))
+	m_twig.set_shader_parameter("collar_height", 0.32)
+	m_twig.set_shader_parameter("collar_strength", 0.48)
+	m_twig.set_shader_parameter("base_snow_collar_height", 0.24)
+	m_twig.set_shader_parameter("base_snow_collar_strength", 0.78)
+	m_twig.set_shader_parameter("wind_speed", 1.15 * 1.45)
+	m_twig.set_shader_parameter("trunk_sway_amp", 0.24)
+	m_twig.set_shader_parameter("branch_flutter_amp", 0.27)
+	_materials["bark_twig"] = m_twig
 
 	# 7. Fallen windthrow nurse log (static ground prop, zero wind sway)
 	var m_log: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
@@ -246,6 +299,8 @@ func _build_shared_materials() -> void:
 	m_log.set_shader_parameter("deadwood_bleach", 0.24)
 	m_log.set_shader_parameter("collar_height", 0.25)
 	m_log.set_shader_parameter("collar_strength", 0.48)
+	m_log.set_shader_parameter("base_snow_collar_height", 0.28)
+	m_log.set_shader_parameter("base_snow_collar_strength", 0.72)
 	m_log.set_shader_parameter("snow_slope_min", 0.45)
 	m_log.set_shader_parameter("snow_slope_max", 0.80)
 	m_log.set_shader_parameter("snow_low_boost", 0.45)
@@ -258,6 +313,8 @@ func _build_shared_materials() -> void:
 	m_stump.set_shader_parameter("albedo_tint", Color(0.86, 0.79, 0.70, 1.0))
 	m_stump.set_shader_parameter("collar_height", 0.45)
 	m_stump.set_shader_parameter("collar_strength", 0.58)
+	m_stump.set_shader_parameter("base_snow_collar_height", 0.36)
+	m_stump.set_shader_parameter("base_snow_collar_strength", 0.78)
 	m_stump.set_shader_parameter("snow_slope_min", 0.52)
 	m_stump.set_shader_parameter("snow_slope_max", 0.84)
 	m_stump.set_shader_parameter("snow_low_boost", 0.45)
@@ -274,12 +331,34 @@ func _build_shared_materials() -> void:
 	m_rock.set_shader_parameter("collar_height", 0.30)
 	m_rock.set_shader_parameter("collar_strength", 0.42)
 	m_rock.set_shader_parameter("collar_tint", Color(0.10, 0.115, 0.13, 1.0))
+	m_rock.set_shader_parameter("base_snow_collar_height", 0.28)
+	m_rock.set_shader_parameter("base_snow_collar_strength", 0.72)
 	m_rock.set_shader_parameter("snow_slope_min", 0.50)
 	m_rock.set_shader_parameter("snow_slope_max", 0.82)
 	m_rock.set_shader_parameter("snow_low_boost", 0.42)
 	m_rock.set_shader_parameter("trunk_sway_amp", 0.0)
 	m_rock.set_shader_parameter("branch_flutter_amp", 0.0)
 	_materials["rock_granite"] = m_rock
+
+	# 10. Sculpted snow cap / snow drift cradle material for boulders & fallen logs (Poly Haven 2K snow_02, static)
+	var snow_diff: Texture2D = load(SNOW_DIFF_PATH) as Texture2D
+	var snow_nrm: Texture2D = load(SNOW_NRM_PATH) as Texture2D
+	var snow_arm: Texture2D = load(SNOW_ARM_PATH) as Texture2D
+	var m_snow: ShaderMaterial = _make_bark_mat(bark_sh, snow_diff, snow_nrm, snow_arm)
+	m_snow.set_shader_parameter("albedo_tint", Color(0.84, 0.90, 0.96, 1.0))
+	m_snow.set_shader_parameter("normal_strength", 0.78)
+	m_snow.set_shader_parameter("collar_height", 0.0)
+	m_snow.set_shader_parameter("collar_strength", 0.0)
+	m_snow.set_shader_parameter("base_snow_collar_height", 1.2)
+	m_snow.set_shader_parameter("base_snow_collar_strength", 0.95)
+	m_snow.set_shader_parameter("base_ao_strength", 0.12)
+	m_snow.set_shader_parameter("snow_slope_min", 0.0)
+	m_snow.set_shader_parameter("snow_slope_max", 0.10)
+	m_snow.set_shader_parameter("snow_low_boost", 0.50)
+	m_snow.set_shader_parameter("snow_dust_color", Color(0.79, 0.85, 0.93, 1.0))
+	m_snow.set_shader_parameter("trunk_sway_amp", 0.0)
+	m_snow.set_shader_parameter("branch_flutter_amp", 0.0)
+	_materials["snow_cap"] = m_snow
 
 
 func _make_bark_mat(sh: Shader, diff: Texture2D, nrm: Texture2D, arm: Texture2D) -> ShaderMaterial:
@@ -317,13 +396,13 @@ func set_wind_state(wind_dir: Vector2, gust_strength: float) -> void:
 	var wd_norm: Vector2 = wind_dir.normalized() if wind_dir.length_squared() > 0.0001 else Vector2(-0.93, 0.37).normalized()
 	for key: Variant in _materials.keys():
 		var kstr: String = str(key)
-		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite":
+		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite" or kstr == "snow_cap":
 			continue
 		var mat: ShaderMaterial = _materials[key] as ShaderMaterial
 		if mat == null:
 			continue
 		mat.set_shader_parameter("wind_dir", wd_norm)
-		var g_val: float = gust_strength * (0.55 if kstr == "bark_deadwood" else 1.0)
+		var g_val: float = gust_strength * (0.55 if kstr == "bark_deadwood" else (0.90 if (kstr == "bark_twig" or kstr == "foliage_brush") else 1.0))
 		mat.set_shader_parameter("wind_gust_strength", g_val)
 
 
@@ -331,19 +410,25 @@ func set_wind_params(wind_speed: float, trunk_sway_amp: float, branch_flutter_am
 	ensure_initialized()
 	for key: Variant in _materials.keys():
 		var kstr: String = str(key)
-		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite":
+		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite" or kstr == "snow_cap":
 			continue
 		var mat: ShaderMaterial = _materials[key] as ShaderMaterial
 		if mat == null:
 			continue
-		mat.set_shader_parameter("wind_speed", wind_speed)
-		if kstr == "bark_deadwood":
+		if kstr == "bark_twig" or kstr == "foliage_brush":
+			mat.set_shader_parameter("wind_speed", wind_speed * 1.45)
+			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp * 0.42)
+			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 1.35)
+		elif kstr == "bark_deadwood":
+			mat.set_shader_parameter("wind_speed", wind_speed)
 			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp * 0.55)
 			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 0.40)
 		elif kstr == "impostor":
+			mat.set_shader_parameter("wind_speed", wind_speed)
 			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp)
 			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 0.22)
 		else:
+			mat.set_shader_parameter("wind_speed", wind_speed)
 			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp)
 			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp)
 
@@ -355,7 +440,7 @@ func set_brush_contact_state(
 	dir_rad_1: Vector4
 ) -> void:
 	ensure_initialized()
-	for kstr: String in ["foliage", "bark_pine", "bark_deadwood"]:
+	for kstr: String in ["foliage", "foliage_brush", "bark_pine", "bark_deadwood", "bark_twig"]:
 		var mat: ShaderMaterial = _materials.get(kstr, null) as ShaderMaterial
 		if mat == null:
 			continue
@@ -377,7 +462,7 @@ func get_lod_pack(species_id: String, lod_level: int) -> CachedLODPack:
 	if lod_level == 2 and not bool(spec["has_lod2"]):
 		return null
 
-	var glb_path: String = "%s/%s_lod%d.glb" % [MODEL_DIR, species_id, lod_level]
+	var glb_path: String = ("%s/%s.glb" % [MODEL_DIR, species_id]) if bool(spec.get("direct_glb", false)) else ("%s/%s_lod%d.glb" % [MODEL_DIR, species_id, lod_level])
 	var packed: PackedScene = load(glb_path) as PackedScene
 	if packed == null:
 		push_error("[TaigaFloraV1Catalog] Missing GLB asset: %s" % glb_path)
@@ -385,7 +470,10 @@ func get_lod_pack(species_id: String, lod_level: int) -> CachedLODPack:
 
 	var pack: CachedLODPack = CachedLODPack.new()
 	var bark_mat: ShaderMaterial = _materials[str(spec["bark_key"])] as ShaderMaterial
-	var fol_mat: ShaderMaterial = _materials["foliage"] as ShaderMaterial
+	var fol_key: String = str(spec.get("foliage_key", "foliage"))
+	var fol_mat: ShaderMaterial = _materials.get(fol_key, _materials["foliage"]) as ShaderMaterial
+	var snow_mat: ShaderMaterial = _materials.get("snow_cap", bark_mat) as ShaderMaterial
+	var twig_mat: ShaderMaterial = _materials.get("bark_twig", bark_mat) as ShaderMaterial
 	var imp_mat: ShaderMaterial = _materials["impostor"] as ShaderMaterial
 
 	var temp_root: Node = packed.instantiate()
@@ -404,7 +492,9 @@ func get_lod_pack(species_id: String, lod_level: int) -> CachedLODPack:
 			var lower_name: String = mi.name.to_lower()
 			var is_imp: bool = (lod_level == 2) or lower_name.contains("impostor")
 			var is_fol: bool = (not is_imp) and lower_name.contains("foliage")
-			var target_mat: ShaderMaterial = imp_mat if is_imp else (fol_mat if is_fol else bark_mat)
+			var is_snow: bool = (not is_imp) and (lower_name.contains("snowcap") or lower_name.contains("snowdrift"))
+			var is_twig: bool = (not is_imp) and (not is_fol) and lower_name.contains("twig")
+			var target_mat: ShaderMaterial = imp_mat if is_imp else (fol_mat if is_fol else (snow_mat if is_snow else (twig_mat if is_twig else bark_mat)))
 
 			var extracted: ArrayMesh = ArrayMesh.new()
 			for surf_i: int in range(mi.mesh.get_surface_count()):
@@ -499,7 +589,7 @@ func spawn_chunked_forest(
 		var is_near: bool = bool(entry.get("near_road", false))
 		var spec: Dictionary = get_species_spec(species_id)
 
-		# LOD0 & LOD1 share exact same chunk grid & origin: 64m for hero canopy + 4m saplings, 128m for ground/understory
+		# LOD0 & LOD1 share exact same chunk grid & origin: 64m for hero canopy + saplings, 128m for ground/understory (low DC!)
 		var is_canopy: bool = bool(spec["has_lod2"])
 		var use_fine_chunk: bool = bool(spec["has_lod1"])
 		var c0_size: float = CHUNK_SIZE_M if use_fine_chunk else macro_chunk_m
@@ -579,7 +669,7 @@ func spawn_chunked_forest(
 
 		var pack0: CachedLODPack = get_lod_pack(species_id, 0)
 		if pack0 != null:
-			var lod0_margin: float = 36.0 if has_lod1 else 45.0
+			var lod0_margin: float = 36.0 if has_lod1 else (16.0 if lod0_end <= 80.0 else 45.0)
 			if not near_xforms.is_empty() and pack0.bark_mesh != null:
 				_add_chunk_mm(
 					chunk_node, "%s_LOD0_NearBark" % species_id, pack0.bark_mesh,

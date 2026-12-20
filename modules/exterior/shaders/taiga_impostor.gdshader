@@ -24,8 +24,9 @@ uniform float branch_flutter_amp : hint_range(0.0, 0.60) = 0.045;
 
 #include "res://modules/exterior/shaders/taiga_wind_common.gdshaderinc"
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.05;
-uniform float backlight_strength : hint_range(0.0, 1.5) = 0.28;
-uniform vec3 backlight_tint : source_color = vec3(0.26, 0.40, 0.24);
+uniform float backlight_strength : hint_range(0.0, 1.5) = 0.38;
+uniform vec3 backlight_tint : source_color = vec3(0.28, 0.44, 0.42);
+uniform vec3 backlight_moon_tint : source_color = vec3(0.32, 0.48, 0.68);
 uniform float snow_amount : hint_range(0.0, 1.0) = 0.65;
 uniform vec3 snow_color : source_color = vec3(0.76, 0.82, 0.90);
 uniform float albedo_gain : hint_range(0.4, 1.5) = 1.0;
@@ -92,5 +93,5 @@ void fragment() {
 	ROUGHNESS = clamp(mix(arm.g, 0.80, snow_mask), 0.68, 0.96);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.18, 0.26, snow_mask);
-	BACKLIGHT = backlight_tint * (arm.b * backlight_strength * (1.0 - snow_mask * 0.75));
+	BACKLIGHT = mix(backlight_tint, backlight_moon_tint, 0.45) * (max(arm.b, 0.14) * backlight_strength * (1.0 - snow_mask * 0.50));
 }

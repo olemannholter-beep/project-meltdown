@@ -13,8 +13,13 @@ uniform float alpha_scissor : hint_range(0.1, 0.85) = 0.40;
 uniform float wind_speed : hint_range(0.0, 4.0) = 1.15;
 uniform float wind_strength : hint_range(0.0, 0.35) = 0.085;
 uniform float frost_boost : hint_range(0.0, 1.5) = 1.0;
+uniform float snow_amount : hint_range(0.0, 1.0) = 0.65;
+uniform vec3 snow_color : source_color = vec3(0.76, 0.82, 0.90);
+uniform float backlight_strength : hint_range(0.0, 1.5) = 0.68;
+uniform vec3 backlight_moon_tint : source_color = vec3(0.30, 0.48, 0.68);
 
 varying float v_tree_seed;
+varying float v_world_up;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -32,6 +37,7 @@ void vertex() {
 	float gust = sin(phase) * 0.65 + cos(phase * 1.73 + v_tree_seed * 6.28) * 0.35;
 	VERTEX.x += gust * wind_strength * tip_w;
 	VERTEX.y += cos(phase * 1.15) * (wind_strength * 0.35) * tip_w;
+	v_world_up = clamp(normalize(transpose(inverse(mat3(MODEL_MATRIX))) * NORMAL).y, -1.0, 1.0);
 }
 
 void fragment() {
@@ -43,10 +49,12 @@ void fragment() {
 	vec3 cold_spruce = tex_col.rgb * vec3(0.92, 1.05, 1.12);
 	vec3 col = mix(warm_pine, cold_spruce, v_tree_seed);
 
-	// Slight tip frost enhancement on upper/outer needles based on per-tree variation
+	// Upward-normal snow dusting (normal.y > 0.35) + slight tip frost variation
 	float tip_frost = smoothstep(0.55, 0.92, arm.r) * (0.25 + 0.75 * v_tree_seed) * frost_boost;
-	col = mix(col, max(col, vec3(0.46, 0.54, 0.64)), tip_frost * 0.14);
+	col = mix(col, max(col, vec3(0.46, 0.54, 0.64)), tip_frost * 0.16);
 	col *= 1.08;
+	float up_snow = smoothstep(0.35, 0.78, v_world_up) * (FRONT_FACING ? 1.0 : 0.12) * snow_amount;
+	col = mix(col, snow_color, clamp(up_snow * 0.82, 0.0, 0.85));
 
 	ALBEDO = col;
 	ALPHA = tex_col.a;
@@ -55,7 +63,8 @@ void fragment() {
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.15;
 	AO = arm.r;
-	ROUGHNESS = clamp(arm.g, 0.45, 0.95);
+	ROUGHNESS = clamp(mix(arm.g, 0.76, up_snow * 0.65), 0.45, 0.95);
 	METALLIC = 0.0;
-	SPECULAR = 0.36;
+	SPECULAR = 0.38;
+	BACKLIGHT = mix(vec3(0.26, 0.42, 0.24), backlight_moon_tint, 0.52) * (max(arm.b, 0.18) * backlight_strength * (1.0 - up_snow * 0.45));
 }

@@ -73,17 +73,17 @@ void sky() {
 	vec2 hdir = normalize(dir.xz + vec2(0.00001, 0.0));
 	vec2 east_plant = normalize(vec2(1.0, -0.10));
 	float east_dot = clamp(dot(hdir, east_plant), 0.0, 1.0);
-	float east_wide = pow(east_dot, 2.2);
+	float east_wide = pow(east_dot, 3.8);
 	float east_core = pow(east_dot, 6.2);
 
 	float hor_low = exp(-abs(up - 0.028) * 9.5);
 	float hor_dome = exp(-max(up, 0.0) * 3.6) * smoothstep(-0.04, 0.04, up);
 	vec3 plant_glow = mix(sodium_glow_color, alert_glow_color, clamp(alert_tint, 0.0, 1.0));
 
-	// Subtle ambient distant town glow around full horizon + dominant +X RBMK sodium dome & lit cloud undersides
-	col += plant_glow * hor_low * 0.08;
-	col += plant_glow * hor_low * (east_wide * 0.44 + east_core * 0.56);
-	col += plant_glow * hor_dome * (east_wide * 0.24 + east_core * 0.34) * (0.50 + 0.78 * cloud_cover);
+	// Subtle ambient distant town glow around full horizon + tight focused +X RBMK horizon dome
+	col += plant_glow * hor_low * 0.02;
+	col += plant_glow * hor_low * (east_wide * 0.28 + east_core * 0.52);
+	col += plant_glow * hor_dome * (east_wide * 0.18 + east_core * 0.30) * (0.50 + 0.72 * cloud_cover);
 
 	// Pale winter moon disc & misty ice halo aligned to ExteriorMoonlightSun (LIGHT0)
 	if (LIGHT0_ENABLED) {

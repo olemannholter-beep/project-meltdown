@@ -40,7 +40,7 @@ from cad_forge_lib import (
 OUT_SPEED_GLB = SCRIPT_DIR / "soviet_speed_limit_sign_cad.glb"
 OUT_HIGHWAY_GLB = SCRIPT_DIR / "soviet_highway_direction_sign_cad.glb"
 CLAY_QC_PNG = Path(
-    r"C:\Users\olema\.gemini\antigravity\brain\dc2333a2-d86e-4d13-84f9-5083b5d3bf63\soviet_road_signs_clay_qc.png"
+    r"C:\Users\olema\.gemini\antigravity\brain\ed5caeb1-19f2-4e2f-b0b2-b8efe61208ac\soviet_road_signs_v2_clay_qc.png"
 )
 
 
@@ -237,39 +237,39 @@ class SignForge:
         m_face = self.make_mat("mat_sign_face", (0.86, 0.82, 0.72, 1.0), 0.08, 0.36)
         m_snow = self.make_mat("mat_sign_snow", (0.88, 0.91, 0.96, 1.0), 0.0, 0.86)
 
-        self.add_grounded_post("SpeedPost", 0.0, 0.0, 2.68, m_conc, m_steel, m_iron)
+        self.add_grounded_post("SpeedPost", 0.0, 0.0, 2.74, m_conc, m_steel, m_iron)
 
-        cz = 2.24
+        cz = 2.28
         # Rear vertical stiffening channel + 2 U-bolt saddle clamps
-        self.add_box("RearStiffenerChannel", (0.12, 0.026, 0.64), (0.0, -0.044, cz), m_steel, bevel=0.002, inset_support=True)
-        for idx, uz in enumerate((cz - 0.22, cz + 0.22)):
+        self.add_box("RearStiffenerChannel", (0.12, 0.026, 0.68), (0.0, -0.044, cz), m_steel, bevel=0.002, inset_support=True)
+        for idx, uz in enumerate((cz - 0.24, cz + 0.24)):
             self.add_ubolt_clamp(f"SpeedClamp_{idx}", 0.0, 0.0, uz, 0.040, m_iron)
 
-        # 48-seg stamped circular backing pan + raised rolled red GOST 3.24 outer ring + recessed cream face
+        # 48-seg stamped circular backing pan (R=0.45m) + rolled red GOST 3.24 outer ring + cream face
         disk_rot = (math.radians(90.0), 0.0, 0.0)
         self.part_count += 1
         add_lathe_profile(
             "SignBackingPan",
-            profile_rz=[(0.0, 0.0), (0.425, 0.0), (0.432, 0.014), (0.415, 0.020), (0.0, 0.020)],
+            profile_rz=[(0.0, 0.0), (0.450, 0.0), (0.458, 0.014), (0.440, 0.020), (0.0, 0.020)],
             segs=48, loc=(0.0, -0.056, cz), rot=disk_rot, mat=m_steel, parent=self.root, bevel_width=0.001,
         )
         self.part_count += 1
         add_lathe_profile(
             "SignRedBorderRing",
             profile_rz=[
-                (0.328, 0.010), (0.426, 0.010), (0.430, 0.022),
-                (0.418, 0.030), (0.334, 0.030), (0.328, 0.022),
+                (0.348, 0.010), (0.450, 0.010), (0.455, 0.022),
+                (0.442, 0.030), (0.354, 0.030), (0.348, 0.022),
             ],
             segs=48, loc=(0.0, -0.056, cz), rot=disk_rot, mat=m_red, parent=self.root, close_profile=True, bevel_width=0.001,
         )
         self.part_count += 1
         add_lathe_profile(
             "SignCreamFace",
-            profile_rz=[(0.0, 0.016), (0.332, 0.016), (0.332, 0.024), (0.0, 0.024)],
+            profile_rz=[(0.0, 0.016), (0.352, 0.016), (0.352, 0.024), (0.0, 0.024)],
             segs=48, loc=(0.0, -0.056, cz), rot=disk_rot, mat=m_face, parent=self.root,
         )
         # 4 rear mounting rivets anchoring stiffening channel to pan
-        for idx, (rx, rz) in enumerate(((-0.04, -0.24), (0.04, -0.24), (-0.04, 0.24), (0.04, 0.24))):
+        for idx, (rx, rz) in enumerate(((-0.04, -0.25), (0.04, -0.25), (-0.04, 0.25), (0.04, 0.25))):
             self.part_count += 1
             add_captive_slotted_screw(
                 f"PanRivet_{idx}", diameter=0.012,
@@ -277,74 +277,76 @@ class SignForge:
             )
 
         # Snow cap along upper rim of circular sign
-        self.add_snow_arc("SpeedSignSnowCap", 0.425, 0.052, (0.0, -0.068, cz), m_snow)
+        self.add_snow_arc("SpeedSignSnowCap", 0.450, 0.052, (0.0, -0.068, cz), m_snow)
         return self.part_count
 
     def build_highway_direction_sign(self) -> int:
         m_conc = self.make_mat("mat_sign_concrete", (0.28, 0.29, 0.28, 1.0), 0.02, 0.90)
         m_steel = self.make_mat("mat_sign_post_steel", (0.24, 0.26, 0.25, 1.0), 0.65, 0.56)
         m_iron = self.make_mat("mat_sign_iron", (0.12, 0.13, 0.13, 1.0), 0.85, 0.45)
-        m_blue = self.make_mat("mat_sign_blue_enamel", (0.09, 0.22, 0.40, 1.0), 0.22, 0.44)
-        m_trim = self.make_mat("mat_sign_trim", (0.85, 0.82, 0.74, 1.0), 0.12, 0.40)
+        m_blue = self.make_mat("mat_sign_blue_enamel", (0.04, 0.14, 0.34, 1.0), 0.06, 0.64)
+        m_trim = self.make_mat("mat_sign_trim", (0.88, 0.86, 0.80, 1.0), 0.08, 0.40)
         m_snow = self.make_mat("mat_sign_snow", (0.88, 0.91, 0.96, 1.0), 0.0, 0.86)
         m_bulb = self.make_mat(
-            "mat_sign_lamp_bulb", (1.0, 0.84, 0.54, 1.0), 0.0, 0.18,
-            emission=(1.0, 0.72, 0.32, 1.0), emission_strength=4.5,
+            "mat_sign_lamp_bulb", (1.0, 0.86, 0.58, 1.0), 0.0, 0.18,
+            emission=(1.0, 0.78, 0.40, 1.0), emission_strength=2.4,
         )
 
-        post_xs = (-0.88, 0.88)
+        post_xs = (-1.12, 1.12)
         for idx, px in enumerate(post_xs):
-            self.add_grounded_post(f"HwyPost_{idx}", px, 0.0, 2.90, m_conc, m_steel, m_iron)
+            self.add_grounded_post(f"HwyPost_{idx}", px, 0.0, 3.32, m_conc, m_steel, m_iron)
             # Rear diagonal brace strut anchored into concrete kicker block behind each post
             self.part_count += 1
             add_lathe_profile(
                 f"RearKicker_{idx}",
-                profile_rz=[(0.0, -0.10), (0.12, -0.10), (0.10, 0.10), (0.0, 0.10)],
-                segs=20, loc=(px, 0.65, 0.0), mat=m_conc, parent=self.root,
+                profile_rz=[(0.0, -0.10), (0.13, -0.10), (0.11, 0.10), (0.0, 0.10)],
+                segs=20, loc=(px, 0.72, 0.0), mat=m_conc, parent=self.root,
             )
-            self.add_tube(f"RearBrace_{idx}", (px, 0.65, 0.08), (px, 0.02, 1.80), 0.024, m_steel, segs=16)
+            self.add_tube(f"RearBrace_{idx}", (px, 0.72, 0.08), (px, 0.02, 2.02), 0.026, m_steel, segs=16)
 
         # Dual horizontal rear angle-iron crossbars + 4 U-bolt clamps
-        cz = 2.24
-        for ci, c_z in enumerate((cz - 0.36, cz + 0.36)):
-            self.add_box(f"RearCrossbar_{ci}", (2.22, 0.042, 0.048), (0.0, -0.056, c_z), m_steel, bevel=0.002, inset_support=True)
+        cz = 2.48
+        for ci, c_z in enumerate((cz - 0.46, cz + 0.46)):
+            self.add_box(f"RearCrossbar_{ci}", (3.04, 0.044, 0.052), (0.0, -0.056, c_z), m_steel, bevel=0.002, inset_support=True)
             for px in post_xs:
                 self.add_ubolt_clamp(f"HwyClamp_{ci}_{px:.2f}", px, 0.0, c_z, 0.040, m_iron)
 
-        # Stamped 2.38 x 1.14 m highway signboard: backing plate + recessed blue enamel + 4-piece rolled white trim border
-        bw, bh = 2.38, 1.14
+        # Stamped 3.20 x 1.56 m highway signboard: backing plate + recessed deep navy enamel + crisp white trim border + divider bar
+        bw, bh = 3.20, 1.56
         fy = -0.072
-        self.add_box("HwySignBacking", (bw, 0.024, bh), (0.0, fy + 0.008, cz), m_steel, bevel=0.003, inset_support=True)
-        self.add_box("HwySignBluePanel", (bw - 0.07, 0.014, bh - 0.07), (0.0, fy - 0.005, cz), m_blue, bevel=0.002, inset_support=True)
-        # Rolled white outer trim frame (4 miter-beveled strips)
-        self.add_box("TrimTop", (bw + 0.016, 0.022, 0.042), (0.0, fy - 0.010, cz + bh * 0.5 - 0.016), m_trim, bevel=0.003)
-        self.add_box("TrimBot", (bw + 0.016, 0.022, 0.042), (0.0, fy - 0.010, cz - bh * 0.5 + 0.016), m_trim, bevel=0.003)
-        self.add_box("TrimL", (0.042, 0.022, bh - 0.03), (-bw * 0.5 + 0.016, fy - 0.010, cz), m_trim, bevel=0.003)
-        self.add_box("TrimR", (0.042, 0.022, bh - 0.03), (bw * 0.5 - 0.016, fy - 0.010, cz), m_trim, bevel=0.003)
+        self.add_box("HwySignBacking", (bw, 0.026, bh), (0.0, fy + 0.009, cz), m_steel, bevel=0.003, inset_support=True)
+        self.add_box("HwySignBluePanel", (bw - 0.09, 0.014, bh - 0.09), (0.0, fy - 0.005, cz), m_blue, bevel=0.002, inset_support=True)
+        # Rolled white outer trim frame (4 miter-beveled strips, 0.056m crisp width)
+        self.add_box("TrimTop", (bw + 0.020, 0.022, 0.056), (0.0, fy - 0.011, cz + bh * 0.5 - 0.020), m_trim, bevel=0.003)
+        self.add_box("TrimBot", (bw + 0.020, 0.022, 0.056), (0.0, fy - 0.011, cz - bh * 0.5 + 0.020), m_trim, bevel=0.003)
+        self.add_box("TrimL", (0.056, 0.022, bh - 0.036), (-bw * 0.5 + 0.020, fy - 0.011, cz), m_trim, bevel=0.003)
+        self.add_box("TrimR", (0.056, 0.022, bh - 0.036), (bw * 0.5 - 0.020, fy - 0.011, cz), m_trim, bevel=0.003)
+        # Flush horizontal white GOST divider bar separating Primary Row 1 from Secondary Row 2 (z = cz - 0.12)
+        self.add_box("TrimDivider", (2.88, 0.008, 0.032), (0.0, fy - 0.012, cz - 0.12), m_trim, bevel=0.0015)
 
-        # 12 Perimeter domed screws fastening signboard frame to crossbars
-        for ri, rx in enumerate((-1.08, -0.54, 0.0, 0.54, 1.08)):
-            for rz in (cz - 0.46, cz + 0.46):
+        # 14 Perimeter domed screws fastening signboard frame to crossbars
+        for ri, rx in enumerate((-1.46, -0.98, -0.49, 0.0, 0.49, 0.98, 1.46)):
+            for rz in (cz - 0.64, cz + 0.64):
                 self.part_count += 1
                 add_captive_slotted_screw(
-                    f"FrameScrew_{ri}_{rz:.2f}", diameter=0.014,
-                    loc=(rx, fy - 0.015, rz), rot=(math.radians(90.0), 0.0, 0.0), mat=m_iron, parent=self.root,
+                    f"FrameScrew_{ri}_{rz:.2f}", diameter=0.015,
+                    loc=(rx, fy - 0.016, rz), rot=(math.radians(90.0), 0.0, 0.0), mat=m_iron, parent=self.root,
                 )
 
         # Drifted snow ridge along top edge of signboard
         bm_s = bmesh.new()
-        nx = 18
+        nx = 22
         ny = 5
         top_g, bot_g = [], []
         for iy in range(ny + 1):
             v = iy / float(ny)
-            yl = fy - 0.010 + (v - 0.5) * 0.065
+            yl = fy - 0.010 + (v - 0.5) * 0.072
             rt, rb = [], []
             for ix in range(nx + 1):
                 u = ix / float(nx)
                 xl = (u - 0.5) * (bw - 0.04)
                 taper = math.sin(u * math.pi) ** 0.45
-                th = (0.048 + 0.018 * math.sin(u * 11.0)) * taper * (0.4 + 0.6 * math.sin(v * math.pi))
+                th = (0.052 + 0.018 * math.sin(u * 11.0)) * taper * (0.4 + 0.6 * math.sin(v * math.pi))
                 zb = cz + bh * 0.5 + 0.004
                 rb.append(bm_s.verts.new(Vector((xl, yl, zb))))
                 rt.append(bm_s.verts.new(Vector((xl, yl, zb + th))))
@@ -362,28 +364,29 @@ class SignForge:
             bm_s.faces.new((top_g[iy][nx], top_g[iy + 1][nx], bot_g[iy + 1][nx], bot_g[iy][nx]))
         self._finalize("HwySignSnowRidge", bm_s, m_snow, bevel_width=0.0, uv_scale=2.5)
 
-        # Hooded Gooseneck Overhead Sign Lamp w/ Cable Gland + Parabolic Shade + Emissive Bulb
+        # Dual Hooded Gooseneck Overhead Sign Lamps (even illumination, zero single-center hotspot!)
         lamp_z = cz + bh * 0.5 + 0.02
-        self.part_count += 2
-        add_cable_gland("SignLampGland", cable_radius=0.012, loc=(0.0, fy + 0.03, lamp_z - 0.14), rot=(0.0, 0.0, 0.0), mat=m_iron, parent=self.root)
-        self.add_tube("LampArmVert", (0.0, fy + 0.03, lamp_z - 0.12), (0.0, fy + 0.03, lamp_z + 0.34), 0.014, m_steel, segs=16)
-        self.add_tube("LampArmHoriz", (0.0, fy + 0.03, lamp_z + 0.34), (0.0, fy - 0.44, lamp_z + 0.34), 0.014, m_steel, segs=16)
-        shade_rot = (math.radians(-22.0), 0.0, 0.0)
-        self.part_count += 1
-        add_lathe_profile(
-            "SignLampShade",
-            profile_rz=[
-                (0.0, 0.12), (0.035, 0.115), (0.065, 0.08), (0.125, 0.0),
-                (0.132, -0.012), (0.118, -0.012), (0.058, 0.075), (0.0, 0.108),
-            ],
-            segs=36, loc=(0.0, fy - 0.44, lamp_z + 0.28), rot=shade_rot, mat=m_steel, parent=self.root, close_profile=True,
-        )
-        self.part_count += 1
-        add_lathe_profile(
-            "SignLampBulb",
-            profile_rz=[(0.0, -0.045), (0.032, -0.025), (0.034, 0.020), (0.018, 0.055), (0.0, 0.062)],
-            segs=24, loc=(0.0, fy - 0.44, lamp_z + 0.29), rot=shade_rot, mat=m_bulb, parent=self.root,
-        )
+        shade_rot = (math.radians(-24.0), 0.0, 0.0)
+        for li, lx in enumerate((-0.82, 0.82)):
+            self.part_count += 2
+            add_cable_gland(f"SignLampGland_{li}", cable_radius=0.012, loc=(lx, fy + 0.03, lamp_z - 0.14), rot=(0.0, 0.0, 0.0), mat=m_iron, parent=self.root)
+            self.add_tube(f"LampArmVert_{li}", (lx, fy + 0.03, lamp_z - 0.12), (lx, fy + 0.03, lamp_z + 0.34), 0.014, m_steel, segs=16)
+            self.add_tube(f"LampArmHoriz_{li}", (lx, fy + 0.03, lamp_z + 0.34), (lx, fy - 0.50, lamp_z + 0.34), 0.014, m_steel, segs=16)
+            self.part_count += 1
+            add_lathe_profile(
+                f"SignLampShade_{li}",
+                profile_rz=[
+                    (0.0, 0.12), (0.035, 0.115), (0.065, 0.08), (0.125, 0.0),
+                    (0.132, -0.012), (0.118, -0.012), (0.058, 0.075), (0.0, 0.108),
+                ],
+                segs=36, loc=(lx, fy - 0.50, lamp_z + 0.28), rot=shade_rot, mat=m_steel, parent=self.root, close_profile=True,
+            )
+            self.part_count += 1
+            add_lathe_profile(
+                f"SignLampBulb_{li}",
+                profile_rz=[(0.0, -0.045), (0.032, -0.025), (0.034, 0.020), (0.018, 0.055), (0.0, 0.062)],
+                segs=24, loc=(lx, fy - 0.50, lamp_z + 0.29), rot=shade_rot, mat=m_bulb, parent=self.root,
+            )
         return self.part_count
 
 

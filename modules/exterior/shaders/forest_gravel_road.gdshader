@@ -21,9 +21,16 @@ uniform vec4 mud_rut_tint : source_color = vec4(0.175, 0.172, 0.168, 1.0);
 uniform vec4 snow_tint : source_color = vec4(0.72, 0.79, 0.87, 1.0);
 uniform float normal_strength : hint_range(0.1, 1.8) = 1.08;
 uniform float puddle_wetness : hint_range(0.0, 1.0) = 0.72;
+uniform float sparkle_strength : hint_range(0.0, 0.8) = 0.36;
 uniform float pad_mode : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(234.34, 435.345));
+	p += dot(p, p + 34.23);
+	return fract(p.x * p.y);
+}
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -102,16 +109,35 @@ void fragment() {
 	final_albedo = mix(final_albedo, kpp_asphalt, kpp_t * 0.84);
 
 	float rough_gravel = clamp(mix(0.70, 0.92, arm.g), 0.64, 0.95);
-	float rough_rut = mix(rough_gravel, 0.24, clamp(rut_mask * 0.55 + ice_glaze * 0.35, 0.0, 0.82));
+	float rough_rut = mix(rough_gravel, 0.22, clamp(rut_mask * 0.58 + ice_glaze * 0.38, 0.0, 0.84));
 	float rough_wet = mix(rough_rut, 0.11, puddle_mask);
 	float final_roughness = mix(rough_wet, clamp(sn_arm.g, 0.56, 0.88), snow_mask);
+
+	// Distance-faded icy crystalline sparkle on snow crown & shoulder berms under headlights
+	float view_dist = length(VERTEX);
+	float spark_dist = 1.0 - smoothstep(10.0, 52.0, view_dist);
+	vec2 sp_cell = floor(v_world_pos.xz * 28.0);
+	float sr1 = hash21(sp_cell);
+	float sr2 = hash21(sp_cell + vec2(19.7, 7.3));
+	float sr3 = hash21(sp_cell + vec2(-11.3, 29.1));
+	vec3 crystal_n = normalize(vec3((sr1 - 0.5) * 1.15, 0.85 + 0.30 * sr2, (sr3 - 0.5) * 1.15));
+	vec3 v_world_dir = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	float c_align = pow(clamp(dot(crystal_n, normalize(v_world_dir + vec3(0.0, 0.45, 0.0))), 0.0, 1.0), 34.0);
+	float spark = c_align * step(0.85, sr2) * spark_dist * snow_mask * sparkle_strength;
+
+	// Subtle compacted tire-rut sidewall relief catching low headlight angles
+	float rut_lip_l = (UV.x - (0.355 + rut_wiggle)) * exp(-pow((UV.x - (0.355 + rut_wiggle)) / 0.068, 2.0));
+	float rut_lip_r = (UV.x - (0.645 + rut_wiggle)) * exp(-pow((UV.x - (0.645 + rut_wiggle)) / 0.068, 2.0));
+	float rut_slope = (rut_lip_l + rut_lip_r) * 18.0 * (1.0 - pad_mode) * (1.0 - kpp_t);
 
 	vec2 na = nrm_a.xy * 2.0 - 1.0;
 	vec2 nb = nrm_b.xy * 2.0 - 1.0;
 	float naz = sqrt(max(1.0 - dot(na, na), 0.001));
-	vec3 dry_n = normalize(vec3(na * normal_strength + nb * 0.28 * normal_strength, naz)) * 0.5 + 0.5;
+	vec3 dry_n = normalize(vec3(na * normal_strength + nb * 0.28 * normal_strength + vec2(rut_slope * 0.35, 0.0), naz)) * 0.5 + 0.5;
 	vec3 wet_or_dry_n = mix(dry_n, vec3(0.5, 0.5, 1.0), clamp(puddle_mask * 0.82 + ice_glaze * 0.25 + kpp_t * 0.35, 0.0, 0.90));
 	vec3 final_n = mix(wet_or_dry_n, sn_n, snow_mask);
+	final_n = normalize(mix(final_n * 2.0 - 1.0, crystal_n, spark * 0.45)) * 0.5 + 0.5;
+	final_roughness = clamp(mix(final_roughness, 0.09, spark), 0.08, 0.95);
 
 	// Dissolve outer shoulder cleanly onto TaigaSculptedSnowMesh & plowed snowbank berms
 	float drift_n = (n_lo.r * 0.46 + n_lo.g * 0.28 + n_hi.r * 0.26 - 0.5) * 0.32;
@@ -120,13 +146,13 @@ void fragment() {
 	float gravel_alpha = (1.0 - smoothstep(mix(0.46, 0.68, pad_mode), mix(0.84, 0.96, pad_mode), edge_dist + drift_n - pebble_n)) * outer_guard;
 	float kpp_solid = kpp_t * (1.0 - smoothstep(0.74, 0.86, edge_dist));
 
-	ALBEDO = final_albedo;
+	ALBEDO = final_albedo + vec3(spark * 0.22);
 	ALPHA = clamp(max(gravel_alpha, kpp_solid), 0.0, 1.0);
 	NORMAL_MAP = final_n;
 	NORMAL_MAP_DEPTH = mix(normal_strength, 1.15, snow_mask);
 	ROUGHNESS = final_roughness;
 	METALLIC = 0.0;
 	SPECULAR = mix(mix(0.40, 0.72, clamp(ice_glaze * 0.65 + fresnel * rut_mask * 0.45, 0.0, 1.0)), 0.84, puddle_mask * (1.0 - snow_mask));
-	SPECULAR = mix(SPECULAR, 0.44, snow_mask);
+	SPECULAR = mix(SPECULAR, mix(0.46, 0.92, spark), snow_mask);
 	AO = mix(arm.r, sn_arm.r, snow_mask * 0.80);
 }

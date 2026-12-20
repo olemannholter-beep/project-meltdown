@@ -33,11 +33,14 @@ uniform vec4 brush_contact_dir_1 = vec4(0.0, 2.8, 0.0, 5.2);
 
 #include "res://modules/exterior/shaders/taiga_wind_common.gdshaderinc"
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.05;
-uniform float backlight_strength : hint_range(0.0, 1.5) = 0.56;
+uniform float backlight_strength : hint_range(0.0, 1.8) = 0.76;
 uniform vec3 backlight_tint : source_color = vec3(0.28, 0.44, 0.25);
+uniform vec3 backlight_moon_tint : source_color = vec3(0.32, 0.50, 0.72);
+uniform vec3 backlight_warm_tint : source_color = vec3(0.58, 0.45, 0.28);
+uniform vec3 foliage_tint : source_color = vec3(1.0, 1.0, 1.0);
 uniform float snow_amount : hint_range(0.0, 1.0) = 0.65;
 uniform vec3 snow_color : source_color = vec3(0.76, 0.82, 0.90);
-uniform float frost_sparkle : hint_range(0.0, 1.0) = 0.06;
+uniform float frost_sparkle : hint_range(0.0, 1.0) = 0.14;
 uniform float albedo_gain : hint_range(0.4, 1.5) = 1.0;
 
 varying float v_canopy_ao;
@@ -84,20 +87,24 @@ void fragment() {
 	// Combine atlas cavity AO with baked 3D interior canopy AO (COLOR_0.a)
 	float combined_ao = clamp(arm.r * mix(0.46, 1.0, v_canopy_ao), 0.18, 1.0);
 
-	// FRONT_FACING-safe upward-normal snow accumulation with organic wind-drift breakup
+	// FRONT_FACING-safe upward-normal snow accumulation (normal.y > 0.35 catches snow cleanly)
 	float drift_noise = 0.5 + 0.28 * sin(v_world_pos.x * 1.45 + v_world_pos.z * 1.15)
 		+ 0.22 * cos(v_world_pos.y * 1.80 - v_world_pos.x * 0.95);
-	float top_face_gate = FRONT_FACING ? 1.0 : 0.08;
-	float up_catch = smoothstep(0.18, 0.78, v_world_up);
-	float outer_exposure = smoothstep(0.36, 0.88, v_canopy_ao) * smoothstep(0.24, 0.78, arm.r);
-	float raw_snow = up_catch * outer_exposure * top_face_gate * (0.55 + 0.60 * drift_noise);
-	float snow_mask = clamp(smoothstep(1.0 - snow_amount * 1.15, 1.08 - snow_amount * 0.45, raw_snow) * snow_amount, 0.0, 0.92);
+	float top_face_gate = FRONT_FACING ? 1.0 : 0.10;
+	float up_catch = smoothstep(0.30, 0.78, v_world_up);
+	float outer_exposure = smoothstep(0.32, 0.86, v_canopy_ao) * smoothstep(0.22, 0.76, arm.r);
+	float raw_snow = up_catch * outer_exposure * top_face_gate * (0.58 + 0.60 * drift_noise);
+	float snow_mask = clamp(smoothstep(1.0 - snow_amount * 1.18, 1.06 - snow_amount * 0.45, raw_snow) * snow_amount, 0.0, 0.92);
 
-	// Subtle cool Siberian frost glint on exposed tips even at low snow
-	float up_frost = smoothstep(0.45, 0.92, v_world_up) * smoothstep(0.50, 0.95, v_canopy_ao) * frost_sparkle * (0.35 + 0.65 * snow_amount);
-	vec3 col = mix(tex_alb.rgb, max(tex_alb.rgb, vec3(0.56, 0.64, 0.73)), up_frost);
-	col = col * mix(0.70, 1.02, v_canopy_ao) * backface_tint * albedo_gain;
-	col = mix(col, snow_color * mix(0.84, 1.04, v_canopy_ao), snow_mask);
+	// Distance-faded cool Siberian frost rim & glint on exposed needle/twig tips under moonlight & Lada headlights
+	float frost_dist_fade = 1.0 - smoothstep(22.0, 95.0, view_dist);
+	float rim_grazing = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2);
+	float up_frost = smoothstep(0.36, 0.90, v_world_up) * smoothstep(0.45, 0.95, v_canopy_ao) * frost_sparkle * (0.40 + 0.60 * snow_amount);
+	float tip_glint = rim_grazing * smoothstep(0.48, 0.94, v_canopy_ao) * frost_sparkle * frost_dist_fade * 0.85;
+	vec3 base_tinted = tex_alb.rgb * foliage_tint;
+	vec3 col = mix(base_tinted, max(base_tinted, vec3(0.58, 0.66, 0.76)), clamp(up_frost + tip_glint * 0.35, 0.0, 0.75));
+	col = col * mix(0.72, 1.04, v_canopy_ao) * backface_tint * albedo_gain;
+	col = mix(col, snow_color * mix(0.86, 1.05, v_canopy_ao), snow_mask);
 
 	ALBEDO = col;
 	ALPHA = tex_alb.a;
@@ -106,9 +113,12 @@ void fragment() {
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = mix(normal_strength, normal_strength * 0.45, snow_mask);
 	AO = mix(combined_ao, clamp(combined_ao + 0.22, 0.0, 1.0), snow_mask * 0.65);
-	AO_LIGHT_AFFECT = 0.55;
-	ROUGHNESS = clamp(mix(arm.g, 0.80, snow_mask), 0.62, 0.96);
+	AO_LIGHT_AFFECT = 0.52;
+	ROUGHNESS = clamp(mix(mix(arm.g, 0.34, tip_glint), 0.76, snow_mask), 0.32, 0.96);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.20, 0.28, snow_mask);
-	BACKLIGHT = backlight_tint * (arm.b * backlight_strength * (1.0 - snow_mask * 0.72));
+	SPECULAR = mix(mix(0.24, 0.62, tip_glint), 0.36, snow_mask);
+	// Cool forest-green + moonlit slate-blue subsurface BACKLIGHT transmission (zero orange hue!)
+	vec3 bl_col = mix(backlight_tint, backlight_moon_tint, 0.54 + 0.26 * rim_grazing);
+	float tip_exposure = smoothstep(0.30, 0.92, v_canopy_ao);
+	BACKLIGHT = bl_col * (max(arm.b, 0.18) * backlight_strength * mix(0.65, 1.22, tip_exposure) * (1.0 - snow_mask * 0.42));
 }

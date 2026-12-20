@@ -49,6 +49,7 @@ var _owned_mats: Array[Material] = []
 var _owned_shader_mats: Array[ShaderMaterial] = []
 var _owned_textures: Array[Texture2D] = []
 var _sign_font: SystemFont = null
+var _sign_font_bold: SystemFont = null
 
 
 func setup_and_build(road: Node3D, shared_mats: Dictionary = {}) -> void:
@@ -84,6 +85,7 @@ func _cleanup_resources() -> void:
 	_owned_textures.clear()
 	_static_body = null
 	_sign_font = null
+	_sign_font_bold = null
 
 
 func get_collision_proxy_count() -> int:
@@ -192,18 +194,29 @@ func _build_material_map() -> Dictionary:
 	var m_steel: Material = _make_metal_shader_mat(Color("#5c6360"), Color("#68251a"), 0.52, 0.72, 0.85)
 	var m_iron: Material = _make_metal_shader_mat(Color("#2a2d2e"), Color("#5c2818"), 0.44, 0.86, 0.85)
 	var m_red: Material = _make_enamel_shader_mat(Color("#bf241e"), 0.85)
-	var m_blue: Material = _make_enamel_shader_mat(Color("#1f64b8"), 0.65)
+	var m_blue_sh: ShaderMaterial = _make_enamel_shader_mat(Color("#083068"), 0.45)
+	m_blue_sh.set_shader_parameter("base_roughness", 0.72)
+	m_blue_sh.set_shader_parameter("base_metallic", 0.02)
+	m_blue_sh.set_shader_parameter("diffuse_variation", 0.06)
+	m_blue_sh.set_shader_parameter("chip_amount", 0.04)
+	m_blue_sh.set_shader_parameter("rust_patch_amount", 0.0)
+	m_blue_sh.set_shader_parameter("soot_strength", 0.02)
+	m_blue_sh.set_shader_parameter("oil_strength", 0.0)
+	var m_blue: Material = m_blue_sh
 	var m_face: StandardMaterial3D = _make_pbr_std(PATH_MARBLE_DIFF, PATH_METAL2_NOR, PATH_METAL2_ARM, Color("#ede5cc"), Vector3(1.4, 1.4, 1.4), 0.36, 0.04)
 	m_face.normal_scale = 0.35
+	m_face.emission_enabled = true
+	m_face.emission = Color("#d8e0ec")
+	m_face.emission_energy_multiplier = 0.14
 	var m_trim: Material = _make_pbr_std(PATH_MARBLE_DIFF, PATH_METAL2_NOR, PATH_METAL2_ARM, Color("#e2dac0"), Vector3(1.4, 1.4, 1.4), 0.38, 0.08)
 	var m_snow: Material = _make_pbr_std(PATH_SNOW2_DIFF, PATH_SNOW2_NOR, PATH_SNOW2_ARM, Color("#c9d4e2"), Vector3(0.9, 0.9, 0.9), 0.88, 0.0)
 
 	var m_bulb: StandardMaterial3D = StandardMaterial3D.new()
-	m_bulb.albedo_color = Color("#ffcf84")
+	m_bulb.albedo_color = Color("#e8f2ff")
 	m_bulb.roughness = 0.18
 	m_bulb.emission_enabled = true
-	m_bulb.emission = Color("#ffae4a")
-	m_bulb.emission_energy_multiplier = 4.2
+	m_bulb.emission = Color("#cfe4ff")
+	m_bulb.emission_energy_multiplier = 2.0
 	_owned_mats.append(m_bulb)
 
 	return {
@@ -234,6 +247,10 @@ func _apply_mats(root_node: Node, mat_map: Dictionary) -> void:
 				var smat: Material = mesh_res.surface_get_material(si)
 				if smat != null and mat_map.has(smat.resource_name):
 					mi.set_surface_override_material(si, mat_map[smat.resource_name] as Material)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 260.0
+			mi.visibility_range_end_margin = 35.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _is_near_any_pole(pos_xz: Vector2, poles: Array[Vector2], min_dist: float) -> bool:
@@ -316,6 +333,9 @@ func _rebuild_signs(road: Node3D) -> void:
 
 	_sign_font = SystemFont.new()
 	_sign_font.font_names = PackedStringArray(["Bahnschrift", "Arial", "DejaVu Sans"])
+	_sign_font_bold = SystemFont.new()
+	_sign_font_bold.font_names = PackedStringArray(["Bahnschrift", "Arial Black", "DejaVu Sans"])
+	_sign_font_bold.font_weight = 800
 
 	var ps_speed: PackedScene = load(PATH_SPEED_SIGN_GLB) as PackedScene if ResourceLoader.exists(PATH_SPEED_SIGN_GLB) else null
 	var ps_hwy: PackedScene = load(PATH_HIGHWAY_SIGN_GLB) as PackedScene if ResourceLoader.exists(PATH_HIGHWAY_SIGN_GLB) else null
@@ -326,136 +346,107 @@ func _rebuild_signs(road: Node3D) -> void:
 	var mat_map: Dictionary = _build_material_map()
 	var poles: Array[Vector2] = road.call("get_pole_positions_xz") as Array[Vector2]
 
-	# 1. Ten Circular GOST Speed Limit Signs (20 / 40 / 50 / 60 km/h)
-	var speed_specs: Array[Array] = [
-		["Speed_KPPExit_40", "main", 612.0, -1.0, "40"],
-		["Speed_KPPApproach_20", "main", 585.0, 1.0, "20"],
-		["Speed_BeforeAZS_40", "main", 525.0, -1.0, "40"],
-		["Speed_PastAZS_60", "main", 385.0, -1.0, "60"],
-		["Speed_BeforeWH_40", "main", 325.0, -1.0, "40"],
-		["Speed_WHSpur_20", "wh_spur", 42.0, 1.0, "20"],
-		["Speed_EastboundAZS_50", "main", 365.0, 1.0, "50"],
-		["Speed_WestExt_60", "west_ext", 65.0, 1.0, "60"],
-		["Speed_WestExtEastbound_60", "west_ext", 380.0, -1.0, "60"],
-		["Speed_TunnelApproach_40", "west_ext", 665.0, 1.0, "40"],
+	# 1. Ten Bidirectional Paired Circular GOST Speed Limit Signs (20 signs total — visible from BOTH sides of the road!)
+	# Each entry: [base_id, road_id, dist_m, limit_fwd (+1.0), limit_rev (-1.0)]
+	var speed_pair_specs: Array[Array] = [
+		["Speed_KPPGate", "main", 600.0, "20", "40"],
+		["Speed_BeforeAZS", "main", 525.0, "40", "40"],
+		["Speed_PastAZS", "main", 385.0, "50", "60"],
+		["Speed_BeforeWH", "main", 325.0, "40", "40"],
+		["Speed_MidApproach", "main", 210.0, "50", "50"],
+		["Speed_WHSpur", "wh_spur", 42.0, "20", "20"],
+		["Speed_WestExt_A", "west_ext", 65.0, "60", "60"],
+		["Speed_WestExt_B", "west_ext", 380.0, "60", "60"],
+		["Speed_WestMid", "west_ext", 220.0, "60", "60"],
+		["Speed_TunnelApproach", "west_ext", 665.0, "40", "40"],
 	]
-	for sp_spec: Array in speed_specs:
-		var sid: String = str(sp_spec[0])
-		var rid: String = str(sp_spec[1])
-		var dist_m: float = float(sp_spec[2])
-		var tdir: float = float(sp_spec[3])
-		var limit_str: String = str(sp_spec[4])
-
+	for pair_spec: Array in speed_pair_specs:
+		var base_id: String = str(pair_spec[0])
+		var rid: String = str(pair_spec[1])
+		var dist_m: float = float(pair_spec[2])
+		var lim_fwd: String = str(pair_spec[3])
+		var lim_rev: String = str(pair_spec[4])
 		var lat_s: float = 5.75 if (rid == "main" and dist_m > 544.0) else 4.95
-		var xf_data: Dictionary = _compute_shoulder_transform(road, rid, dist_m, tdir, lat_s, poles)
-		var base_pos: Vector3 = xf_data["pos"] as Vector3
-		var yaw_rad: float = float(xf_data["yaw_rad"])
-		var face_dir: Vector3 = xf_data["face_dir"] as Vector3
 
-		var inst: Node3D = ps_speed.instantiate() as Node3D
-		inst.name = sid
-		inst.position = base_pos
-		inst.rotation = Vector3(0.0, yaw_rad, 0.0)
-		add_child(inst)
-		_apply_mats(inst, mat_map)
+		for dir_cfg: Array in [[1.0, lim_fwd, "EB"], [-1.0, lim_rev, "WB"]]:
+			var tdir: float = float(dir_cfg[0])
+			var limit_str: String = str(dir_cfg[1])
+			var dir_tag: String = str(dir_cfg[2])
+			var sid: String = "%s_%s_%s" % [base_id, dir_tag, limit_str]
 
-		var lbl: Label3D = Label3D.new()
-		lbl.name = sid + "_Numeral"
-		lbl.text = limit_str
-		lbl.font = _sign_font
-		lbl.font_size = 188
-		lbl.pixel_size = 0.0018
-		lbl.modulate = Color("#141414")
-		lbl.outline_size = 0
-		lbl.shaded = true
-		lbl.position = Vector3(0.0, 2.24, 0.084)
-		inst.add_child(lbl)
+			var xf_data: Dictionary = _compute_shoulder_transform(road, rid, dist_m, tdir, lat_s, poles)
+			var base_pos: Vector3 = xf_data["pos"] as Vector3
+			var yaw_rad: float = float(xf_data["yaw_rad"])
+			var face_dir: Vector3 = xf_data["face_dir"] as Vector3
 
-		_add_cyl_proxy(sid + "_Proxy", 0.12, 2.75, base_pos + Vector3(0.0, 1.35, 0.0))
-		_sign_positions_xz.append(Vector2(base_pos.x, base_pos.z))
-		_qa_targets.append({
-			"id": sid,
-			"kind": "speed",
-			"pos": base_pos,
-			"face_pos": base_pos + Vector3(0.0, 2.15, 0.0),
-			"forward": face_dir,
-		})
+			var inst: Node3D = ps_speed.instantiate() as Node3D
+			inst.name = sid
+			inst.position = base_pos
+			inst.rotation = Vector3(0.0, yaw_rad, 0.0)
+			add_child(inst)
+			_apply_mats(inst, mat_map)
 
-	# 2. Sixteen Twin-Post Illuminated GOST Directional Highway Signs (Power Plant Line-1 priority, Gas Station, Warehouse)
+			var lbl: Label3D = Label3D.new()
+			lbl.name = sid + "_Numeral"
+			lbl.text = limit_str
+			lbl.font = _sign_font_bold
+			lbl.font_size = 220
+			lbl.pixel_size = 0.00195
+			lbl.modulate = Color("#101010")
+			lbl.outline_size = 6
+			lbl.outline_modulate = Color("#101010")
+			lbl.shaded = false
+			lbl.visibility_range_end = 115.0
+			lbl.position = Vector3(0.0, 2.28, 0.088)
+			inst.add_child(lbl)
+
+			_add_cyl_proxy(sid + "_Proxy", 0.12, 2.75, base_pos + Vector3(0.0, 1.35, 0.0))
+			_sign_positions_xz.append(Vector2(base_pos.x, base_pos.z))
+			_qa_targets.append({
+				"id": sid,
+				"pair_id": base_id,
+				"kind": "speed",
+				"pos": base_pos,
+				"face_pos": base_pos + Vector3(0.0, 2.28, 0.0),
+				"forward": face_dir,
+				"travel_dir": tdir,
+			})
+
+	# 2. Sixteen Twin-Post Illuminated GOST Directional Highway Signs (3.20m x 1.56m High-Contrast 2-Row Layout)
+	# Each entry: [id, road_id, dist_m, tdir, arrow1, label1, dist1, cyr1, is_priority_npp, arrow2, label2, dist2]
 	var hwy_specs: Array[Array] = [
-		[
-			"Dir_SpawnExit_EB", "west_ext", 766.0, -1.0,
-			"↑ POWER PLANT (NPP-4)   1.4KM\n↑ KPP-1 CHECKPOINT      1.4KM\nАЭС №4 (КПП-1) • ПРЯМО 1.4 КМ",
-		],
-		[
-			"Dir_NorthLoopFork_EB", "west_ext", 638.0, -1.0,
-			"↑ POWER PLANT (NPP-4)   1.2KM\n← NORTH RIDGE OUTPOST    550M\nАЭС №4 ПРЯМО • СЕВЕРНЫЙ ХРЕБЕТ",
-		],
-		[
-			"Dir_SouthLoopFork_EB", "west_ext", 538.0, -1.0,
-			"↑ POWER PLANT (NPP-4)   1.1KM\n→ SOUTH TAIGA LOOP       650M\nАЭС №4 ПРЯМО • ЮЖНАЯ ПЕТЛЯ",
-		],
-		[
-			"Dir_WestMid_EB", "west_ext", 335.0, -1.0,
-			"↑ POWER PLANT (NPP-4)    920M\n↑ GAS STATION (AZS-84)   750M\nАЭС №4 (КПП-1) • ПРЯМО 920 М",
-		],
-		[
-			"Dir_WestExt_EB", "west_ext", 155.0, -1.0,
-			"↑ POWER PLANT (NPP-4)    760M\n↑ GAS STATION (AZS-84)   600M\n↑ WAREHOUSE (OMTS-4)     420M",
-		],
-		[
-			"Dir_KPPExit_WB", "main", 595.0, -1.0,
-			"← GAS STATION (AZS-84)   180M\n↑ WAREHOUSE (OMTS-4)     360M\nАЗС №84 • СКЛАД ОМТС №4",
-		],
-		[
-			"Dir_AZSTurnoff_WB", "main", 505.0, -1.0,
-			"← GAS STATION (AZS-84)    60M\n↑ WAREHOUSE (OMTS-4)     240M\nАЗС №84 НАЛЕВО • СКЛАД ПРЯМО",
-		],
-		[
-			"Dir_BusStopPast_EB", "main", 374.0, 1.0,
-			"↑ POWER PLANT (NPP-4)    280M\n→ GAS STATION (AZS-84)    90M\nАЭС №4 (КПП-1) • ПРЯМО 280 М",
-		],
-		[
-			"Dir_AZSPast_EB", "main", 408.0, 1.0,
-			"↑ POWER PLANT (NPP-4)    240M\n→ GAS STATION (AZS-84)    50M\nАЭС №4 (КПП-1) • АЗС №84",
-		],
-		[
-			"Dir_KPPFinal_EB", "main", 502.0, 1.0,
-			"↑ POWER PLANT (NPP-4)    150M\n↑ KPP-1 SECURITY GATE    150M\nАЭС №4 • КПП-1 • 150 М ПРЯМО",
-		],
-		[
-			"Dir_WHTurnoff_WB", "main", 305.0, -1.0,
-			"→ WAREHOUSE (OMTS-4)     150M\n↑ TUNNEL No. 4          1.1KM\nСКЛАД ОМТС №4 НАПРАВО",
-		],
-		[
-			"Dir_WHTurnoff_EB", "main", 260.0, 1.0,
-			"↑ POWER PLANT (NPP-4)    390M\n↑ GAS STATION (AZS-84)   210M\n← WAREHOUSE (OMTS-4)     150M",
-		],
-		[
-			"Dir_WHSpurExit_NW", "wh_spur", 24.0, -1.0,
-			"← POWER PLANT (NPP-4)    340M\n← GAS STATION (AZS-84)   190M\n→ TUNNEL No. 4          1.1KM",
-		],
-		[
-			"Dir_NorthLoop_EB", "north_poi", 95.0, -1.0,
-			"↑ POWER PLANT (NPP-4)    520M\n→ WAREHOUSE (OMTS-4)     110M\nАЭС №4 (КПП-1) • К ШОССЕ",
-		],
-		[
-			"Dir_AZSExit_EB", "azs_spur", 26.0, -1.0,
-			"→ POWER PLANT (NPP-4)    160M\n← WAREHOUSE (OMTS-4)     380M\nАЭС №4 (КПП-1) НАПРАВО",
-		],
-		[
-			"Dir_SouthLoopRejoin_NB", "south_poi", 45.0, -1.0,
-			"→ POWER PLANT (NPP-4)    210M\n↑ GAS STATION (AZS-84)    40M\n← WAREHOUSE (OMTS-4)     260M",
-		],
+		["Dir_SpawnExit_EB", "west_ext", 766.0, -1.0, "↑", "POWER PLANT", "1.4 KM", "АЭС №4 • КПП-1", true, "↑", "KPP-1 CHECKPOINT", "1.4 KM"],
+		["Dir_NorthLoopFork_EB", "west_ext", 638.0, -1.0, "↑", "POWER PLANT", "1.2 KM", "АЭС №4 ПРЯМО", true, "←", "NORTH OUTPOST", "550 M"],
+		["Dir_SouthLoopFork_EB", "west_ext", 538.0, -1.0, "↑", "POWER PLANT", "1.1 KM", "АЭС №4 ПРЯМО", true, "→", "SOUTH LOOP", "650 M"],
+		["Dir_WestMid_EB", "west_ext", 335.0, -1.0, "↑", "POWER PLANT", "920 M", "АЭС №4 • КПП-1", true, "↑", "GAS STATION", "750 M"],
+		["Dir_WestExt_EB", "west_ext", 155.0, -1.0, "↑", "POWER PLANT", "760 M", "АЭС №4 • АЗС №84", true, "↑", "WAREHOUSE", "420 M"],
+		["Dir_KPPExit_WB", "main", 595.0, -1.0, "←", "GAS STATION", "180 M", "АЗС №84 НАЛЕВО", false, "↑", "WAREHOUSE", "360 M"],
+		["Dir_AZSTurnoff_WB", "main", 505.0, -1.0, "←", "GAS STATION", "60 M", "АЗС №84 НАЛЕВО", false, "↑", "WAREHOUSE", "240 M"],
+		["Dir_BusStopPast_EB", "main", 374.0, 1.0, "↑", "POWER PLANT", "280 M", "АЭС №4 • КПП-1", true, "→", "GAS STATION", "90 M"],
+		["Dir_AZSPast_EB", "main", 408.0, 1.0, "↑", "POWER PLANT", "240 M", "АЭС №4 • АЗС №84", true, "→", "GAS STATION", "50 M"],
+		["Dir_KPPFinal_EB", "main", 502.0, 1.0, "↑", "POWER PLANT", "150 M", "АЭС №4 • КПП-1", true, "↑", "KPP-1 GATE", "150 M"],
+		["Dir_WHTurnoff_WB", "main", 305.0, -1.0, "→", "WAREHOUSE", "150 M", "СКЛАД ОМТС №4", false, "↑", "TUNNEL №4", "1.1 KM"],
+		["Dir_WHTurnoff_EB", "main", 260.0, 1.0, "↑", "POWER PLANT", "390 M", "АЭС №4 • КПП-1", true, "←", "WAREHOUSE", "150 M"],
+		["Dir_WHSpurExit_NW", "wh_spur", 24.0, -1.0, "←", "POWER PLANT", "340 M", "АЭС №4 • АЗС №84", true, "→", "TUNNEL №4", "1.1 KM"],
+		["Dir_NorthLoop_EB", "north_poi", 95.0, -1.0, "↑", "POWER PLANT", "520 M", "АЭС №4 К ШОССЕ", true, "→", "WAREHOUSE", "110 M"],
+		["Dir_AZSExit_EB", "azs_spur", 26.0, -1.0, "→", "POWER PLANT", "160 M", "АЭС №4 НАПРАВО", true, "←", "WAREHOUSE", "380 M"],
+		["Dir_SouthLoopRejoin_NB", "south_poi", 45.0, -1.0, "→", "POWER PLANT", "210 M", "АЭС №4 • АЗС №84", true, "↑", "GAS STATION", "40 M"],
 	]
 	for hw_spec: Array in hwy_specs:
 		var hid: String = str(hw_spec[0])
 		var hrid: String = str(hw_spec[1])
 		var hdist: float = float(hw_spec[2])
 		var htdir: float = float(hw_spec[3])
-		var htext: String = str(hw_spec[4])
+		var arrow1: String = str(hw_spec[4])
+		var label1: String = str(hw_spec[5])
+		var dist1: String = str(hw_spec[6])
+		var cyr1: String = str(hw_spec[7])
+		var is_prio: bool = bool(hw_spec[8])
+		var arrow2: String = str(hw_spec[9])
+		var label2: String = str(hw_spec[10])
+		var dist2: String = str(hw_spec[11])
 
-		var lat_h: float = 6.10 if (hrid == "main" and hdist > 544.0) else 5.25
+		var lat_h: float = 6.35 if (hrid == "main" and hdist > 544.0) else 5.55
 		var xf_h: Dictionary = _compute_shoulder_transform(road, hrid, hdist, htdir, lat_h, poles)
 		var hpos: Vector3 = xf_h["pos"] as Vector3
 		var hyaw: float = float(xf_h["yaw_rad"])
@@ -468,48 +459,72 @@ func _rebuild_signs(road: Node3D) -> void:
 		add_child(hinst)
 		_apply_mats(hinst, mat_map)
 
-		var hlbl: Label3D = Label3D.new()
-		hlbl.name = hid + "_Text"
-		hlbl.text = htext
-		hlbl.font = _sign_font
-		hlbl.font_size = 58
-		hlbl.pixel_size = 0.0020
-		hlbl.line_spacing = 12.0
-		hlbl.modulate = Color("#ffffff")
-		hlbl.outline_size = 4
-		hlbl.outline_modulate = Color("#08162a")
-		hlbl.shaded = true
-		hlbl.position = Vector3(0.0, 2.24, 0.088)
-		hinst.add_child(hlbl)
+		var row1_col: Color = Color("#ffe675") if is_prio else Color("#f8fbff")
+		_add_hwy_label(hinst, hid + "_Arr1", arrow1, Vector3(-1.34, 2.84, 0.090), 140, 0.0023, row1_col, HORIZONTAL_ALIGNMENT_CENTER)
+		_add_hwy_label(hinst, hid + "_Dst1", label1, Vector3(-1.12, 2.84, 0.090), 94, 0.00215, row1_col, HORIZONTAL_ALIGNMENT_LEFT)
+		_add_hwy_label(hinst, hid + "_Km1", dist1, Vector3(1.42, 2.84, 0.090), 94, 0.00215, row1_col, HORIZONTAL_ALIGNMENT_RIGHT)
+		_add_hwy_label(hinst, hid + "_Cyr1", cyr1, Vector3(-1.12, 2.53, 0.090), 54, 0.00195, Color("#d8e8ff"), HORIZONTAL_ALIGNMENT_LEFT)
 
-		# Subtle distance-faded neutral-warm flood under the hooded gooseneck lamp illuminating the blue face
+		_add_hwy_label(hinst, hid + "_Arr2", arrow2, Vector3(-1.34, 2.04, 0.090), 120, 0.00215, Color("#f6f9ff"), HORIZONTAL_ALIGNMENT_CENTER)
+		_add_hwy_label(hinst, hid + "_Dst2", label2, Vector3(-1.12, 2.04, 0.090), 86, 0.0021, Color("#f6f9ff"), HORIZONTAL_ALIGNMENT_LEFT)
+		_add_hwy_label(hinst, hid + "_Km2", dist2, Vector3(1.42, 2.04, 0.090), 86, 0.0021, Color("#f6f9ff"), HORIZONTAL_ALIGNMENT_RIGHT)
+
+		# Even cool-neutral overhead sign flood (true Soviet GOST blue readability, zero warm wash)
 		var lamp_lt: OmniLight3D = OmniLight3D.new()
 		lamp_lt.name = hid + "_LampLight"
-		lamp_lt.position = Vector3(0.0, 2.86, 0.72)
-		lamp_lt.light_color = Color("#fff1d6")
-		lamp_lt.light_energy = 4.6
-		lamp_lt.omni_range = 7.8
-		lamp_lt.omni_attenuation = 1.20
+		lamp_lt.position = Vector3(0.0, 3.24, 1.05)
+		lamp_lt.light_color = Color("#eaf2ff")
+		lamp_lt.light_energy = 3.2
+		lamp_lt.omni_range = 7.2
+		lamp_lt.omni_attenuation = 1.15
 		lamp_lt.shadow_enabled = false
-		lamp_lt.light_volumetric_fog_energy = 0.65
+		lamp_lt.light_volumetric_fog_energy = 0.25
 		lamp_lt.distance_fade_enabled = true
 		lamp_lt.distance_fade_begin = 190.0
 		lamp_lt.distance_fade_length = 45.0
 		hinst.add_child(lamp_lt)
-		_facility_lights.append({"light": lamp_lt, "base": 4.6})
+		_facility_lights.append({"light": lamp_lt, "base": 2.8})
 
 		var b_rot: Basis = Basis(Vector3.UP, hyaw)
-		for px_off: float in [-0.88, 0.88]:
+		for px_off: float in [-1.12, 1.12]:
 			_add_cyl_proxy(
 				"%s_PostProxy_%d" % [hid, 0 if px_off < 0.0 else 1],
-				0.12, 2.95,
-				hpos + b_rot * Vector3(px_off, 1.45, 0.0)
+				0.12, 3.30,
+				hpos + b_rot * Vector3(px_off, 1.62, 0.0)
 			)
 		_sign_positions_xz.append(Vector2(hpos.x, hpos.z))
 		_qa_targets.append({
 			"id": hid,
 			"kind": "highway",
 			"pos": hpos,
-			"face_pos": hpos + Vector3(0.0, 2.15, 0.0),
+			"face_pos": hpos + Vector3(0.0, 2.48, 0.0),
 			"forward": hdir,
 		})
+
+
+func _add_hwy_label(
+	parent: Node3D,
+	l_name: String,
+	txt: String,
+	pos: Vector3,
+	f_size: int,
+	px_size: float,
+	col: Color,
+	h_align: HorizontalAlignment
+) -> Label3D:
+	var lbl: Label3D = Label3D.new()
+	lbl.name = l_name
+	lbl.text = txt
+	lbl.font = _sign_font_bold
+	lbl.font_size = f_size
+	lbl.pixel_size = px_size
+	lbl.horizontal_alignment = h_align
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.modulate = col
+	lbl.outline_size = 10
+	lbl.outline_modulate = Color("#031024")
+	lbl.shaded = false
+	lbl.visibility_range_end = 115.0
+	lbl.position = pos
+	parent.add_child(lbl)
+	return lbl

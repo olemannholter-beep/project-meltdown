@@ -125,6 +125,8 @@ var _qa_taiga_phase3_collision_test: bool = false
 var _qa_taiga_phase4_shots: bool = false
 var _qa_taiga_wind_shots: bool = false
 var _qa_taiga_immersion_shots: bool = false
+var _qa_taiga_polish_shots: bool = false
+var _qa_signs_hue_verify: bool = false
 var _qa_wind_loops: bool = false
 var _qa_immersion_loops: bool = false
 var _qa_loop_clips: Array[Dictionary] = []
@@ -132,6 +134,8 @@ var _qa_loop_clip_idx: int = 0
 var _qa_loop_frame_idx: int = 0
 var _qa_loop_warmup: int = 0
 var _qa_culling_test: bool = false
+var _qa_idle_egg_test: bool = false
+var _outdoor_idle_egg: OutdoorIdleEasterEgg = null
 var _exterior_env_blend: float = 0.0
 var _last_applied_env_blend: float = -1.0
 var _last_applied_env_redline: int = -1
@@ -240,13 +244,16 @@ func _ready() -> void:
 		_qa_taiga_phase4_shots = user_args.has("--qa-taiga-phase4-shots") or sys_args.has("--qa-taiga-phase4-shots")
 		_qa_taiga_wind_shots = user_args.has("--qa-taiga-wind-shots") or sys_args.has("--qa-taiga-wind-shots")
 		_qa_taiga_immersion_shots = user_args.has("--qa-taiga-immersion") or sys_args.has("--qa-taiga-immersion")
+		_qa_taiga_polish_shots = user_args.has("--qa-taiga-polish") or sys_args.has("--qa-taiga-polish")
+		_qa_signs_hue_verify = user_args.has("--qa-signs-hue-verify") or sys_args.has("--qa-signs-hue-verify")
 		_qa_wind_loops = user_args.has("--qa-wind-loops") or sys_args.has("--qa-wind-loops")
 		_qa_immersion_loops = user_args.has("--qa-immersion-loops") or sys_args.has("--qa-immersion-loops")
 		_qa_culling_test = user_args.has("--qa-culling-test") or sys_args.has("--qa-culling-test")
-		if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_reactor_hall_shots or _qa_rail_train_shots or _qa_dispatch_console_shots or _qa_forklift_shots or _qa_phase4_shots or _qa_phase5_shots or _qa_phase6_shots or _qa_lobby_shots or _qa_admin_tower_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots or _qa_outer_district_shots or _qa_valley_tunnel_shots or _qa_easter_egg_shots or _qa_taiga_cabin_shots or _qa_road_signs_shots or _qa_taiga_stags_shots or _qa_taiga_phase3_shots or _qa_taiga_phase4_shots or _qa_taiga_wind_shots or _qa_taiga_immersion_shots:
+		_qa_idle_egg_test = user_args.has("--qa-idle-egg") or sys_args.has("--qa-idle-egg")
+		if _qa_elevator_shots or _qa_workshop_shots or _qa_fuse_shots or _qa_readme_shots or _qa_turbine_lookdev or _qa_batch1_shots or _qa_batch3_shots or _qa_batch4_shots or _qa_batch5_shots or _qa_batch6_shots or _qa_server_room_shots or _qa_control_room_shots or _qa_reactor_hall_shots or _qa_rail_train_shots or _qa_dispatch_console_shots or _qa_forklift_shots or _qa_phase4_shots or _qa_phase5_shots or _qa_phase6_shots or _qa_lobby_shots or _qa_admin_tower_shots or _qa_exterior_m2_shots or _qa_exterior_m3_shots or _qa_forest_road_shots or _qa_lada_shots or _qa_inventory_shots or _qa_outer_district_shots or _qa_valley_tunnel_shots or _qa_easter_egg_shots or _qa_taiga_cabin_shots or _qa_road_signs_shots or _qa_taiga_stags_shots or _qa_taiga_phase3_shots or _qa_taiga_phase4_shots or _qa_taiga_wind_shots or _qa_taiga_immersion_shots or _qa_taiga_polish_shots or _qa_signs_hue_verify:
 			_qa_mode = true
 		var has_refuel_seq: bool = user_args.has("--qa-refuel-sequence") or sys_args.has("--qa-refuel-sequence")
-		var any_standalone_qa_test: bool = _qa_elevator_test or _qa_stairwell_test or _qa_lobby_test or _qa_server_room_test or _qa_control_room_test or _qa_reactor_hall_test or _qa_rail_train_test or _qa_forklift_test or _qa_restock_station_test or _qa_full_logistics_refuel or _qa_turbine_test or _qa_lada_test or _qa_kpp_lada_test or _qa_bus_stag_signs_test or _qa_taiga_watchers_corvids_test or _qa_lada_acoustics_test or _qa_vehicle_fuel_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _qa_culling_test or _qa_wind_loops or _qa_immersion_loops or has_refuel_seq
+		var any_standalone_qa_test: bool = _qa_elevator_test or _qa_stairwell_test or _qa_lobby_test or _qa_server_room_test or _qa_control_room_test or _qa_reactor_hall_test or _qa_rail_train_test or _qa_forklift_test or _qa_restock_station_test or _qa_full_logistics_refuel or _qa_turbine_test or _qa_lada_test or _qa_kpp_lada_test or _qa_bus_stag_signs_test or _qa_taiga_watchers_corvids_test or _qa_lada_acoustics_test or _qa_vehicle_fuel_test or _qa_inventory_test or _qa_taiga_phase3_collision_test or _qa_culling_test or _qa_idle_egg_test or _qa_wind_loops or _qa_immersion_loops or has_refuel_seq
 		if any_standalone_qa_test:
 			_qa_mode = false
 		if _qa_mode or any_standalone_qa_test or _trailer_mode:
@@ -311,6 +318,11 @@ func _ready() -> void:
 		var fl: SovietForklift3D = reactor_hall.get_forklift()
 		if fl != null:
 			fl.setup_world_refs(operator_player, _inventory_ctrl)
+
+	_outdoor_idle_egg = OutdoorIdleEasterEgg.new()
+	_outdoor_idle_egg.name = "OutdoorIdleEasterEgg"
+	add_child(_outdoor_idle_egg)
+	_outdoor_idle_egg.setup(operator_player, Callable(self, "is_position_exterior"))
 
 	if _qa_elevator_test:
 		if operator_player != null:
@@ -392,6 +404,10 @@ func _ready() -> void:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
 		call_deferred("_run_qa_culling_test")
+	elif _qa_idle_egg_test:
+		if operator_player != null:
+			operator_player.set_controls_enabled(false)
+		call_deferred("_run_qa_idle_egg_test")
 	elif _trailer_mode:
 		if operator_player != null:
 			operator_player.set_controls_enabled(false)
@@ -487,6 +503,10 @@ func _ready() -> void:
 			_configure_qa_taiga_wind_shots()
 		elif _qa_taiga_immersion_shots:
 			_configure_qa_taiga_immersion_shots()
+		elif _qa_taiga_polish_shots:
+			_configure_qa_taiga_polish_shots()
+		elif _qa_signs_hue_verify:
+			_configure_qa_signs_hue_verify()
 		else:
 			_configure_qa_camera_shots()
 	elif _qa_wind_loops or _qa_immersion_loops:
@@ -781,6 +801,7 @@ func _exit_tree() -> void:
 	_inventory_ctrl = null
 	_world_items_root = null
 	_fuse_debug_menu = null
+	_outdoor_idle_egg = null
 	if is_instance_valid(world_env) and world_env.environment != null:
 		world_env.environment.sky = null
 	if _exterior_sky != null:
@@ -1584,6 +1605,10 @@ func _is_b1_hall_volume(cam_pos: Vector3) -> bool:
 	return in_turbine_b1 or in_reactor_b1 or in_reactor_east_wing_b1
 
 
+func is_position_exterior(pos: Vector3) -> bool:
+	return _is_camera_exterior(pos)
+
+
 func _is_camera_exterior(cam_pos: Vector3) -> bool:
 	if _is_b1_hall_volume(cam_pos):
 		return false
@@ -1733,8 +1758,9 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 			else:
 				env.background_mode = Environment.BG_COLOR
 				env.sky = null
+			env.ambient_light_color = Color(0.28, 0.34, 0.42, 1.0).lerp(Color("#587ea6"), b)
 			env.ambient_light_energy = lerpf(0.045, 0.30, b)
-			env.ambient_light_sky_contribution = lerpf(0.0, 0.78, b)
+			env.ambient_light_sky_contribution = lerpf(0.0, 0.36, b)
 			# Enforce native 4K 60+ FPS Forward+ budget everywhere: never stack SSIL atop SSAO + SSR + VolumetricFog!
 			env.ssil_enabled = false
 			env.ssr_enabled = b < 0.55
@@ -1748,21 +1774,25 @@ func _update_exterior_atmosphere(delta: float, active_cam: Camera3D, in_exterior
 			env.fog_enabled = b > 0.03
 			if env.fog_enabled:
 				env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-				env.fog_light_color = Color(0.16, 0.24, 0.36, 1.0)
-				env.fog_density = lerpf(0.0, 0.00118, b)
-				env.fog_height = 26.0
-				env.fog_height_density = lerpf(0.0, 0.030, b)
+				env.fog_light_color = Color(0.14, 0.22, 0.34, 1.0)
+				env.fog_density = lerpf(0.0, 0.00128, b)
+				env.fog_height = 32.0
+				env.fog_height_density = lerpf(0.0, 0.036, b)
 				env.fog_sky_affect = 0.42
-				env.fog_aerial_perspective = 0.54
+				env.fog_aerial_perspective = 0.06
+		if _film_fx != null:
+			_film_fx.halation_strength = lerpf(0.38, 0.12, b)
 
 		if exterior_moon_sun != null:
 			exterior_moon_sun.visible = b > 0.02
 			exterior_moon_sun.light_color = Color("#94bce3")
-			exterior_moon_sun.light_energy = lerpf(0.0, 1.38, b)
+			exterior_moon_sun.light_energy = lerpf(0.0, 1.42, b)
 			exterior_moon_sun.shadow_enabled = b > 0.02
 			exterior_moon_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			exterior_moon_sun.shadow_opacity = 0.58
-			exterior_moon_sun.shadow_blur = 2.4
+			exterior_moon_sun.directional_shadow_blend_splits = true
+			exterior_moon_sun.light_angular_distance = 0.0
+			exterior_moon_sun.shadow_opacity = 0.48
+			exterior_moon_sun.shadow_blur = 3.4
 
 	if world_env != null and world_env.environment != null:
 		var env_rt: Environment = world_env.environment
@@ -5426,6 +5456,213 @@ func _configure_qa_taiga_wind_shots() -> void:
 		_apply_shot_camera(_qa_shots[0])
 
 
+func _configure_qa_signs_hue_verify() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var fr: ForestApproachRoad3D = exterior_compound.get_forest_road() if exterior_compound != null else null
+	var by_id: Dictionary = {}
+	if fr != null and fr.get_road_signs() != null:
+		for t: Dictionary in fr.get_road_signs().get_qa_shot_targets():
+			by_id[str(t["id"])] = t
+		print("[QA-SIGNS-HUE] total_sign_targets=%d" % by_id.size())
+
+	# Shot 1: Dir_NorthLoopFork_EB at ~16m driving distance (verifies bold readability, dual lamps, zero blocking stakes)
+	var s1_pos: Vector3 = Vector3(-1150.0, 6.2, -130.0)
+	var s1_tgt: Vector3 = Vector3(-1135.0, 6.9, -124.0)
+	if by_id.has("Dir_NorthLoopFork_EB"):
+		var e1: Dictionary = by_id["Dir_NorthLoopFork_EB"] as Dictionary
+		var fp1: Vector3 = e1["face_pos"] as Vector3
+		var fw1: Vector3 = (e1["forward"] as Vector3).normalized()
+		var rt1: Vector3 = fw1.cross(Vector3.UP).normalized()
+		s1_pos = fp1 + fw1 * 16.0 - rt1 * 1.4 + Vector3(0.0, -0.35, 0.0)
+		s1_tgt = fp1 + Vector3(0.0, -0.05, 0.0)
+
+	# Shot 2: Bidirectional Speed Limit pair at main 525m (Speed_BeforeAZS) seen from Eastbound (facing East)
+	var s2_pos: Vector3 = Vector3(-480.0, 6.2, -62.0)
+	var s2_tgt: Vector3 = Vector3(-455.0, 6.6, -70.0)
+	if fr != null:
+		var f_sp: Dictionary = fr.sample_main_road_frame(508.0)
+		var f_spt: Dictionary = fr.sample_main_road_frame(526.0)
+		s2_pos = (f_sp["pos"] as Vector3) + Vector3(0.0, 1.85, 0.0)
+		s2_tgt = (f_spt["pos"] as Vector3) + Vector3(0.0, 1.95, 0.0)
+
+	# Shot 3: Eastbound corridor looking straight East past Dir_KPPFinal_EB (orange tree hue MUST be gone!)
+	var s3_pos: Vector3 = Vector3(-310.0, 6.3, -55.0)
+	var s3_tgt: Vector3 = Vector3(-255.0, 6.6, -42.0)
+	if fr != null:
+		var f3: Dictionary = fr.sample_main_road_frame(476.0)
+		var f3t: Dictionary = fr.sample_main_road_frame(520.0)
+		s3_pos = (f3["pos"] as Vector3) + Vector3(0.0, 1.90, 0.0)
+		s3_tgt = (f3t["pos"] as Vector3) + Vector3(0.0, 2.25, 0.0)
+
+	# Shot 4: Lada passing past Dir_BusStopPast_EB & Speed_PastAZS_EB_50 (opposite side shows Speed_PastAZS_WB_60!)
+	var s4_pos: Vector3 = Vector3(-470.0, 6.2, -74.0)
+	var s4_tgt: Vector3 = Vector3(-440.0, 6.4, -76.0)
+	var s4_lada_pos: Vector3 = Vector3(-460.0, 4.44, -74.0)
+	var s4_lada_yaw: float = -105.0
+	if fr != null:
+		var f4: Dictionary = fr.sample_main_road_frame(354.0)
+		var f4t: Dictionary = fr.sample_main_road_frame(384.0)
+		var p4: Vector3 = f4["pos"] as Vector3
+		var fwd4: Vector3 = (f4["fwd"] as Vector3).normalized()
+		var r4: Vector3 = (f4["right"] as Vector3).normalized()
+		s4_lada_pos = p4 + Vector3(0.0, 0.04, 0.0)
+		s4_lada_yaw = rad_to_deg(atan2(-fwd4.x, -fwd4.z))
+		s4_pos = p4 - fwd4 * 7.8 + r4 * 2.2 + Vector3(0.0, 1.95, 0.0)
+		s4_tgt = (f4t["pos"] as Vector3) + Vector3(0.0, 1.85, 0.0)
+
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/signs_hue/01_dir_sign_driving_view.png",
+			"pos": s1_pos,
+			"target": s1_tgt,
+			"fov": 52.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.55,
+		},
+		{
+			"file": "res://.qa_shots/signs_hue/02_speed_pair_bidirectional.png",
+			"pos": s2_pos,
+			"target": s2_tgt,
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/signs_hue/03_eastbound_clean_trees.png",
+			"pos": s3_pos,
+			"target": s3_tgt,
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/signs_hue/04_lada_passing_signs.png",
+			"pos": s4_pos,
+			"target": s4_tgt,
+			"fov": 60.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": s4_lada_pos,
+			"lada_yaw": s4_lada_yaw,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.50,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
+func _configure_qa_taiga_polish_shots() -> void:
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var fr: ForestApproachRoad3D = exterior_compound.get_forest_road() if exterior_compound != null else null
+	if fr != null:
+		print("[QA-TAIGA-POLISH] flora_stats=%s proxies=%d" % [str(fr.get_flora_stats()), exterior_compound.get_collision_proxy_count()])
+
+	# Shot 1: Close-up birch & pine trunks showing snow-collar grounding, understory props & soft moon shadows
+	var s1_pos: Vector3 = Vector3(-615.0, 6.1, -18.0)
+	var s1_tgt: Vector3 = Vector3(-605.0, 5.2, -24.0)
+	if fr != null:
+		var hf: Dictionary = fr.get_qa_birch_pine_focus()
+		if not hf.is_empty():
+			var bp: Vector3 = hf["birch_pos"] as Vector3
+			var pp: Vector3 = hf["pine_pos"] as Vector3
+			var rp: Vector3 = hf["road_pos"] as Vector3
+			var rf: Vector3 = (hf["fwd"] as Vector3).normalized()
+			var rr: Vector3 = (hf["right"] as Vector3).normalized()
+			s1_pos = rp - rf * 3.8 + rr * 1.2 + Vector3(0.0, 1.55, 0.0)
+			s1_tgt = bp.lerp(pp, 0.45) + Vector3(0.0, 0.55, 0.0)
+
+	# Shot 2: Road corridor ~18m west of illuminated Dir_KPPFinal_EB (d ~ 502m) toward crimson horizon
+	var s2_pos: Vector3 = Vector3(-310.0, 6.35, -56.0)
+	var s2_tgt: Vector3 = Vector3(-240.0, 6.40, -41.0)
+	if fr != null:
+		var f2: Dictionary = fr.sample_main_road_frame(482.0)
+		var f2t: Dictionary = fr.sample_main_road_frame(535.0)
+		var p2: Vector3 = f2["pos"] as Vector3
+		var r2: Vector3 = (f2["right"] as Vector3).normalized()
+		s2_pos = p2 - r2 * 0.8 + Vector3(0.0, 1.95, 0.0)
+		s2_tgt = (f2t["pos"] as Vector3) + Vector3(0.0, 2.35, 0.0)
+
+	# Shot 3: Clearing / road bend at steady sodium streetlamp #10 (d=368m) with Lada headlights & spindrift
+	var s3_cam_pos: Vector3 = Vector3(-480.0, 6.20, -68.0)
+	var s3_cam_tgt: Vector3 = Vector3(-455.0, 5.20, -78.0)
+	var s3_lada_pos: Vector3 = Vector3(-472.0, 4.44, -71.0)
+	var s3_lada_yaw: float = -108.0
+	if fr != null:
+		var f3: Dictionary = fr.sample_main_road_frame(354.0)
+		var f3l: Dictionary = fr.sample_main_road_frame(368.0)
+		var p3: Vector3 = f3["pos"] as Vector3
+		var p3l: Vector3 = f3l["pos"] as Vector3
+		var fwd3: Vector3 = (f3["fwd"] as Vector3).normalized()
+		var r3: Vector3 = (f3["right"] as Vector3).normalized()
+		s3_lada_pos = p3 + Vector3(0.0, 0.04, 0.0)
+		s3_lada_yaw = rad_to_deg(atan2(-fwd3.x, -fwd3.z))
+		s3_cam_pos = p3 - fwd3 * 7.2 + r3 * 3.1 + Vector3(0.0, 1.85, 0.0)
+		s3_cam_tgt = p3l + r3 * 1.4 + Vector3(0.0, 1.15, 0.0)
+
+	_qa_shots = [
+		{
+			"file": "res://.qa_shots/taiga_polish/01_trunks_collar_understory.png",
+			"pos": s1_pos,
+			"target": s1_tgt,
+			"fov": 56.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.55,
+		},
+		{
+			"file": "res://.qa_shots/taiga_polish/02_corridor_crimson_sign_mist.png",
+			"pos": s2_pos,
+			"target": s2_tgt,
+			"fov": 64.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"qa_redline": true,
+			"delay_sec": 0.45,
+		},
+		{
+			"file": "res://.qa_shots/taiga_polish/03_clearing_lada_lamp_glint.png",
+			"pos": s3_cam_pos,
+			"target": s3_cam_tgt,
+			"fov": 62.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"lada_pos": s3_lada_pos,
+			"lada_yaw": s3_lada_yaw,
+			"lada_lights": 2,
+			"lada_ignition": true,
+			"lada_park_brake": true,
+			"delay_sec": 0.50,
+		},
+		{
+			"file": "res://.qa_shots/taiga_polish/04_aerial_groves_mountain_mist.png",
+			"pos": Vector3(-540.00, 92.00, 175.00),
+			"target": Vector3(-1120.00, 28.00, -145.00),
+			"fov": 74.0,
+			"bh_open": 0.915,
+			"elev_floor": 1,
+			"elev_doors": 1.0,
+			"delay_sec": 0.50,
+		},
+	]
+	if _qa_shots.size() > 0:
+		_apply_shot_camera(_qa_shots[0])
+
+
 func _configure_qa_taiga_immersion_shots() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -5880,3 +6117,129 @@ func set_catwalk_sconce_specular(val: float) -> void:
 		var lt: Light3D = entry.get("light") as Light3D
 		if is_instance_valid(lt):
 			lt.light_specular = _catwalk_sconce_spec_cur
+
+
+func _run_qa_idle_egg_test() -> void:
+	var failures: Array[String] = []
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if operator_player == null or _outdoor_idle_egg == null:
+		print("[QA-IDLE-EGG] FAIL missing player or easter egg node")
+		get_tree().quit(1)
+		return
+
+	_outdoor_idle_egg.qa_configure_test(true, 0.45)
+	GameState.qa_smoke_mode = false
+	operator_player.set_fly_mode(false)
+	operator_player.set_vehicle_mode(false)
+	operator_player.set_satchel_open_mode(false)
+	operator_player.set_controls_enabled(true)
+	operator_player.activate_as_current_camera()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	# 1. Indoor check: MUST NOT accumulate idle time or trigger indoors
+	operator_player.global_position = TurbineHallPlayerController.BOOKMARK_TURBINE_POS
+	operator_player.velocity = Vector3.ZERO
+	operator_player.orient_toward(TurbineHallPlayerController.BOOKMARK_TURBINE_LOOK)
+	for i: int in range(10):
+		await get_tree().physics_frame
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	await get_tree().create_timer(0.65).timeout
+	var indoor_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+	var indoor_idle: float = float(indoor_state.get("idle_sec", -1.0))
+	var indoor_playing: bool = bool(indoor_state.get("is_playing", true))
+	if indoor_playing or indoor_idle > 0.001:
+		failures.append("Indoor triggered or accumulated idle: playing=%s idle=%.3f" % [str(indoor_playing), indoor_idle])
+	print("[QA-IDLE-EGG] indoor_check exterior=%s playing=%s idle=%.3f" % [str(is_position_exterior(operator_player.global_position)), str(indoor_playing), indoor_idle])
+
+	# 2. Outside input reset check: mouse motion & key event reset accumulated idle timer
+	operator_player.reset_to_doorway()
+	for i: int in range(12):
+		await get_tree().physics_frame
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_outdoor_idle_egg.qa_configure_test(true, 0.45)
+	await get_tree().create_timer(0.25).timeout
+	var pre_mouse_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+	var pre_mouse_idle: float = float(pre_mouse_state.get("idle_sec", 0.0))
+	if pre_mouse_idle <= 0.10:
+		failures.append("Outside idle did not accumulate before mouse reset: idle=%.3f on_floor=%s ext=%s" % [
+			pre_mouse_idle,
+			str(operator_player.is_on_floor()),
+			str(is_position_exterior(operator_player.global_position)),
+		])
+
+	var mm: InputEventMouseMotion = InputEventMouseMotion.new()
+	mm.relative = Vector2(14.0, 0.0)
+	_outdoor_idle_egg._input(mm)
+	var post_mouse_idle: float = float(_outdoor_idle_egg.qa_get_state().get("idle_sec", 99.0))
+	if post_mouse_idle > 0.001:
+		failures.append("Mouse motion did not reset idle timer: %.3f" % post_mouse_idle)
+
+	await get_tree().create_timer(0.25).timeout
+	var pre_key_idle: float = float(_outdoor_idle_egg.qa_get_state().get("idle_sec", 0.0))
+	if pre_key_idle <= 0.10:
+		failures.append("Outside idle did not re-accumulate before key reset: %.3f" % pre_key_idle)
+	var ek: InputEventKey = InputEventKey.new()
+	ek.physical_keycode = KEY_W
+	ek.pressed = true
+	_outdoor_idle_egg._input(ek)
+	var post_key_idle: float = float(_outdoor_idle_egg.qa_get_state().get("idle_sec", 99.0))
+	if post_key_idle > 0.001:
+		failures.append("Key press did not reset idle timer: %.3f" % post_key_idle)
+	print("[QA-IDLE-EGG] reset_check pre_mouse=%.3f post_mouse=%.3f pre_key=%.3f post_key=%.3f" % [pre_mouse_idle, post_mouse_idle, pre_key_idle, post_key_idle])
+
+	# 3. Outside idle trigger & video playback verification
+	await get_tree().create_timer(0.65).timeout
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var trig_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+	if not bool(trig_state.get("is_playing", false)):
+		failures.append("Video did not start after idle threshold: state=%s" % str(trig_state))
+
+	# Wait ~1.0s into playback so Theora decodes crisp frames
+	await get_tree().create_timer(1.0).timeout
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var play_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+	var tex_sz: Vector2i = play_state.get("video_tex_size", Vector2i.ZERO) as Vector2i
+	if tex_sz != Vector2i(720, 1280):
+		failures.append("Unexpected video texture size: %s (expected 720x1280)" % str(tex_sz))
+	if not bool(play_state.get("is_playing", false)) or not bool(play_state.get("video_player_playing", false)):
+		failures.append("Video player stopped prematurely at 1.0s: %s" % str(play_state))
+
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.qa_shots"))
+	var img: Image = get_viewport().get_texture().get_image()
+	var shot_path: String = "res://.qa_shots/idle_egg_01_video_playing.png"
+	var save_err: Error = img.save_png(shot_path) if img != null else ERR_CANT_CREATE
+	print("[QA-IDLE-EGG] captured=%s err=%d tex_size=%s mouse_visible=%s" % [
+		shot_path,
+		save_err,
+		str(tex_sz),
+		str(Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE),
+	])
+	if save_err != OK:
+		failures.append("Failed to save QA screenshot: err=%d" % save_err)
+
+	# 4. Wait for video to finish naturally and verify cleanup / control restore / re-arm lock
+	var waited: float = 0.0
+	while waited < 5.5 and bool(_outdoor_idle_egg.qa_get_state().get("is_playing", false)):
+		await get_tree().create_timer(0.15).timeout
+		waited += 0.15
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	var end_state: Dictionary = _outdoor_idle_egg.qa_get_state()
+	if bool(end_state.get("is_playing", true)):
+		failures.append("Video did not finish within timeout: %s" % str(end_state))
+	if not bool(end_state.get("needs_rearm", false)):
+		failures.append("Easter egg did not set needs_rearm after finishing: %s" % str(end_state))
+	if not operator_player.is_controls_enabled():
+		failures.append("Player controls were not restored after video ended")
+
+	GameState.qa_smoke_mode = true
+	_outdoor_idle_egg.qa_configure_test(false, OutdoorIdleEasterEgg.IDLE_TRIGGER_SEC)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	if failures.is_empty():
+		print("[QA-IDLE-EGG] PASS indoor_idle=0 reset_ok=true tex_size=%s finished_ok=true controls_restored=true needs_rearm=true" % str(tex_sz))
+		get_tree().quit(0)
+	else:
+		for f: String in failures:
+			print("[QA-IDLE-EGG] FAIL %s" % f)
+		get_tree().quit(1)

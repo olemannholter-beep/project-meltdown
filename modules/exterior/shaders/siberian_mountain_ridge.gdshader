@@ -24,6 +24,9 @@ uniform vec4 foothill_tint : source_color = vec4(0.095, 0.14, 0.15, 1.0);
 // Dual-layer parallax atmospheric separation (0.0 for inner massifs, >0.0 for distant background range)
 uniform float far_range_haze : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 far_haze_color : source_color = vec4(0.135, 0.205, 0.305, 1.0);
+uniform float treeline_mist_height : hint_range(10.0, 160.0) = 68.0;
+uniform float treeline_mist_strength : hint_range(0.0, 1.0) = 0.62;
+uniform vec4 treeline_mist_color : source_color = vec4(0.145, 0.215, 0.320, 1.0);
 uniform float east_glow_strength : hint_range(0.0, 1.0) = 0.34;
 uniform float alert_tint : hint_range(0.0, 1.0) = 0.0;
 
@@ -192,13 +195,22 @@ void fragment() {
 	float haze_amt = clamp(far_range_haze * (0.68 + base_valley_mist), 0.0, 0.88);
 	col = mix(col, far_haze_color.rgb, haze_amt);
 
-	vec3 em_base = snow_tint.rgb * (crest_snow * (0.145 + 0.060 * couloir_snow))
-		+ vec3(0.22, 0.30, 0.42) * ((rock_chisel * 0.052) + (1.0 - snow_mask) * smoothstep(14.0, 75.0, elev) * 0.022)
+	// Treeline mountain-base atmospheric mist band so the forest horizon blends smoothly into the peaks
+	float m_dist = length(VERTEX);
+	float mist_dist_w = smoothstep(180.0, 720.0, m_dist);
+	float mist_wave = (n_mac.g * 0.60 + n_mid.r * 0.40 - 0.5) * 28.0;
+	float tl_band = 1.0 - smoothstep(4.0, treeline_mist_height + mist_wave, elev);
+	float tl_mist = clamp(tl_band * treeline_mist_strength * mix(0.45, 1.0, mist_dist_w), 0.0, 0.82);
+	vec3 tl_col = mix(treeline_mist_color.rgb, east_col * 0.42, clamp(east_rim * 0.65, 0.0, 0.55));
+	col = mix(col, tl_col, tl_mist);
+
+	vec3 em_base = snow_tint.rgb * (crest_snow * (0.185 + 0.070 * couloir_snow))
+		+ vec3(0.22, 0.30, 0.42) * ((rock_chisel * 0.058) + (1.0 - snow_mask) * smoothstep(14.0, 75.0, elev) * 0.025)
 		+ east_tint;
-	vec3 em_far = far_haze_color.rgb * (0.14 * far_range_haze) + snow_tint.rgb * (crest_snow * far_range_haze * 0.11) + east_tint * 0.65;
+	vec3 em_far = far_haze_color.rgb * (0.16 * far_range_haze) + snow_tint.rgb * (crest_snow * far_range_haze * 0.14) + east_tint * 0.65;
 
 	ALBEDO = col;
-	EMISSION = mix(em_base, em_far, far_range_haze * 0.72);
+	EMISSION = mix(em_base, em_far, far_range_haze * 0.72) + tl_col * (tl_mist * 0.32);
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = mix(1.62, 0.92, snow_mask) * (1.0 - far_range_haze * 0.45);
 	AO = ao;
