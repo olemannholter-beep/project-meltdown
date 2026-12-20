@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://hqjejbeawvca"
+path="res://.godot/imported/relativity.glsl-9cb530cabf9d301268b44567c8c92862.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/relativity.glsl"
+dest_files=["res://.godot/imported/relativity.glsl-9cb530cabf9d301268b44567c8c92862.res"]
+
+[params]
+

@@ -11,11 +11,11 @@ background_mode = 1
 background_color = Color(0.0784314, 0.0784314, 0.0784314, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.137255, 0.2, 0.168627, 1)
-ambient_light_energy = 0.25
+ambient_light_energy = 0.05
 tonemap_mode = 3
 glow_enabled = true
 glow_bloom = 0.05
-glow_hdr_threshold = 1.2
+glow_hdr_threshold = 1.35
 
 [sub_resource type="BoxMesh" id="BoxMesh_floor"]
 size = Vector3(10, 0.2, 8)

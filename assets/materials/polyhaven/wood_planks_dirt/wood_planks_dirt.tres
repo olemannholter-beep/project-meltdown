@@ -1,9 +1,8 @@
-[gd_resource type="StandardMaterial3D" load_steps=5 format=3]
+[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/materials/polyhaven/wood_planks_dirt/wood_planks_dirt_diff_2k.png" id="tex_diffuse"]
 [ext_resource type="Texture2D" path="res://assets/materials/polyhaven/wood_planks_dirt/wood_planks_dirt_nor_gl_2k.png" id="tex_nor_gl"]
 [ext_resource type="Texture2D" path="res://assets/materials/polyhaven/wood_planks_dirt/wood_planks_dirt_arm_2k.png" id="tex_arm"]
-[ext_resource type="Texture2D" path="res://assets/materials/polyhaven/wood_planks_dirt/wood_planks_dirt_rough_2k.png" id="tex_rough"]
 
 [resource]
 resource_name = "wood_planks_dirt"

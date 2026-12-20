@@ -33,7 +33,7 @@ const PATH_PLATE_ARM: String = "res://assets/materials/polyhaven/metal_plate/met
 const PATH_RUSTY_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_diff_2k.png"
 const PATH_RUSTY_NOR: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png"
 const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
 const PATHS_THUD_SFX: Array[String] = [
@@ -57,7 +57,7 @@ const MASS_FUEL_ROD_KG: float = 227.0
 
 const FORK_POCKET_Z_OFFSETS: Array[float] = [-0.65, 0.65]
 const FORK_POCKET_CENTER_Y: float = 0.095
-const FORK_POCKET_WIDTH_Z: float = 0.26
+const FORK_POCKET_WIDTH_Z: float = 0.38
 const FORK_POCKET_HEIGHT_Y: float = 0.14
 
 @export var crate_serial_id: String = "ТВС-2М №084-1"
@@ -370,10 +370,10 @@ func _build_analytical_compound_colliders() -> void:
 	for rx: float in [-0.46, 0.0, 0.46]:
 		_add_box_shape("SkidBottomRail_%d" % int(rx * 100.0), Vector3(0.14, 0.025, 3.80), Vector3(rx, 0.0125, 0.0))
 
-	# 2. Three solid runner blocks leaving TWO open 0.26m x 0.14m forklift tunnels at Z = -0.65 and Z = +0.65!
-	_add_box_shape("RunnerBlock_South", Vector3(1.06, 0.14, 1.12), Vector3(0.0, 0.095, -1.34))
-	_add_box_shape("RunnerBlock_Center", Vector3(1.06, 0.14, 1.04), Vector3(0.0, 0.095, 0.0))
-	_add_box_shape("RunnerBlock_North", Vector3(1.06, 0.14, 1.12), Vector3(0.0, 0.095, 1.34))
+	# 2. Three solid runner blocks leaving TWO open 0.38m x 0.14m forklift tunnels at Z = -0.65 and Z = +0.65!
+	_add_box_shape("RunnerBlock_South", Vector3(1.06, 0.14, 1.06), Vector3(0.0, 0.095, -1.37))
+	_add_box_shape("RunnerBlock_Center", Vector3(1.06, 0.14, 0.92), Vector3(0.0, 0.095, 0.0))
+	_add_box_shape("RunnerBlock_North", Vector3(1.06, 0.14, 1.06), Vector3(0.0, 0.095, 1.37))
 
 	# 3. Crate floor deck directly above fork tunnels (Y = 0.165..0.205)
 	_add_box_shape("CrateFloorDeck", Vector3(1.12, 0.04, 3.80), Vector3(0.0, 0.185, 0.0))

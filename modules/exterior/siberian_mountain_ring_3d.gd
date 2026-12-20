@@ -25,7 +25,7 @@ const PATH_SNOW2_ARM: String = "res://assets/materials/polyhaven/snow_02/snow_02
 const PATH_ROCK_DIFF: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_diff_2k.png"
 const PATH_ROCK_NOR: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_nor_gl_2k.png"
 const PATH_ROCK_ARM: String = "res://assets/materials/polyhaven/tiger_rock/tiger_rock_arm_2k.png"
-const PATH_NOISE_TEX: String = "res://modules/turbine_hall/materials/wet_floor_puddle_noise_512.png"
+const PATH_NOISE_TEX: String = "res://shared/materials/wet_floor_puddle_noise_512.png"
 
 var _mat_mountain: ShaderMaterial = null
 var _mat_mountain_far: ShaderMaterial = null

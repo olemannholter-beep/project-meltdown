@@ -9,6 +9,7 @@ import struct
 import subprocess
 import tempfile
 import wave
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -60,11 +61,15 @@ def _resolve_ffmpeg() -> str:
 
 def _sanitize_rel_path(out_rel_path: str) -> Path:
     rel: Path = Path(out_rel_path.replace("\\", "/").lstrip("/"))
-    if rel.is_absolute() or ".." in rel.parts:
+    if rel.is_absolute() or ".." in rel.parts or (rel.drive != ""):
         raise ValueError(f"Invalid output relative path: {out_rel_path}")
     if rel.suffix.lower() != ".wav":
         rel = rel.with_suffix(".wav")
-    return SFX_ROOT / rel
+    resolved_root: Path = SFX_ROOT.resolve()
+    target: Path = (resolved_root / rel).resolve()
+    if not target.is_relative_to(resolved_root):
+        raise ValueError(f"Path escapes audio root: {out_rel_path}")
+    return target
 
 
 def _probe_wav(path: Path) -> tuple[float, float, int]:
@@ -290,7 +295,8 @@ def _write_numpy_wav(samples: np.ndarray, out_wav: Path) -> None:
 
 
 def _synth_preset_array(preset: str, var_index: int, is_loop: bool) -> np.ndarray:
-    rng: np.random.Generator = np.random.default_rng(seed=9100 + var_index * 137 + abs(hash(preset)) % 997)
+    preset_crc: int = zlib.crc32(preset.encode("utf-8")) % 997
+    rng: np.random.Generator = np.random.default_rng(seed=9100 + var_index * 137 + preset_crc)
     sr: int = TARGET_SAMPLE_RATE
 
     if preset == "geiger_avalanche_click":
@@ -609,8 +615,8 @@ def search_freesound_cc0(query: str, max_duration: float = 10.0) -> list[dict[st
             "filter": f'license:"Creative Commons 0" duration:[0.05 TO {max_duration:.2f}]',
             "fields": "id,name,duration,previews,license,username",
             "page_size": 15,
-            "token": token,
         },
+        headers={"Authorization": f"Token {token}"},
         timeout=20,
     )
     resp.raise_for_status()
@@ -650,7 +656,8 @@ def fetch_and_master_sfx(
     token: str = _get_api_key()
     meta_resp: requests.Response = requests.get(
         f"{FREESOUND_BASE_URL}/sounds/{int(sound_id)}/",
-        params={"fields": "id,name,duration,previews,license,username", "token": token},
+        params={"fields": "id,name,duration,previews,license,username"},
+        headers={"Authorization": f"Token {token}"},
         timeout=20,
     )
     meta_resp.raise_for_status()

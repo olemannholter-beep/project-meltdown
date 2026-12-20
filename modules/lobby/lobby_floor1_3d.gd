@@ -116,24 +116,24 @@ const PATH_WOOL_NOR: String = "res://assets/materials/polyhaven/poly_wool_herrin
 const PATH_WOOL_ARM: String = "res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_arm_1k.png"
 
 const PATH_CARPET_SHADER: String = "res://modules/lobby/shaders/lobby_carpet_runner.gdshader"
-const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
+const PATH_LEAF_SHADER: String = "res://shared/shaders/lobby_botanical_leaf.gdshader"
 const PATH_GLASS_BLOCK_SHADER: String = "res://modules/lobby/shaders/lobby_glass_block.gdshader"
 
 const PATH_COL_DIFF: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_diff_2k.png"
 const PATH_COL_NOR: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_nor_gl_2k.png"
 const PATH_COL_ARM: String = "res://assets/materials/polyhaven/painted_concrete/painted_concrete_arm_2k.png"
 
-const PATH_CAST_IRON_MAT: String = "res://modules/turbine_hall/materials/doorframe_cast_iron.tres"
-const PATH_STEEL_TRIM_MAT: String = "res://modules/turbine_hall/materials/doorframe_gunmetal_trim.tres"
-const PATH_BAKELITE_MAT: String = "res://modules/turbine_hall/materials/industrial_bakelite.tres"
-const PATH_BRASS_MAT: String = "res://modules/turbine_hall/materials/industrial_brass_aged.tres"
-const PATH_STAINLESS_MAT: String = "res://modules/turbine_hall/materials/industrial_stainless_brushed.tres"
-const PATH_PLAQUE_MAT: String = "res://modules/turbine_hall/materials/industrial_enamel_plaque.tres"
-const PATH_CEIL_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_ceiling.tres"
-const PATH_RIB_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_rib.tres"
+const PATH_CAST_IRON_MAT: String = "res://shared/materials/doorframe_cast_iron.tres"
+const PATH_STEEL_TRIM_MAT: String = "res://shared/materials/doorframe_gunmetal_trim.tres"
+const PATH_BAKELITE_MAT: String = "res://shared/materials/industrial_bakelite.tres"
+const PATH_BRASS_MAT: String = "res://shared/materials/industrial_brass_aged.tres"
+const PATH_STAINLESS_MAT: String = "res://shared/materials/industrial_stainless_brushed.tres"
+const PATH_PLAQUE_MAT: String = "res://shared/materials/industrial_enamel_plaque.tres"
+const PATH_CEIL_MAT: String = "res://shared/materials/corridor_concrete_ceiling.tres"
+const PATH_RIB_MAT: String = "res://shared/materials/corridor_concrete_rib.tres"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
 const PATH_AUDIO_HUM: String = "res://assets/audio/reactor/server_rack_hum_loop.wav"
 const PATH_AUDIO_BOOTH_FLUOR: String = "res://assets/audio/reactor_hall/corridor_fluorescent_hum_50hz_loop.wav"
 const PATH_AUDIO_SUBFLOOR_TONE: String = "res://assets/audio/reactor_hall/reactor_hall_room_tone_loop.wav"
@@ -2703,33 +2703,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = vp.get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = vp.get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(vp, event)
 		if _is_west_door_target(_raycast_west_door(ray_pos, WEST_DOOR_INTERACT_RANGE_M)):
 			toggle_west_doors()
 			vp.set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					screen_pos = vp.get_visible_rect().size * 0.5
-				if _is_west_door_target(_raycast_west_door(screen_pos, WEST_DOOR_INTERACT_RANGE_M)):
-					_begin_west_door_drag()
-					vp.set_input_as_handled()
-					return
-			elif _west_door_dragging:
-				_end_west_door_drag()
-				vp.set_input_as_handled()
-				return
+	if event.is_action_pressed("primary_action"):
+		var screen_pos: Vector2 = InputRouter.get_aim_screen_pos(vp, event)
+		if _is_west_door_target(_raycast_west_door(screen_pos, WEST_DOOR_INTERACT_RANGE_M)):
+			_begin_west_door_drag()
+			vp.set_input_as_handled()
+			return
+	elif event.is_action_released("primary_action") and _west_door_dragging:
+		_end_west_door_drag()
+		vp.set_input_as_handled()
+		return
 	elif event is InputEventMouseMotion and _west_door_dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_update_west_door_drag(mm.relative)
 		vp.set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _west_door_dragging:
+		_update_west_door_drag(delta_px)
 
 
 class _LobbyDisplayDrawer extends Control:

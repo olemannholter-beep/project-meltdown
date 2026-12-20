@@ -8,8 +8,8 @@ extends Node3D
 ## mounts crisp flush Label3D signage (ПОЖАРНЫЙ ЩИТ, ОП-5 • ГОСТ 15855, ПЕСОК), and cleans up in _exit_tree().
 
 const PATH_KIT_GLB: String = "res://assets/models/shared/soviet_fire_station_kit.glb"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR_GL: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
@@ -19,7 +19,7 @@ const PATH_RUSTY_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_
 const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
 const PATH_CORR_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_diff_2k.png"
 const PATH_CORR_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
-const PATH_CORR_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
+const PATH_CORR_ARM: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_arm_2k.png"
 
 var _mat_fire_red: Material
 var _mat_board_cream: StandardMaterial3D
@@ -90,7 +90,7 @@ func _init_materials() -> void:
 	var rusty_arm: Texture2D = load(PATH_RUSTY_ARM) as Texture2D
 	var corr_diff: Texture2D = load(PATH_CORR_DIFF) as Texture2D
 	var corr_nor: Texture2D = load(PATH_CORR_NOR_GL) as Texture2D
-	var corr_rough: Texture2D = load(PATH_CORR_ROUGH) as Texture2D
+	var corr_arm: Texture2D = load(PATH_CORR_ARM) as Texture2D
 	var base_dark: StandardMaterial3D = load(PATH_DARK_STEEL_MAT) as StandardMaterial3D
 
 	# Weathered Soviet Fire-Crimson Enamel (chipping primer + rust grain + grease streaks, ZERO flat red!)
@@ -131,7 +131,7 @@ func _init_materials() -> void:
 
 	_mat_dark_steel = _make_weathered(weathered_shader, 3, "#23282d", "#4d2212", 1.25, 1.55, 0.48, 0.82, 0.75, rusty_diff, rusty_nor, rusty_arm)
 	_mat_cast_iron = _make_weathered(weathered_shader, 3, "#2e3338", "#5a2815", 1.35, 1.75, 0.54, 0.78, 0.80, rusty_diff, rusty_nor, rusty_arm)
-	_mat_forged_steel = _make_weathered(weathered_shader, 2, "#8c9499", "#242628", 1.45, 1.15, 0.30, 0.88, 0.55, corr_diff, corr_nor, corr_rough)
+	_mat_forged_steel = _make_weathered(weathered_shader, 2, "#8c9499", "#242628", 1.45, 1.15, 0.30, 0.88, 0.55, corr_diff, corr_nor, corr_arm)
 
 	_mat_brass = base_dark.duplicate() as StandardMaterial3D
 	_mat_brass.uv1_triplanar = true

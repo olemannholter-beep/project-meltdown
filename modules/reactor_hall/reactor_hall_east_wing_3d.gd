@@ -25,8 +25,8 @@ const EW_CRANE_Y_UPPER: float = 20.40
 const EW_TRUSS_BOT_Y: float = 24.45
 const EW_TRUSS_TOP_Y: float = 27.35
 
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
 
 const PATH_CORR_IRON_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_diff_2k.png"
 const PATH_CORR_IRON_NOR: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"

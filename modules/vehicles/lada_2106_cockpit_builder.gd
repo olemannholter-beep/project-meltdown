@@ -26,11 +26,11 @@ const PATH_RUST_ARM: String = "res://assets/materials/polyhaven/rusty_metal_04/r
 const PATH_PLATE_NOR: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_nor_gl_2k.png"
 const PATH_PLATE_ARM: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_arm_2k.png"
 
-const PATH_MAT_BAKELITE: String = "res://modules/turbine_hall/materials/industrial_bakelite.tres"
-const PATH_MAT_CHROME: String = "res://modules/turbine_hall/materials/industrial_stainless_brushed.tres"
-const PATH_MAT_RUBBER: String = "res://modules/turbine_hall/materials/industrial_rubber_gasket.tres"
-const PATH_MAT_BRASS: String = "res://modules/turbine_hall/materials/industrial_brass_aged.tres"
-const PATH_MAT_PLAQUE: String = "res://modules/turbine_hall/materials/industrial_enamel_plaque.tres"
+const PATH_MAT_BAKELITE: String = "res://shared/materials/industrial_bakelite.tres"
+const PATH_MAT_CHROME: String = "res://shared/materials/industrial_stainless_brushed.tres"
+const PATH_MAT_RUBBER: String = "res://shared/materials/industrial_rubber_gasket.tres"
+const PATH_MAT_BRASS: String = "res://shared/materials/industrial_brass_aged.tres"
+const PATH_MAT_PLAQUE: String = "res://shared/materials/industrial_enamel_plaque.tres"
 const PATH_FONT_VT323: String = "res://assets/fonts/VT323-Regular.ttf"
 const PATH_FONT_COURIER: String = "res://assets/fonts/CourierPrime-Bold.ttf"
 const PATH_FONT_KREMLIN: String = "res://assets/fonts/kremlin.ttf"
@@ -54,12 +54,33 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 		"Lada2106UnderbodySteel", Color("#1c1e20"), 0.55, 0.74, Vector3(0.7, 0.7, 0.7),
 		"", PATH_PLATE_NOR, PATH_PLATE_ARM, 0.45
 	)
-	var mat_wheel_silver: StandardMaterial3D = _make_std("Lada2106WheelSilver", Color("#9ea4aa"), 0.58, 0.38)
-	var mat_grille_matte: StandardMaterial3D = _make_std("Lada2106GrilleMatte", Color("#141618"), 0.08, 0.64)
+	var mat_wheel_silver: StandardMaterial3D = _make_pbr_mat(
+		"Lada2106WheelSilver", Color("#9ea4aa"), 0.62, 0.36, Vector3(1.5, 1.5, 1.5),
+		"", PATH_PLATE_NOR, PATH_PLATE_ARM, 0.35
+	)
+	var mat_grille_matte: StandardMaterial3D = _make_pbr_mat(
+		"Lada2106GrilleMatte", Color("#141618"), 0.12, 0.62, Vector3(1.8, 1.8, 1.8),
+		"", PATH_PLATE_NOR, PATH_PLATE_ARM, 0.30
+	)
 	var mat_tail_reflector: StandardMaterial3D = _make_std("Lada2106TailReflector", Color("#8a1212"), 0.15, 0.18)
-	var mat_walnut: StandardMaterial3D = _make_std("Lada2106WalnutTrim", Color("#472919"), 0.04, 0.38)
-	var mat_vinyl_seat: StandardMaterial3D = _make_std("Lada2106BrownVinyl", Color("#3b2820"), 0.02, 0.74)
-	var mat_headliner: StandardMaterial3D = _make_std("Lada2106Headliner", Color("#8a8272"), 0.0, 0.88)
+	var mat_walnut: StandardMaterial3D = _make_pbr_mat(
+		"Lada2106WalnutTrim", Color("#6a422a"), 0.04, 0.40, Vector3(1.6, 1.6, 1.6),
+		"res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_diff_2k.png",
+		"res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_nor_gl_2k.png",
+		"res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01_arm_2k.png", 0.50
+	)
+	var mat_vinyl_seat: StandardMaterial3D = _make_pbr_mat(
+		"Lada2106BrownVinyl", Color("#4e352a"), 0.02, 0.72, Vector3(2.0, 2.0, 2.0),
+		"res://assets/materials/polyhaven/fabric_leather_02/fabric_leather_02_diff_1k.png",
+		"res://assets/materials/polyhaven/fabric_leather_02/fabric_leather_02_nor_gl_1k.png",
+		"res://assets/materials/polyhaven/fabric_leather_02/fabric_leather_02_arm_1k.png", 0.55
+	)
+	var mat_headliner: StandardMaterial3D = _make_pbr_mat(
+		"Lada2106Headliner", Color("#9a9282"), 0.0, 0.88, Vector3(2.2, 2.2, 2.2),
+		"res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_diff_1k.png",
+		"res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_nor_gl_1k.png",
+		"res://assets/materials/polyhaven/poly_wool_herringbone/poly_wool_herringbone_arm_1k.png", 0.45
+	)
 	var mat_needle: StandardMaterial3D = _make_emissive_std("Lada2106NeedleRed", Color("#ff3a28"), Color("#ff3a28"), 1.35)
 	var mat_lada_badge: StandardMaterial3D = _make_emissive_std("Lada2106GrilleBadge", Color("#9a1818"), Color("#4d0a0a"), 0.45)
 	var mat_glass: StandardMaterial3D = StandardMaterial3D.new()
@@ -147,7 +168,7 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	# Flushed Soviet License Plates + Glovebox Plaque
 	_add_license_plate(visual_root, "FrontPlate", Vector3(0.0, 0.285, -2.147), Vector3(0.0, 180.0, 0.0), "84-04 МНТ", mat_plaque, kfont)
 	_add_license_plate(visual_root, "RearPlate", Vector3(0.0, 0.59, 2.054), Vector3.ZERO, "84-04 МНТ", mat_plaque, kfont)
-	_add_plaque_small(visual_root, "GloveboxPlaque", Vector3(0.35, 0.75, -0.482), Vector3.ZERO, 0.24, 0.048, "VAZ-2106 • SECTOR 84", mat_plaque, kfont)
+	_add_plaque_small(visual_root, "GloveboxPlaque", Vector3(0.35, 0.75, -0.482), Vector3.ZERO, 0.24, 0.048, "VAZ-2106 - SECTOR 84", mat_plaque, kfont)
 
 	# --- 2. Articulated Front Left & Front Right Doors ---
 	var door_fl_pivot: Node3D = Node3D.new()
@@ -345,12 +366,16 @@ static func build_lada_visuals(owner_vehicle: Node3D) -> Dictionary:
 	_add_box(cluster_root, "JewelBezelLowFuel", Vector3(0.016, 0.011, 0.006), Vector3(0.225, 0.044, 0.002), mat_bakelite)
 	_add_box(cluster_root, "JewelLampLowFuel", Vector3(0.011, 0.007, 0.007), Vector3(0.225, 0.044, 0.003), mat_jewel_low_fuel)
 
-	# CAD Steering Wheel + Wiper Stalk + Ignition Key + Headlight Rocker
+	# CAD Steering Wheel (2-node tilt + pure local Z spin rig) + Wiper Stalk + Ignition Key + Headlight Rocker
+	var steering_tilt: Node3D = Node3D.new()
+	steering_tilt.name = "SteeringColumnTilt"
+	steering_tilt.position = Vector3(-0.35, 0.835, -0.34)
+	steering_tilt.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
+	cockpit_root.add_child(steering_tilt)
+
 	var steering_wheel: Node3D = Node3D.new()
 	steering_wheel.name = "SteeringWheelPivot"
-	steering_wheel.position = Vector3(-0.35, 0.835, -0.34)
-	steering_wheel.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
-	cockpit_root.add_child(steering_wheel)
+	steering_tilt.add_child(steering_wheel)
 	_instantiate_glb(steering_wheel, "SteeringWheel_CAD", PATH_GLB_STEER, slot_map, glb_meshes)
 
 	var wiper_stalk_pivot: Node3D = Node3D.new()

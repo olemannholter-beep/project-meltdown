@@ -42,30 +42,30 @@ const AIRLOCK_DOOR_MAX_DEG: float = 82.0
 const AIRLOCK_DOOR_DRAG_PIXELS: float = 240.0
 const AIRLOCK_INTERACT_RANGE_M: float = 4.4
 
-const PATH_CORR_FLOOR_MAT: String = "res://modules/turbine_hall/materials/corridor_floor_wet.tres"
-const PATH_CORR_UPPER_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_upper.tres"
-const PATH_CORR_CEILING_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_ceiling.tres"
-const PATH_CORR_RIB_MAT: String = "res://modules/turbine_hall/materials/corridor_concrete_rib.tres"
-const PATH_CORR_DADO_MAT: String = "res://modules/turbine_hall/materials/corridor_dado_green.tres"
-const PATH_CORR_STRIPE_MAT: String = "res://modules/turbine_hall/materials/corridor_stripe_ochre.tres"
-const PATH_DOOR_OLIVE_MAT: String = "res://modules/turbine_hall/materials/blast_door_armor_olive.tres"
-const PATH_DOOR_SLATE_MAT: String = "res://modules/turbine_hall/materials/blast_door_armor_slate.tres"
-const PATH_DOOR_FRAME_MAT: String = "res://modules/turbine_hall/materials/doorframe_cast_iron.tres"
-const PATH_DOOR_GUNMETAL_MAT: String = "res://modules/turbine_hall/materials/doorframe_gunmetal_trim.tres"
-const PATH_DOOR_CRIMSON_MAT: String = "res://modules/turbine_hall/materials/door_hardware_crimson.tres"
-const PATH_DOOR_CHEVRON_MAT: String = "res://modules/turbine_hall/materials/door_hazard_chevron.tres"
-const PATH_DOOR_GLASS_MAT: String = "res://modules/turbine_hall/materials/door_armored_glass.tres"
-const PATH_CORR_DUCT_MAT: String = "res://modules/turbine_hall/materials/corridor_galvanized_duct.tres"
-const PATH_CORR_GRATE_MAT: String = "res://modules/turbine_hall/materials/corridor_metal_grate.tres"
-const PATH_CORR_GOST_BLUE_MAT: String = "res://modules/turbine_hall/materials/corridor_pipe_gost_blue.tres"
-const PATH_IND_RUBBER_MAT: String = "res://modules/turbine_hall/materials/industrial_rubber_gasket.tres"
-const PATH_IND_BRASS_MAT: String = "res://modules/turbine_hall/materials/industrial_brass_aged.tres"
-const PATH_IND_PLAQUE_MAT: String = "res://modules/turbine_hall/materials/industrial_enamel_plaque.tres"
-const PATH_IND_CREAM_MAT: String = "res://modules/turbine_hall/materials/industrial_enamel_cream.tres"
-const PATH_IND_BAKELITE_MAT: String = "res://modules/turbine_hall/materials/industrial_bakelite.tres"
-const PATH_IND_STAINLESS_MAT: String = "res://modules/turbine_hall/materials/industrial_stainless_brushed.tres"
+const PATH_CORR_FLOOR_MAT: String = "res://shared/materials/corridor_floor_wet.tres"
+const PATH_CORR_UPPER_MAT: String = "res://shared/materials/corridor_concrete_upper.tres"
+const PATH_CORR_CEILING_MAT: String = "res://shared/materials/corridor_concrete_ceiling.tres"
+const PATH_CORR_RIB_MAT: String = "res://shared/materials/corridor_concrete_rib.tres"
+const PATH_CORR_DADO_MAT: String = "res://shared/materials/corridor_dado_green.tres"
+const PATH_CORR_STRIPE_MAT: String = "res://shared/materials/corridor_stripe_ochre.tres"
+const PATH_DOOR_OLIVE_MAT: String = "res://shared/materials/blast_door_armor_olive.tres"
+const PATH_DOOR_SLATE_MAT: String = "res://shared/materials/blast_door_armor_slate.tres"
+const PATH_DOOR_FRAME_MAT: String = "res://shared/materials/doorframe_cast_iron.tres"
+const PATH_DOOR_GUNMETAL_MAT: String = "res://shared/materials/doorframe_gunmetal_trim.tres"
+const PATH_DOOR_CRIMSON_MAT: String = "res://shared/materials/door_hardware_crimson.tres"
+const PATH_DOOR_CHEVRON_MAT: String = "res://shared/materials/door_hazard_chevron.tres"
+const PATH_DOOR_GLASS_MAT: String = "res://shared/materials/door_armored_glass.tres"
+const PATH_CORR_DUCT_MAT: String = "res://shared/materials/corridor_galvanized_duct.tres"
+const PATH_CORR_GRATE_MAT: String = "res://shared/materials/corridor_metal_grate.tres"
+const PATH_CORR_GOST_BLUE_MAT: String = "res://shared/materials/corridor_pipe_gost_blue.tres"
+const PATH_IND_RUBBER_MAT: String = "res://shared/materials/industrial_rubber_gasket.tres"
+const PATH_IND_BRASS_MAT: String = "res://shared/materials/industrial_brass_aged.tres"
+const PATH_IND_PLAQUE_MAT: String = "res://shared/materials/industrial_enamel_plaque.tres"
+const PATH_IND_CREAM_MAT: String = "res://shared/materials/industrial_enamel_cream.tres"
+const PATH_IND_BAKELITE_MAT: String = "res://shared/materials/industrial_bakelite.tres"
+const PATH_IND_STAINLESS_MAT: String = "res://shared/materials/industrial_stainless_brushed.tres"
 
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_PLATE_DIFF: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_diff_2k.png"
 const PATH_PLATE_NOR_GL: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_nor_gl_2k.png"
 const PATH_PLATE_ARM: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_arm_2k.png"
@@ -2026,33 +2026,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = get_viewport().get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		var hit_info: Vector2i = _raycast_door_info(ray_pos, AIRLOCK_INTERACT_RANGE_M)
 		if hit_info.x >= 0:
 			_toggle_door(hit_info.x)
 			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var sp: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					sp = get_viewport().get_visible_rect().size * 0.5
-				var hit_info: Vector2i = _raycast_door_info(sp, AIRLOCK_INTERACT_RANGE_M)
-				if hit_info.x >= 0:
-					_begin_door_drag(hit_info.x, float(hit_info.y))
-					get_viewport().set_input_as_handled()
-			elif _dragging_door_idx >= 0:
-				_end_door_drag()
-				get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var sp: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit_info: Vector2i = _raycast_door_info(sp, AIRLOCK_INTERACT_RANGE_M)
+		if hit_info.x >= 0:
+			_begin_door_drag(hit_info.x, float(hit_info.y))
+			get_viewport().set_input_as_handled()
+	elif event.is_action_released("primary_action") and _dragging_door_idx >= 0:
+		_end_door_drag()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging_door_idx >= 0:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_update_door_drag(mm.relative)
 		get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _dragging_door_idx >= 0:
+		_update_door_drag(delta_px)
 
 
 func _raycast_door_info(screen_pos: Vector2, max_dist: float) -> Vector2i:

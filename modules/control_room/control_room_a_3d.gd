@@ -78,7 +78,7 @@ const PATH_CCTV_SHADER: String = "res://modules/control_room/cctv_crt_monitor.gd
 const PATH_TIRED_ENAMEL_SHADER: String = "res://modules/control_room/bshu_tired_enamel.gdshader"
 const PATH_TILED_FLOOR_SHADER: String = "res://modules/control_room/shaders/bshu_tiled_control_floor.gdshader"
 const PATH_BRUTALIST_WALL_SHADER: String = "res://modules/control_room/shaders/bshu_brutalist_concrete_wall.gdshader"
-const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
+const PATH_LEAF_SHADER: String = "res://shared/shaders/lobby_botanical_leaf.gdshader"
 
 # Poly Haven 1K/2K CC0 PBR maps (strictly nor_gl + arm ORM)
 const PATH_TILES_DIFF: String = "res://assets/materials/polyhaven/interior_tiles/interior_tiles_diff_2k.png"
@@ -136,11 +136,11 @@ const PATH_PLASTER_DIFF: String = "res://assets/materials/polyhaven/plastered_wa
 const PATH_PLASTER_NOR: String = "res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_nor_gl_2k.png"
 const PATH_PLASTER_ARM: String = "res://assets/materials/polyhaven/plastered_wall_04/plastered_wall_04_arm_2k.png"
 
-const PATH_CORR_STRIPE_MAT: String = "res://modules/turbine_hall/materials/corridor_stripe_ochre.tres"
-const PATH_GLASS_MAT: String = "res://modules/turbine_hall/materials/door_armored_glass.tres"
+const PATH_CORR_STRIPE_MAT: String = "res://shared/materials/corridor_stripe_ochre.tres"
+const PATH_GLASS_MAT: String = "res://shared/materials/door_armored_glass.tres"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
 const PATH_AUDIO_HUM: String = "res://assets/audio/reactor/server_rack_hum_loop.wav"
 const PATH_AUDIO_RELAY: String = "res://assets/audio/reactor/mainframe_drone_loop.wav"
 const PATH_AUDIO_BALLAST: String = "res://assets/audio/reactor_hall/corridor_fluorescent_hum_50hz_loop.wav"

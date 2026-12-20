@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cb240jyt0wcqh"
+path="res://.godot/imported/camera.glsl-3bf95b1dd51122303a40bf33c51d5e93.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/camera.glsl"
+dest_files=["res://.godot/imported/camera.glsl-3bf95b1dd51122303a40bf33c51d5e93.res"]
+
+[params]
+

@@ -20,9 +20,18 @@ uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic
 
 uniform float alpha_scissor : hint_range(0.10, 0.85) = 0.42;
 uniform float distance_alpha_compensation : hint_range(0.0, 0.30) = 0.16;
+uniform vec2 wind_dir = vec2(-0.93, 0.37);
+uniform float wind_gust_strength : hint_range(0.0, 2.5) = 1.0;
+uniform float gust_travel_speed : hint_range(0.0, 4.0) = 0.52;
 uniform float wind_speed : hint_range(0.0, 4.0) = 1.15;
-uniform float trunk_sway_amp : hint_range(0.0, 0.60) = 0.14;
-uniform float branch_flutter_amp : hint_range(0.0, 0.30) = 0.055;
+uniform float trunk_sway_amp : hint_range(0.0, 1.50) = 0.58;
+uniform float branch_flutter_amp : hint_range(0.0, 0.60) = 0.20;
+uniform vec4 brush_contact_0 = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 brush_contact_dir_0 = vec4(0.0, 2.8, 0.0, 5.2);
+uniform vec4 brush_contact_1 = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 brush_contact_dir_1 = vec4(0.0, 2.8, 0.0, 5.2);
+
+#include "res://modules/exterior/shaders/taiga_wind_common.gdshaderinc"
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.05;
 uniform float backlight_strength : hint_range(0.0, 1.5) = 0.56;
 uniform vec3 backlight_tint : source_color = vec3(0.28, 0.44, 0.25);
@@ -38,22 +47,16 @@ varying vec3 v_unflipped_view_nrm;
 
 void vertex() {
 	vec3 world_origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float trunk_w = COLOR.r;
-	float radial_w = COLOR.g;
-	float branch_phase = COLOR.b * 6.2831853;
 	v_canopy_ao = clamp(COLOR.a, 0.25, 1.0);
 
 	// Coherent Siberian world-space wind transformed into model space (1:1 identical to bark & impostor shaders!)
-	float t_macro = TIME * wind_speed + world_origin.x * 0.19 + world_origin.z * 0.23;
-	float gust_x = (sin(t_macro) * 0.65 + sin(t_macro * 2.13 + 1.1) * 0.35) * trunk_sway_amp * trunk_w;
-	float gust_z = (cos(t_macro * 0.83 + 0.7) * 0.65 + cos(t_macro * 1.77) * 0.35) * (trunk_sway_amp * 0.65) * trunk_w;
-
-	float t_branch = TIME * (wind_speed * 2.15) + branch_phase + world_origin.x * 0.31;
-	float flutter = sin(t_branch) * branch_flutter_amp * radial_w * (0.35 + 0.65 * trunk_w);
-	float lift = cos(t_branch * 1.27) * (branch_flutter_amp * 0.42) * radial_w;
-
 	mat3 inv_model = inverse(mat3(MODEL_MATRIX));
-	vec3 world_disp = vec3(gust_x + flutter, lift, gust_z + flutter * 0.55);
+	vec3 world_disp = eval_taiga_wind_disp(
+		world_origin, COLOR, TIME, wind_dir, wind_gust_strength,
+		gust_travel_speed, wind_speed, trunk_sway_amp, branch_flutter_amp
+	);
+	world_disp += eval_taiga_brush_contact_disp(world_origin, VERTEX, COLOR, brush_contact_0, brush_contact_dir_0);
+	world_disp += eval_taiga_brush_contact_disp(world_origin, VERTEX, COLOR, brush_contact_1, brush_contact_dir_1);
 	VERTEX += inv_model * world_disp;
 
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

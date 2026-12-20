@@ -22,8 +22,8 @@ const PATH_CROWBAR_GLB: String = "res://assets/models/reactor/soviet_crowbar_pry
 const PATH_FUEL_GLB: String = "res://assets/models/reactor/rbmk_spent_fuel_assembly.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
 const PATH_GREEN_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
@@ -69,10 +69,11 @@ const MAGAZINE_LOCAL_POS: Vector3 = Vector3(-0.35, 0.0, -0.35)
 const CRADLE_LOCAL_POS: Vector3 = Vector3(3.10, 0.0, -4.60)
 const BOARD_LOCAL_POS: Vector3 = Vector3(-2.05, 0.0, -1.50)
 const BOARD_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, -18.0, 0.0)
-const PEDESTAL_LOCAL_POS: Vector3 = Vector3(-0.60, 0.0, -2.85)
-const PEDESTAL_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, -25.0, 0.0)
+const PEDESTAL_LOCAL_POS: Vector3 = Vector3(1.80, 0.0, -9.40)
+const PEDESTAL_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, 82.0, 0.0)
 const JIB_LOCAL_POS: Vector3 = Vector3(-1.20, 0.0, -4.40)
 const JIB_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, -32.0, 0.0)
+const CROWBAR_ITEM_ID: String = "soviet_crowbar_lom"
 
 const TURRET_SLOT_OFFSETS: Array[Vector3] = [
 	Vector3(0.35, 0.0, 0.35),    # Slot 0 -> Station (0, 0, 0) = exact FRESH_WELL_WORLD!
@@ -124,6 +125,9 @@ var _static_body: StaticBody3D = null
 
 var _crowbar_equipped: bool = false
 var _crowbar_in_rack: bool = true
+var _cached_inv: PlayerInventoryController3D = null
+var _green_zone_decal: Decal = null
+var _green_zone_tex: ImageTexture = null
 var _viewmodel_pivot: Node3D = null
 var _viewmodel_cam: Camera3D = null
 var _active_drag_lever: String = ""
@@ -222,6 +226,11 @@ func _exit_tree() -> void:
 	_cradle_root = null
 	_board_root = null
 	_pedestal_root = null
+	_cached_inv = null
+	if is_instance_valid(_green_zone_decal):
+		_green_zone_decal.texture_albedo = null
+	_green_zone_decal = null
+	_green_zone_tex = null
 
 
 func _kill_all_tweens() -> void:
@@ -325,7 +334,7 @@ func is_crate_docked_in_cradle(crate: FuelPalletBox3D) -> bool:
 		return false
 	var c_pos: Vector3 = get_cradle_world_center()
 	var d_xz: float = Vector2(crate.global_position.x - c_pos.x, crate.global_position.z - c_pos.z).length()
-	return d_xz <= 0.85 and crate.global_position.y <= 0.22
+	return d_xz <= 1.10 and crate.global_position.y <= 0.22
 
 
 func get_docked_crate() -> FuelPalletBox3D:
@@ -716,17 +725,9 @@ func _build_station_cad_and_proxies() -> void:
 			var rim_pos: Vector3 = MAGAZINE_LOCAL_POS + s_off + Vector3(cos(a) * 0.175, 0.90, sin(a) * 0.175)
 			_add_box_proxy(funnel_body, "FunnelRimSlat_%d_%d" % [int(s_off.x * 100.0 + s_off.z * 10.0), si], Vector3(0.08, 0.11, 0.032), rim_pos, Vector3(24.0, rad_to_deg(-a) + 90.0, 0.0))
 
-	# 2. Forklift Pallet Receiving Cradle (open East +X side for SovietForklift3D!)
-	_cradle_root = cad_inst.find_child("ReceivingCradle", true, false) as Node3D
-	if _cradle_root == null:
-		_cradle_root = Node3D.new()
-		_cradle_root.name = "ReceivingCradle"
-	_reparent_local(_cradle_root, self, CRADLE_LOCAL_POS)
-
-	_add_box_proxy(_static_body, "CradleFloorSkidsProxy", Vector3(1.26, 0.038, 3.96), CRADLE_LOCAL_POS + Vector3(0.0, 0.019, 0.0))
-	_add_box_proxy(_static_body, "CradleWestStopProxy", Vector3(0.14, 0.36, 4.02), CRADLE_LOCAL_POS + Vector3(-0.65, 0.18, 0.0))
-	_add_box_proxy(_static_body, "CradleGuideNorthProxy", Vector3(1.46, 0.32, 0.12), CRADLE_LOCAL_POS + Vector3(0.02, 0.16, -2.01))
-	_add_box_proxy(_static_body, "CradleGuideSouthProxy", Vector3(1.46, 0.32, 0.12), CRADLE_LOCAL_POS + Vector3(0.02, 0.16, 2.01))
+	# 2. Flush Painted Green Forklift Loading Zone (replaces raised steel cradle rails/grate)
+	_cradle_root = null
+	_build_green_loading_zone(kremlin_font)
 
 	# Wooden-lid stowage zone pad beside Receiving Cradle (clear of East +X forklift lane)
 	var lid_zone_pos: Vector3 = CRADLE_LOCAL_POS + Vector3(0.0, 0.002, 4.10)
@@ -813,9 +814,9 @@ func _build_station_cad_and_proxies() -> void:
 		_clamp_btn_pivot.add_child(_clamp_btn_body)
 		_add_cyl_proxy(_clamp_btn_body, "ClampBtnProxy", 0.042, 0.048, Vector3(0.0, 0.018, 0.0))
 
-	# Grounded armored floor power conduit connecting Control Pedestal to Jib Crane Pillar
-	var cond_a: Vector3 = PEDESTAL_LOCAL_POS + Vector3(-0.15, 0.024, -0.25)
-	var cond_b: Vector3 = JIB_LOCAL_POS + Vector3(0.25, 0.024, 0.25)
+	# Grounded armored floor power conduit connecting Control Pedestal to Jib Crane Pillar (West of loading zone)
+	var cond_a: Vector3 = PEDESTAL_LOCAL_POS + Vector3(-0.20, 0.024, 0.25)
+	var cond_b: Vector3 = JIB_LOCAL_POS + Vector3(0.25, 0.024, -0.25)
 	var cond_mid: Vector3 = (cond_a + cond_b) * 0.5
 	var cond_len: float = cond_a.distance_to(cond_b)
 	var cond_mi: MeshInstance3D = MeshInstance3D.new()
@@ -901,6 +902,22 @@ func _build_station_lighting() -> void:
 	jib_fill.distance_fade_enabled = false
 	add_child(jib_fill)
 	_facility_lights.append({"light": jib_fill, "base": 52.0})
+
+	var ped_spot: SpotLight3D = SpotLight3D.new()
+	ped_spot.name = "FreshFuelPedestalWorkSpot"
+	ped_spot.position = PEDESTAL_LOCAL_POS + Vector3(0.15, 3.60, -0.45)
+	ped_spot.look_at_from_position(ped_spot.position, PEDESTAL_LOCAL_POS + Vector3(0.0, 1.05, 0.0), Vector3.UP)
+	ped_spot.light_color = Color("#ffbe6b")
+	ped_spot.light_energy = 26.0
+	ped_spot.spot_range = 7.5
+	ped_spot.spot_angle = 44.0
+	ped_spot.spot_attenuation = 1.40
+	ped_spot.light_specular = 1.25
+	ped_spot.shadow_enabled = false
+	ped_spot.light_volumetric_fog_energy = 0.0
+	ped_spot.distance_fade_enabled = false
+	add_child(ped_spot)
+	_facility_lights.append({"light": ped_spot, "base": 26.0})
 
 
 func _setup_audio() -> void:
@@ -1081,10 +1098,126 @@ func _add_grounded_label(p_parent: Node3D, l_name: String, pos: Vector3, rot_deg
 	p_parent.add_child(lbl)
 
 
+func _build_green_loading_zone(kremlin_font: Font) -> void:
+	var w: int = 512
+	var h: int = 1024
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var col_border: Color = Color("#2eb85c")
+	var col_inner_line: Color = Color("#46e078")
+	var col_fill: Color = Color("#1b6e37")
+	var col_dark: Color = Color("#0c2b17")
+
+	for py: int in range(h):
+		for px: int in range(w):
+			var edge_x: int = mini(px, w - 1 - px)
+			var edge_y: int = mini(py, h - 1 - py)
+			var edge_d: int = mini(edge_x, edge_y)
+			# Deterministic weathered concrete paint chip/scuff mask
+			var grit: float = fposmod(sin(float(px) * 12.9898 + float(py) * 78.233) * 43758.5453, 1.0)
+			var wear: float = 0.84 + 0.16 * grit
+			if grit < 0.045:
+				wear *= 0.45
+
+			var c: Color = Color(0.0, 0.0, 0.0, 0.0)
+			if edge_d >= 6 and edge_d < 28:
+				c = col_border
+				c.a = 0.90 * wear
+			elif edge_d >= 28 and edge_d < 34:
+				c = col_dark
+				c.a = 0.55 * wear
+			elif edge_d >= 46 and edge_d < 54:
+				var dash_coord: int = py if edge_x < edge_y else px
+				if (dash_coord / 36) % 2 == 0:
+					c = col_inner_line
+					c.a = 0.72 * wear
+			elif edge_d >= 54:
+				# Subtle diagonal hatch near outer margin, soft translucent bay wash inside
+				var stripe_val: int = (px + py) % 64
+				var near_margin: bool = edge_d < 96
+				if near_margin and stripe_val < 20:
+					c = col_border
+					c.a = 0.34 * wear
+				else:
+					c = col_fill
+					c.a = 0.22 * wear
+
+			# East (+X) forklift entry chevrons pointing West (-X) into the bay
+			if px >= 370 and px <= 465:
+				for cy: int in [260, 512, 764]:
+					var dy: int = absi(py - cy)
+					if dy <= 52:
+						var tip_x: int = 382 + dy
+						if px >= tip_x and px <= tip_x + 22:
+							c = col_inner_line
+							c.a = 0.86 * wear
+
+			if c.a > 0.005:
+				img.set_pixel(px, py, c)
+
+	img.generate_mipmaps()
+	_green_zone_tex = ImageTexture.create_from_image(img)
+
+	_green_zone_decal = Decal.new()
+	_green_zone_decal.name = "GreenLoadingZoneDecal"
+	_green_zone_decal.position = CRADLE_LOCAL_POS + Vector3(0.0, 0.02, 0.0)
+	_green_zone_decal.size = Vector3(2.05, 0.45, 4.65)
+	_green_zone_decal.texture_albedo = _green_zone_tex
+	_green_zone_decal.albedo_mix = 0.90
+	_green_zone_decal.upper_fade = 0.08
+	_green_zone_decal.lower_fade = 0.08
+	_green_zone_decal.normal_fade = 0.50
+	_green_zone_decal.cull_mask = 1
+	_green_zone_decal.distance_fade_enabled = true
+	_green_zone_decal.distance_fade_begin = 38.0
+	_green_zone_decal.distance_fade_length = 12.0
+	add_child(_green_zone_decal)
+
+	_add_grounded_label(
+		self,
+		"GreenLoadingZoneLabel",
+		CRADLE_LOCAL_POS + Vector3(-0.36, 0.006, 0.0),
+		Vector3(-90.0, 90.0, 0.0),
+		"ЗОНА ВЫГРУЗКИ ТВС",
+		Color(0.49, 1.0, 0.62, 0.88),
+		kremlin_font,
+		0.0018
+	)
+
+
+func _find_inventory_controller() -> PlayerInventoryController3D:
+	if is_instance_valid(_cached_inv):
+		return _cached_inv
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	var root_search: Node = tree.current_scene if tree.current_scene != null else tree.root
+	if root_search != null:
+		_cached_inv = root_search.find_child("PlayerInventoryController3D", true, false) as PlayerInventoryController3D
+	return _cached_inv
+
+
+func _reset_inv_crowbar_pry_pose() -> void:
+	var inv: PlayerInventoryController3D = _find_inventory_controller()
+	if inv == null:
+		return
+	var piv: Node3D = inv.get_viewmodel_pivot()
+	if is_instance_valid(piv) and piv.get_child_count() > 0:
+		var ch: Node3D = piv.get_child(0) as Node3D
+		if is_instance_valid(ch):
+			ch.position = Vector3.ZERO
+			ch.rotation_degrees = Vector3.ZERO
+
+
 # ==============================================================================
 # CROWBAR & HOIST CONTROL INTERACTIONS (100% Physical 3D Raycast & Pointer Drag)
 # ==============================================================================
 func is_crowbar_equipped() -> bool:
+	var inv: PlayerInventoryController3D = _find_inventory_controller()
+	if inv != null:
+		var held: InventoryItemData = inv.get_active_held_item()
+		return held != null and held.id == CROWBAR_ITEM_ID
 	return _crowbar_equipped
 
 
@@ -1099,7 +1232,7 @@ func qa_rack_crowbar() -> void:
 func qa_pry_crate_with_crowbar(crate: FuelPalletBox3D) -> RigidBody3D:
 	if not is_instance_valid(crate) or crate.box_state != FuelPalletBox3D.BoxState.SEALED_FULL:
 		return null
-	if not _crowbar_equipped:
+	if not is_crowbar_equipped():
 		_equip_crowbar()
 	# Toss pried wooden lid cleanly South (+Z) onto LidStowageZone ("ЗОНА КРЫШЕК"), keeping the East (+X) forklift lane clear!
 	var lid_rb: RigidBody3D = crate.pry_lid_with_crowbar(Vector3(0.0, 0.90, 1.0))
@@ -1112,6 +1245,25 @@ func qa_pry_crate_with_crowbar(crate: FuelPalletBox3D) -> RigidBody3D:
 
 
 func _equip_crowbar() -> void:
+	var inv: PlayerInventoryController3D = _find_inventory_controller()
+	if inv != null:
+		if not inv.has_item(CROWBAR_ITEM_ID):
+			var c_item: InventoryItemData = InventoryItemRegistry.get_item(CROWBAR_ITEM_ID)
+			if c_item == null or inv.try_pickup_item(c_item, 1) > 0:
+				return
+		if inv.belt_container != null:
+			var b_idx: int = inv.belt_container.find_first_slot_with_item(CROWBAR_ITEM_ID)
+			if b_idx >= 0:
+				inv.select_belt_slot(b_idx)
+		_crowbar_in_rack = false
+		if is_instance_valid(_crowbar_node):
+			_crowbar_node.visible = false
+		if is_instance_valid(_crowbar_col):
+			_crowbar_col.disabled = true
+		_play_one_shot(_ped_audio, _detent_streams, -6.0)
+		crowbar_equipped_changed.emit(true)
+		return
+
 	if _crowbar_equipped:
 		return
 	_crowbar_equipped = true
@@ -1126,6 +1278,25 @@ func _equip_crowbar() -> void:
 
 
 func _rack_crowbar(animate: bool = true) -> void:
+	var inv: PlayerInventoryController3D = _find_inventory_controller()
+	if inv != null:
+		inv.remove_one_item_by_id(CROWBAR_ITEM_ID)
+		_crowbar_equipped = false
+		_crowbar_in_rack = true
+		if is_instance_valid(_crowbar_node) and is_instance_valid(_crowbar_orig_parent):
+			if _crowbar_node.get_parent() != _crowbar_orig_parent:
+				if _crowbar_node.get_parent() != null:
+					_crowbar_node.get_parent().remove_child(_crowbar_node)
+				_crowbar_orig_parent.add_child(_crowbar_node)
+			_crowbar_node.scale = Vector3.ONE
+			_crowbar_node.transform = _crowbar_rack_local_xf
+			_crowbar_node.visible = true
+		if is_instance_valid(_crowbar_col):
+			_crowbar_col.disabled = false
+		_play_one_shot(_ped_audio, _detent_streams, -5.0)
+		crowbar_equipped_changed.emit(false)
+		return
+
 	_detach_crowbar_viewmodel()
 	_crowbar_equipped = false
 	_crowbar_in_rack = true
@@ -1206,6 +1377,37 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 
+	var inv: PlayerInventoryController3D = _find_inventory_controller()
+	if inv != null:
+		if _prying_active and is_instance_valid(_pry_target_crate) and is_crowbar_equipped():
+			_pry_progress = minf(_pry_progress + delta / PRY_DURATION_SEC, 1.0)
+			var lever_pitch: float = sin(_pry_progress * PI * 1.5) * 0.28 - _pry_progress * 0.35
+			var vm_piv: Node3D = inv.get_viewmodel_pivot()
+			if is_instance_valid(vm_piv) and vm_piv.get_child_count() > 0:
+				var vm_child: Node3D = vm_piv.get_child(0) as Node3D
+				if is_instance_valid(vm_child):
+					vm_child.position = Vector3(-0.08 * _pry_progress, -0.04 * sin(_pry_progress * PI), -0.14 * _pry_progress)
+					vm_child.rotation_degrees = Vector3(rad_to_deg(lever_pitch), 0.0, 0.0)
+			if not _pry_creak_played and _pry_progress >= 0.15:
+				_pry_creak_played = true
+				_play_one_shot(_pry_audio, _pry_creak_streams, -3.0)
+			if _pry_progress >= 1.0:
+				var crate_done: FuelPalletBox3D = _pry_target_crate
+				_prying_active = false
+				_pry_target_crate = null
+				_pry_progress = 0.0
+				_pry_creak_played = false
+				_reset_inv_crowbar_pry_pose()
+				qa_pry_crate_with_crowbar(crate_done)
+		else:
+			if _prying_active:
+				_prying_active = false
+				_pry_target_crate = null
+				_pry_progress = 0.0
+				_pry_creak_played = false
+			_reset_inv_crowbar_pry_pose()
+		return
+
 	if _crowbar_equipped and is_instance_valid(_crowbar_node):
 		var cam: Camera3D = _get_active_camera()
 		if cam != null and cam != _viewmodel_cam:
@@ -1213,19 +1415,19 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_viewmodel_pivot):
 			if _prying_active and is_instance_valid(_pry_target_crate):
 				_pry_progress = minf(_pry_progress + delta / PRY_DURATION_SEC, 1.0)
-				var lever_pitch: float = sin(_pry_progress * PI * 1.5) * 0.28 - _pry_progress * 0.35
+				var lever_pitch2: float = sin(_pry_progress * PI * 1.5) * 0.28 - _pry_progress * 0.35
 				_crowbar_node.position = VIEWMODEL_CROWBAR_POS + Vector3(-0.08 * _pry_progress, -0.04 * sin(_pry_progress * PI), -0.14 * _pry_progress)
-				_crowbar_node.rotation_degrees = VIEWMODEL_CROWBAR_ROT_DEG + Vector3(rad_to_deg(lever_pitch), 0.0, 0.0)
+				_crowbar_node.rotation_degrees = VIEWMODEL_CROWBAR_ROT_DEG + Vector3(rad_to_deg(lever_pitch2), 0.0, 0.0)
 				if not _pry_creak_played and _pry_progress >= 0.15:
 					_pry_creak_played = true
 					_play_one_shot(_pry_audio, _pry_creak_streams, -3.0)
 				if _pry_progress >= 1.0:
-					var crate_done: FuelPalletBox3D = _pry_target_crate
+					var crate_done2: FuelPalletBox3D = _pry_target_crate
 					_prying_active = false
 					_pry_target_crate = null
 					_pry_progress = 0.0
 					_pry_creak_played = false
-					qa_pry_crate_with_crowbar(crate_done)
+					qa_pry_crate_with_crowbar(crate_done2)
 			else:
 				_crowbar_node.position = VIEWMODEL_CROWBAR_POS + Vector3(0.0, sin(_elapsed * 2.4) * 0.004, 0.0)
 				_crowbar_node.rotation_degrees = VIEWMODEL_CROWBAR_ROT_DEG
@@ -1235,12 +1437,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or GameState.qa_smoke_mode:
 		return
 
-	if event is InputEventKey:
-		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and ek.physical_keycode == KEY_G and _crowbar_equipped:
-			_drop_crowbar_to_floor()
-			get_viewport().set_input_as_handled()
-			return
+	if event.is_action_pressed("drop_item") and _crowbar_equipped and _find_inventory_controller() == null:
+		_drop_crowbar_to_floor()
+		get_viewport().set_input_as_handled()
+		return
 
 	if event.is_action_pressed("interact"):
 		var ray_pos: Vector2 = _get_pointer_screen_pos()
@@ -1249,26 +1449,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var ray_pos: Vector2 = _get_pointer_screen_pos()
-				var hit_col: Object = _raycast_station(ray_pos)
-				if _try_handle_press(hit_col, true):
-					get_viewport().set_input_as_handled()
-					return
-			else:
-				var was_active: bool = is_dragging()
-				cancel_drag()
-				if was_active:
-					get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var ray_pos: Vector2 = _get_pointer_screen_pos()
+		var hit_col: Object = _raycast_station(ray_pos)
+		if _try_handle_press(hit_col, true):
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("primary_action"):
+		var was_active: bool = is_dragging()
+		cancel_drag()
+		_reset_inv_crowbar_pry_pose()
+		if was_active:
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if not _active_drag_lever.is_empty():
-			_lever_drag_accum = clampf(_lever_drag_accum - mm.relative.y * 0.012, -1.0, 1.0)
-			_set_lever_value(_active_drag_lever, _lever_drag_accum)
+			_update_hoist_lever_drag(mm.relative.y)
 			get_viewport().set_input_as_handled()
+
+
+func _update_hoist_lever_drag(rel_y: float) -> void:
+	_lever_drag_accum = clampf(_lever_drag_accum - rel_y * 0.012, -1.0, 1.0)
+	_set_lever_value(_active_drag_lever, _lever_drag_accum)
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if not _active_drag_lever.is_empty():
+		_update_hoist_lever_drag(delta_px.y)
 
 
 func _try_handle_press(col: Object, is_lmb_drag: bool) -> bool:
@@ -1276,11 +1483,11 @@ func _try_handle_press(col: Object, is_lmb_drag: bool) -> bool:
 		return false
 
 	# 1. Equip / Rack 3D Crowbar
-	if col == _crowbar_body and not _crowbar_equipped:
+	if col == _crowbar_body and _crowbar_in_rack:
 		_equip_crowbar()
 		return true
 	if col == _board_body:
-		if _crowbar_equipped:
+		if is_crowbar_equipped() and not _crowbar_in_rack:
 			_rack_crowbar(true)
 			return true
 		if _crowbar_in_rack:
@@ -1288,7 +1495,7 @@ func _try_handle_press(col: Object, is_lmb_drag: bool) -> bool:
 			return true
 
 	# 2. Pry SEALED_FULL FuelPalletBox3D with equipped Crowbar!
-	if _crowbar_equipped and col is FuelPalletBox3D:
+	if is_crowbar_equipped() and col is FuelPalletBox3D:
 		var crate: FuelPalletBox3D = col as FuelPalletBox3D
 		if crate.box_state == FuelPalletBox3D.BoxState.SEALED_FULL:
 			if is_lmb_drag:
@@ -1375,9 +1582,7 @@ func _get_pointer_screen_pos() -> Vector2:
 	var vp: Viewport = get_viewport()
 	if vp == null:
 		return Vector2.ZERO
-	if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-		return vp.get_mouse_position()
-	return vp.get_visible_rect().size * 0.5
+	return InputRouter.get_aim_screen_pos(vp)
 
 
 func _raycast_station(screen_pos: Vector2) -> Object:

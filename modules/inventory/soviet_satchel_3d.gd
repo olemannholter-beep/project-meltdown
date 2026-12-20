@@ -19,6 +19,13 @@ const POSE_OPEN_ROT_DEG: Vector3 = Vector3(-6.0, 0.0, 0.0)
 const COL_XS: Array[float] = [-0.174, -0.058, 0.058, 0.174]
 const BELT_Y: float = 0.115
 const SATCHEL_ROW_YS: Array[float] = [0.008, -0.095]
+const GP_GRID_ROWS: Array = [
+	["belt_0", "belt_1", "belt_2", "belt_3"],
+	["satchel_0", "satchel_1", "satchel_2", "satchel_3"],
+	["satchel_4", "satchel_5", "satchel_6", "satchel_7"],
+	["drop_tray", "drop_tray", "drop_tray", "drop_tray"],
+]
+const GP_NAV_REPEAT_SEC: float = 0.18
 
 var _inv: PlayerInventoryController3D = null
 var _camera: Camera3D = null
@@ -55,6 +62,9 @@ var _drag_ghost_pivot: Node3D = null
 var _drag_ghost_dict: Dictionary = {}
 var _last_click_ms: int = 0
 var _last_click_key: String = ""
+var _gp_row: int = 0
+var _gp_col: int = 0
+var _gp_nav_cooldown: float = 0.0
 
 
 func _ready() -> void:
@@ -518,6 +528,8 @@ func _satchel_item_rot_deg(item_id: String) -> Vector3:
 			return Vector3(78.0, 0.0, -8.0)
 		"soviet_wrench_32mm":
 			return Vector3(0.0, 90.0, 42.0)
+		"soviet_crowbar_lom":
+			return Vector3(0.0, 90.0, 42.0)
 		"soviet_flashlight_kb1":
 			return Vector3(10.0, 152.0, 6.0)
 		"soviet_dosimeter_dp5":
@@ -577,7 +589,10 @@ func _update_nameplate_for_key(key: String) -> void:
 		return
 
 	_nameplate_title.text = "ZIP-84  -  TECHNICIAN SATCHEL"
-	_nameplate_desc.text = "DRAG TO MOVE/STACK  |  DBL-CLICK BELT  |  RMB DROP"
+	if InputRouter.is_gamepad_mode():
+		_nameplate_desc.text = "[A] PICK/PLACE  |  [X] QUICK BELT  |  [Y] DROP  |  [B] CLOSE"
+	else:
+		_nameplate_desc.text = "DRAG TO MOVE/STACK  |  DBL-CLICK BELT  |  RMB DROP"
 
 
 func _slot_for_key(key: String) -> InventorySlot:
@@ -635,8 +650,154 @@ func _update_drag_ghost_pos(screen_pos: Vector2) -> void:
 		_drag_ghost_pivot.position = local_pt
 
 
+func focus_default_slot(belt_idx: int) -> void:
+	_gp_row = 0
+	_gp_col = clampi(belt_idx, 0, 3)
+	_gp_nav_cooldown = 0.0
+	_set_hover_key(_get_gp_focused_key())
+
+
+func _get_gp_focused_key() -> String:
+	var row_arr: Array = GP_GRID_ROWS[clampi(_gp_row, 0, GP_GRID_ROWS.size() - 1)] as Array
+	return str(row_arr[clampi(_gp_col, 0, row_arr.size() - 1)])
+
+
+func _move_gp_focus(d_row: int, d_col: int) -> void:
+	_gp_row = clampi(_gp_row + d_row, 0, GP_GRID_ROWS.size() - 1)
+	if _gp_row < 3:
+		_gp_col = clampi(_gp_col + d_col, 0, 3)
+	var fkey: String = _get_gp_focused_key()
+	_set_hover_key(fkey)
+	_update_gp_ghost_position()
+
+
+func _update_gp_ghost_position() -> void:
+	if not _drag_active or _drag_ghost_pivot == null:
+		return
+	var fkey: String = _get_gp_focused_key()
+	if _slot_centers.has(fkey):
+		var cpos: Vector3 = _slot_centers[fkey] as Vector3
+		_drag_ghost_pivot.position = Vector3(cpos.x, cpos.y, 0.055)
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or not _is_open or _qa_preview:
+		return
+	if not InputRouter.is_gamepad_mode():
+		return
+	_gp_nav_cooldown = maxf(0.0, _gp_nav_cooldown - delta)
+	var pads: Array[int] = Input.get_connected_joypads()
+	if pads.is_empty():
+		return
+	var pad_id: int = InputRouter.get_active_joypad_id()
+	var lx: float = Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_X)
+	var ly: float = Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_Y)
+	if absf(lx) < 0.30 and absf(ly) < 0.30:
+		_gp_nav_cooldown = 0.0
+		return
+	if _gp_nav_cooldown <= 0.0:
+		if absf(lx) >= absf(ly) and absf(lx) >= 0.55:
+			_move_gp_focus(0, 1 if lx > 0.0 else -1)
+			_gp_nav_cooldown = GP_NAV_REPEAT_SEC
+		elif absf(ly) > absf(lx) and absf(ly) >= 0.55:
+			_move_gp_focus(1 if ly > 0.0 else -1, 0)
+			_gp_nav_cooldown = GP_NAV_REPEAT_SEC
+
+
 func _input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or GameState.qa_smoke_mode or not _is_open or _qa_preview:
+		return
+
+	if event.is_action_pressed("satchel_up"):
+		_move_gp_focus(-1, 0)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_down"):
+		_move_gp_focus(1, 0)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_left"):
+		_move_gp_focus(0, -1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_right"):
+		_move_gp_focus(0, 1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_select"):
+		var fkey: String = _get_gp_focused_key()
+		if _drag_active:
+			_finish_drag_at(fkey)
+			InputRouter.rumble(0.16, 0.0, 0.04)
+		elif fkey != "drop_tray":
+			var pair_s: Array = _container_and_idx_for_key(fkey)
+			var c_src: InventoryContainer = pair_s[0] as InventoryContainer
+			var i_src: int = int(pair_s[1])
+			var sl_src: InventorySlot = c_src.get_slot(i_src) if c_src != null else null
+			if sl_src != null and not sl_src.is_empty():
+				_drag_active = true
+				_clear_drag_ghost()
+				_drag_src_container = c_src
+				_drag_src_idx = i_src
+				_drag_src_key = fkey
+				_drag_ghost_dict = InventoryItemVisuals.build_item_visual(sl_src.item, true)
+				var gr: Node3D = _drag_ghost_dict.get("root") as Node3D
+				if gr != null:
+					gr.scale = sl_src.item.satchel_scale * 1.15
+					_drag_ghost_pivot.add_child(gr)
+				_drag_ghost_pivot.visible = true
+				_update_gp_ghost_position()
+				InputRouter.rumble(0.14, 0.0, 0.04)
+			elif fkey.begins_with("belt_") and _inv != null:
+				_inv.select_belt_slot(i_src)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_quick_move"):
+		if not _drag_active and _inv != null:
+			var qkey: String = _get_gp_focused_key()
+			if qkey.begins_with("satchel_") and _inv.satchel_container != null and _inv.belt_container != null:
+				var s_idx: int = int(qkey.split("_")[1])
+				var free_b: int = _inv.belt_container.find_first_empty_slot()
+				var dst_b: int = free_b if free_b >= 0 else _inv.active_belt_slot
+				_inv.satchel_container.swap_or_merge_slots(s_idx, _inv.belt_container, dst_b)
+				refresh_all_slots()
+				_set_hover_key(qkey)
+			elif qkey.begins_with("belt_") and _inv.satchel_container != null and _inv.belt_container != null:
+				var b_idx: int = int(qkey.split("_")[1])
+				var free_s: int = _inv.satchel_container.find_first_empty_slot()
+				if free_s >= 0:
+					_inv.belt_container.swap_or_merge_slots(b_idx, _inv.satchel_container, free_s)
+					refresh_all_slots()
+					_set_hover_key(qkey)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_drop"):
+		if _drag_active and _inv != null:
+			var d_c: InventoryContainer = _drag_src_container
+			var d_i: int = _drag_src_idx
+			_drag_active = false
+			_clear_drag_ghost()
+			if d_c != null and d_i >= 0:
+				_inv.drop_slot_item(d_c, d_i)
+				refresh_all_slots()
+				_set_hover_key(_get_gp_focused_key())
+		else:
+			var dkey: String = _get_gp_focused_key()
+			if not dkey.is_empty() and dkey != "drop_tray" and _inv != null:
+				var pair_d: Array = _container_and_idx_for_key(dkey)
+				if pair_d[0] != null:
+					_inv.drop_slot_item(pair_d[0] as InventoryContainer, int(pair_d[1]))
+					refresh_all_slots()
+					_set_hover_key(dkey)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("satchel_cancel"):
+		if _drag_active:
+			_drag_active = false
+			_clear_drag_ghost()
+		elif _inv != null:
+			_inv.set_satchel_open(false)
+		get_viewport().set_input_as_handled()
 		return
 
 	if event is InputEventMouseMotion:

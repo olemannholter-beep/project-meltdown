@@ -91,14 +91,25 @@ const TILT_FWD_MAX_DEG: float = 10.0
 const TILT_SPEED_DPS: float = 11.5
 
 # Cockpit Camera & Interaction Ranges
-const COCKPIT_EYE_LOCAL: Vector3 = Vector3(0.0, 1.84, 0.24)
+const COCKPIT_EYE_LOCAL: Vector3 = Vector3(0.0, 1.91, 0.08)
 const COCKPIT_MOUSE_SENS: float = 0.0023
 const COCKPIT_YAW_LIMIT_DEG: float = 135.0
-const COCKPIT_PITCH_MIN_DEG: float = -48.0
+const COCKPIT_PITCH_MIN_DEG: float = -58.0
 const COCKPIT_PITCH_MAX_DEG: float = 42.0
+const COCKPIT_DEFAULT_PITCH_RAD: float = -0.34
+const COCKPIT_BASE_FOV: float = 80.0
+const COCKPIT_PEEK_FOV: float = 64.0
+const FORK_SIGHT_FOV: float = 70.0
+const EXTERIOR_CHASE_FOV: float = 68.0
 const ENTER_INTERACT_RANGE_M: float = 3.4
 const LEVER_INTERACT_RANGE_M: float = 2.2
 const LEVER_DRAG_MIN_PX: float = 7.0
+
+enum CameraMode {
+	CAB_FIRST_PERSON = 0,
+	FORK_SIGHT = 1,
+	EXTERIOR_CHASE = 2,
+}
 
 const IDLE_RPM: float = 680.0
 const MAX_RPM: float = 2450.0
@@ -141,6 +152,7 @@ var _fork_lift_joint: Generic6DOFJoint3D = null
 
 # Lighting, Gauge Viewports & Needles
 var _headlight_spots: Array[SpotLight3D] = []
+var _fork_work_spot: SpotLight3D = null
 var _rear_work_spot: SpotLight3D = null
 var _beacon_spot: SpotLight3D = null
 var _beacon_omni: OmniLight3D = null
@@ -158,7 +170,12 @@ var _head_rig: Node3D = null
 var _cockpit_cam: Camera3D = null
 var _cockpit_listener: AudioListener3D = null
 var _head_yaw_rad: float = 0.0
-var _head_pitch_rad: float = -0.25
+var _head_pitch_rad: float = COCKPIT_DEFAULT_PITCH_RAD
+var _camera_mode: int = CameraMode.CAB_FIRST_PERSON
+var _peek_active: bool = false
+var _qa_peek_side: float = 0.0
+var _cam_pos_cur: Vector3 = COCKPIT_EYE_LOCAL
+var _cam_roll_cur: float = 0.0
 var _interactables: Dictionary = {} # RID -> String tag
 var _enter_cab_col: CollisionShape3D = null
 var _fuel_cap_col: CollisionShape3D = null
@@ -274,6 +291,10 @@ func _exit_tree() -> void:
 	_fuel_cap_col = null
 	_cockpit_control_cols.clear()
 	_headlight_spots.clear()
+	_fork_work_spot = null
+	_rear_work_spot = null
+	_beacon_spot = null
+	_beacon_omni = null
 	for k: Variant in _mats_cache.keys():
 		var mv: Variant = _mats_cache[k]
 		if mv is StandardMaterial3D:
@@ -322,6 +343,7 @@ func set_input_blocked(blocked: bool) -> void:
 	if blocked:
 		_horn_active = false
 		_active_drag_tag = ""
+		_peek_active = false
 	elif _is_driven and not GameState.qa_smoke_mode and DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
@@ -399,13 +421,16 @@ func enter_vehicle(player: TurbineHallPlayerController) -> void:
 	_player = player
 	_is_driven = true
 	_input_blocked = false
+	_camera_mode = CameraMode.CAB_FIRST_PERSON
+	_peek_active = false
+	_qa_peek_side = 0.0
 	_head_yaw_rad = 0.0
-	_head_pitch_rad = -0.25
+	_head_pitch_rad = COCKPIT_DEFAULT_PITCH_RAD
+	_cam_pos_cur = COCKPIT_EYE_LOCAL
+	_cam_roll_cur = 0.0
 	_sync_interact_proxies_state()
-	if _head_rig != null:
-		_head_rig.rotation = Vector3.ZERO
+	_update_cockpit_camera(1.0, true)
 	if _cockpit_cam != null:
-		_cockpit_cam.rotation.x = _head_pitch_rad
 		_cockpit_cam.current = true
 	if _cockpit_listener != null:
 		_cockpit_listener.current = true
@@ -439,9 +464,16 @@ func exit_vehicle() -> bool:
 	_handbrake_latched = true
 	_horn_active = false
 	_active_drag_tag = ""
+	_peek_active = false
+	_qa_peek_side = 0.0
+	_camera_mode = CameraMode.CAB_FIRST_PERSON
+	_cam_pos_cur = COCKPIT_EYE_LOCAL
+	_cam_roll_cur = 0.0
 	_is_driven = false
 	_input_blocked = false
 	_sync_interact_proxies_state()
+	if is_instance_valid(_cockpit_listener):
+		_cockpit_listener.clear_current()
 
 	var exit_pos: Vector3 = _find_safe_exit_position()
 	_player.global_position = exit_pos
@@ -458,9 +490,16 @@ func exit_vehicle_for_warp() -> void:
 	_handbrake_latched = true
 	_horn_active = false
 	_active_drag_tag = ""
+	_peek_active = false
+	_qa_peek_side = 0.0
+	_camera_mode = CameraMode.CAB_FIRST_PERSON
+	_cam_pos_cur = COCKPIT_EYE_LOCAL
+	_cam_roll_cur = 0.0
 	_is_driven = false
 	_input_blocked = false
 	_sync_interact_proxies_state()
+	if is_instance_valid(_cockpit_listener):
+		_cockpit_listener.clear_current()
 	_player.set_vehicle_mode(false)
 	if _inventory_ctrl != null:
 		_inventory_ctrl.set_vehicle_stowed(false)
@@ -592,6 +631,16 @@ func qa_set_visual_pose(lift_m: float, tilt_deg: float, steer_norm: float, headl
 	_sync_mast_bodies_to_pose(_mast_lift_cur_m, _mast_tilt_cur_deg)
 	_update_lights_visuals()
 	_update_visual_rig(0.016)
+	_update_cockpit_camera(1.0, true)
+
+
+func qa_set_camera_view(mode: int, peek_active: bool = false, peek_side: float = -1.0, yaw_deg: float = 0.0, pitch_deg: float = -19.5) -> void:
+	_camera_mode = posmod(mode, 3)
+	_peek_active = peek_active and (_camera_mode == CameraMode.CAB_FIRST_PERSON)
+	_qa_peek_side = clampf(peek_side, -1.0, 1.0)
+	_head_yaw_rad = deg_to_rad(clampf(yaw_deg, -COCKPIT_YAW_LIMIT_DEG, COCKPIT_YAW_LIMIT_DEG))
+	_head_pitch_rad = deg_to_rad(clampf(pitch_deg, COCKPIT_PITCH_MIN_DEG, COCKPIT_PITCH_MAX_DEG))
+	_update_cockpit_camera(1.0, true)
 
 
 func qa_get_state() -> Dictionary:
@@ -620,6 +669,8 @@ func qa_get_state() -> Dictionary:
 		"global_position": global_position,
 		"fork_tip_world": get_fork_tip_world_position(),
 		"proxy_count": _proxy_count,
+		"camera_mode": _camera_mode,
+		"peek_active": _peek_active,
 	}
 
 
@@ -720,10 +771,21 @@ func _init_pbr_materials() -> void:
 			sh_veh, Color("#222629"), 0.62, 0.72, 0.50, 1.55,
 			PATH_RUST3_DIFF, PATH_RUST3_NOR, PATH_RUST3_ARM, rc_diff, rc_nor, rc_arm
 		)
+		var tip_mat: ShaderMaterial = _make_vehicle_shader_mat(
+			sh_veh, Color("#ffb014"), 0.40, 0.14, 0.26, 1.85,
+			PATH_PLATE2_DIFF, PATH_PLATE2_NOR, PATH_PLATE2_ARM, rc_diff, rc_nor, rc_arm
+		)
+		tip_mat.set_shader_parameter("lower_grime_y", -0.35)
+		_mats_cache["fork_tip_hazard"] = tip_mat
 	else:
 		_mats_cache["ochre_yellow"] = _make_polyhaven_obj_std(Color("#c98e1e"), 0.18, 0.48, PATH_PLATE2_DIFF, PATH_PLATE2_NOR, PATH_PLATE2_ARM, Vector3(1.4, 1.4, 1.4))
 		_mats_cache["olive_steel"] = _make_polyhaven_obj_std(Color("#26382e"), 0.24, 0.50, PATH_GREEN_DIFF, PATH_GREEN_NOR, PATH_GREEN_ARM, Vector3(1.3, 1.3, 1.3))
 		_mats_cache["cast_iron"] = _make_polyhaven_obj_std(Color("#222629"), 0.72, 0.62, PATH_RUST3_DIFF, PATH_RUST3_NOR, PATH_RUST3_ARM, Vector3(1.5, 1.5, 1.5))
+		_mats_cache["fork_tip_hazard"] = _make_polyhaven_obj_std(Color("#ffb014"), 0.14, 0.42, PATH_PLATE2_DIFF, PATH_PLATE2_NOR, PATH_PLATE2_ARM, Vector3(1.85, 1.85, 1.85))
+
+	_mats_cache["fork_steel"] = _make_polyhaven_obj_std(
+		Color("#9ca5ae"), 0.76, 0.44, PATH_PLATE_DIFF, PATH_PLATE_NOR, PATH_PLATE_ARM, Vector3(2.2, 2.2, 2.2), 0.75
+	)
 
 	_mats_cache["exhaust_grate"] = _make_polyhaven_obj_std(
 		Color("#5a4d44"), 0.72, 0.78, PATH_GRATE_DIFF, PATH_GRATE_NOR, PATH_GRATE_ARM, Vector3(2.4, 2.4, 2.4), 1.35
@@ -992,6 +1054,33 @@ func _mount_stamped_plaques() -> void:
 	r_lbl.outline_modulate = Color("#0c0d0c")
 	r_lbl.position = Vector3(0.0, 0.78, 1.416)
 	_chassis_root.add_child(r_lbl)
+
+	# Diegetic 3D operator keybind plaque mounted flush under front ROPS header
+	var mat_plaque: Material = _mats_cache.get("plaque_plate") as Material
+	var cab_pad: MeshInstance3D = MeshInstance3D.new()
+	cab_pad.name = "CabControlsPlaquePad"
+	var cpad_box: BoxMesh = BoxMesh.new()
+	cpad_box.size = Vector3(0.70, 0.046, 0.012)
+	cab_pad.mesh = cpad_box
+	cab_pad.material_override = mat_plaque
+	cab_pad.position = Vector3(0.0, 2.056, -0.236)
+	cab_pad.rotation_degrees = Vector3(22.0, 0.0, 0.0)
+	_chassis_root.add_child(cab_pad)
+
+	var cab_lbl: Label3D = Label3D.new()
+	cab_lbl.name = "CabControlsPlaqueText"
+	cab_lbl.text = "WASD DRIVE • Q-Z LIFT • R-F TILT • RMB PEEK • V VIEW • L LIGHTS • E EXIT"
+	if kremlin_font != null:
+		cab_lbl.font = kremlin_font
+	cab_lbl.font_size = 18
+	cab_lbl.pixel_size = 0.00084
+	cab_lbl.shaded = true
+	cab_lbl.modulate = Color("#e6dec3")
+	cab_lbl.outline_size = 2
+	cab_lbl.outline_modulate = Color("#0c0d0c")
+	cab_lbl.position = Vector3(0.0, 2.053, -0.2286)
+	cab_lbl.rotation_degrees = Vector3(22.0, 0.0, 0.0)
+	_chassis_root.add_child(cab_lbl)
 
 
 func _build_jolt_mast_and_carriage() -> void:
@@ -1424,21 +1513,35 @@ func _build_gauges_and_lights() -> void:
 	wlamp.position = Vector3(-0.205, 0.014, 0.066)
 	pod_pivot.add_child(wlamp)
 
-	# 2. Caged Work Headlights (outboard & aimed slightly wide to clear mast) + Rear Work Lamp + Spinning Amber Roof Beacon
+	# 2. Caged Work Headlights (outboard & aimed slightly steeper for near-field fork visibility) + Carriage Fork Work Lamp
 	for sx: float in [-1.0, 1.0]:
 		var sp: SpotLight3D = SpotLight3D.new()
 		sp.name = "WorkHeadlightSpot_%s" % ("L" if sx < 0.0 else "R")
 		sp.position = Vector3(sx * 0.585, 1.66, -0.62)
-		sp.rotation_degrees = Vector3(-15.0, sx * -7.0, 0.0)
+		sp.rotation_degrees = Vector3(-19.0, sx * -5.0, 0.0)
 		sp.light_color = Color("#ffe2a8")
 		sp.light_energy = 16.0
 		sp.spot_range = 30.0
-		sp.spot_angle = 44.0
+		sp.spot_angle = 50.0
 		sp.spot_attenuation = 1.4
 		sp.light_volumetric_fog_energy = 0.85
 		sp.shadow_enabled = (sx < 0.0)
 		add_child(sp)
 		_headlight_spots.append(sp)
+
+	if is_instance_valid(_carriage_body):
+		_fork_work_spot = SpotLight3D.new()
+		_fork_work_spot.name = "ForkCarriageWorkSpot"
+		_fork_work_spot.position = Vector3(0.0, CARRIAGE_MESH_OFFSET_Y + 0.41, -0.25)
+		_fork_work_spot.rotation_degrees = Vector3(-22.0, 0.0, 0.0)
+		_fork_work_spot.light_color = Color("#ffe6b2")
+		_fork_work_spot.light_energy = 7.5
+		_fork_work_spot.spot_range = 8.0
+		_fork_work_spot.spot_angle = 56.0
+		_fork_work_spot.spot_attenuation = 1.25
+		_fork_work_spot.light_volumetric_fog_energy = 0.30
+		_fork_work_spot.shadow_enabled = false
+		_carriage_body.add_child(_fork_work_spot)
 
 	_rear_work_spot = SpotLight3D.new()
 	_rear_work_spot.name = "RearBackupWorkSpot"
@@ -1514,8 +1617,8 @@ func _build_interactable_proxies() -> void:
 		fcap_sb.set_meta("forklift_fuel_cap", true)
 		fcap_sb.set_meta("forklift_vehicle", self)
 	# Layer 2 cockpit hydraulic & cab levers (pointer-dragged, separated cleanly in X!)
-	_cockpit_control_cols.append(_make_interact_body("LeverLiftInteract", "lever_lift", Vector3(0.062, 0.36, 0.14), Vector3(0.165, 1.18, -0.30), self))
-	_cockpit_control_cols.append(_make_interact_body("LeverTiltInteract", "lever_tilt", Vector3(0.062, 0.36, 0.14), Vector3(0.235, 1.18, -0.30), self))
+	_cockpit_control_cols.append(_make_interact_body("LeverLiftInteract", "lever_lift", Vector3(0.054, 0.28, 0.085), Vector3(0.165, 1.18, -0.30), self))
+	_cockpit_control_cols.append(_make_interact_body("LeverTiltInteract", "lever_tilt", Vector3(0.054, 0.28, 0.085), Vector3(0.235, 1.18, -0.30), self))
 	_cockpit_control_cols.append(_make_interact_body("HandbrakeInteract", "handbrake", Vector3(0.10, 0.28, 0.22), Vector3(-0.25, 1.12, 0.02), self))
 	_cockpit_control_cols.append(_make_interact_body("HornInteract", "horn", Vector3(0.14, 0.10, 0.14), Vector3(0.0, 1.32, -0.220), self))
 	_sync_interact_proxies_state()
@@ -1606,6 +1709,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_mouse"):
 		cancel_drag()
 		_horn_active = false
+		_peek_active = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1619,41 +1723,58 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _input_blocked:
 		return
 
+	if event.is_action_pressed("vehicle_exit"):
+		exit_vehicle()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_lights"):
+		_headlights_on = not _headlights_on
+		_update_lights_visuals()
+		if _audio_rig != null:
+			_audio_rig.play_lever_clack()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_beacon"):
+		_beacon_on = not _beacon_on
+		_update_lights_visuals()
+		if _audio_rig != null:
+			_audio_rig.play_lever_clack()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_park_brake"):
+		_handbrake_latched = not _handbrake_latched
+		if _audio_rig != null:
+			_audio_rig.play_lever_clack()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_camera"):
+		_camera_mode = (_camera_mode + 1) % 3
+		_peek_active = false
+		_head_yaw_rad = 0.0
+		_head_pitch_rad = COCKPIT_DEFAULT_PITCH_RAD if _camera_mode == CameraMode.CAB_FIRST_PERSON else -0.22
+		if _audio_rig != null:
+			_audio_rig.play_lever_clack()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_recenter_view"):
+		_head_yaw_rad = 0.0
+		_head_pitch_rad = COCKPIT_DEFAULT_PITCH_RAD if _camera_mode == CameraMode.CAB_FIRST_PERSON else -0.22
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action("vehicle_peek"):
+		_peek_active = event.is_pressed() and (_camera_mode == CameraMode.CAB_FIRST_PERSON)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo:
-			match ek.physical_keycode:
-				KEY_E:
-					exit_vehicle()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_L:
-					_headlights_on = not _headlights_on
-					_update_lights_visuals()
-					if _audio_rig != null:
-						_audio_rig.play_lever_clack()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_B:
-					_beacon_on = not _beacon_on
-					_update_lights_visuals()
-					if _audio_rig != null:
-						_audio_rig.play_lever_clack()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_P:
-					_handbrake_latched = not _handbrake_latched
-					if _audio_rig != null:
-						_audio_rig.play_lever_clack()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_TAB:
-					if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-						Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-					else:
-						Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-					get_viewport().set_input_as_handled()
-					return
+		if ek.pressed and not ek.echo and ek.physical_keycode == KEY_TAB:
+			if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			else:
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			get_viewport().set_input_as_handled()
+			return
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -1688,6 +1809,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_drag_val_norm = 0.0
 					get_viewport().set_input_as_handled()
 					return
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_peek_active = mb.pressed and (_camera_mode == CameraMode.CAB_FIRST_PERSON)
+			get_viewport().set_input_as_handled()
+			return
 
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
@@ -1710,11 +1835,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				deg_to_rad(COCKPIT_PITCH_MIN_DEG),
 				deg_to_rad(COCKPIT_PITCH_MAX_DEG)
 			)
-			if _head_rig != null:
-				_head_rig.rotation.y = _head_yaw_rad
-			if _cockpit_cam != null:
-				_cockpit_cam.rotation.x = _head_pitch_rad
 			get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _active_drag_tag != "":
+		_drag_accum_px += delta_px.length()
+		if _drag_accum_px >= LEVER_DRAG_MIN_PX:
+			_drag_val_norm = clampf(_drag_val_norm - delta_px.y * 0.014, -1.0, 1.0)
 
 
 func _handle_on_foot_input(event: InputEvent) -> void:
@@ -1726,21 +1854,9 @@ func _handle_on_foot_input(event: InputEvent) -> void:
 
 	var want_check: bool = false
 	var screen_pt: Vector2 = Vector2.ZERO
-	if event.is_action_pressed(&"interact"):
+	if event.is_action_pressed(&"interact") or event.is_action_pressed(&"primary_action"):
 		want_check = true
-		var vp: Viewport = get_viewport()
-		if vp != null:
-			screen_pt = vp.get_visible_rect().size * 0.5
-	elif event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			want_check = true
-			if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-				var vp2: Viewport = get_viewport()
-				if vp2 != null:
-					screen_pt = vp2.get_visible_rect().size * 0.5
-			else:
-				screen_pt = mb.position
+		screen_pt = InputRouter.get_aim_screen_pos(get_viewport(), event)
 
 	if not want_check:
 		return
@@ -1801,13 +1917,16 @@ func _physics_process(delta: float) -> void:
 	elif _is_driven and not _input_blocked and not GameState.qa_smoke_mode:
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 			throttle_in = 1.0
+		throttle_in = maxf(throttle_in, InputRouter.get_trigger_right())
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
 			reverse_in = 1.0
+		reverse_in = maxf(reverse_in, InputRouter.get_trigger_left())
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			steer_in += 1.0
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			steer_in -= 1.0
-		brake_in = Input.is_physical_key_pressed(KEY_SPACE)
+		steer_in = clampf(steer_in - InputRouter.get_left_stick_x(), -1.0, 1.0)
+		brake_in = Input.is_action_pressed("vehicle_handbrake")
 
 		# Mast Lift: Q / PageUp raises, Z / C / PageDown lowers (E remains vehicle Exit like Lada2106!)
 		if Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_PAGEUP):
@@ -1821,13 +1940,31 @@ func _physics_process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_F):
 			tilt_in += 1.0
 
+		# LB + Right Stick -> Proportional Hydraulics; Right Stick alone -> Cab / Orbit Look
+		if Input.is_action_pressed("vehicle_hydraulics_mod"):
+			var rs_hyd: Vector2 = InputRouter.get_right_stick_curved()
+			if absf(rs_hyd.y) > 0.01:
+				lift_in = clampf(lift_in - rs_hyd.y, -1.0, 1.0)
+			if absf(rs_hyd.x) > 0.01:
+				tilt_in = clampf(tilt_in + rs_hyd.x, -1.0, 1.0)
+		elif InputRouter.is_gamepad_mode() and _active_drag_tag == "":
+			var look_rad: Vector2 = InputRouter.get_look_delta_rad(delta, 0.85)
+			if look_rad.length_squared() > 0.0000001:
+				var yaw_lim: float = deg_to_rad(COCKPIT_YAW_LIMIT_DEG)
+				_head_yaw_rad = clampf(_head_yaw_rad - look_rad.x, -yaw_lim, yaw_lim)
+				_head_pitch_rad = clampf(
+					_head_pitch_rad - look_rad.y,
+					deg_to_rad(COCKPIT_PITCH_MIN_DEG),
+					deg_to_rad(COCKPIT_PITCH_MAX_DEG)
+				)
+
 		# Pointer-dragged 3D hydraulic levers override keyboard if dragged >= threshold
 		if _active_drag_tag == "lever_lift" and _drag_accum_px >= LEVER_DRAG_MIN_PX:
 			lift_in = clampf(_drag_val_norm, -1.0, 1.0)
 		elif _active_drag_tag == "lever_tilt" and _drag_accum_px >= LEVER_DRAG_MIN_PX:
 			tilt_in = clampf(-_drag_val_norm, -1.0, 1.0)
 
-		if Input.is_physical_key_pressed(KEY_H):
+		if Input.is_action_pressed("vehicle_horn"):
 			_horn_active = true
 		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_horn_active = false
@@ -2018,6 +2155,8 @@ func _physics_process(delta: float) -> void:
 		_audio_rig.update_audio(delta, _engine_running, rpm_norm, maxf(throttle_in, reverse_in), hyd_active, _reversing, _horn_active)
 		if hyd_active and not _hyd_active_prev:
 			_audio_rig.play_lever_clack()
+			if _is_driven:
+				InputRouter.rumble(0.18, 0.32, 0.07)
 		_hyd_active_prev = hyd_active
 		if absf(lift_in) > 0.1 and _mast_lift_cur_m > LIFT_MIN_M + 0.02 and _mast_lift_cur_m < LIFT_MAX_M - 0.02:
 			_chain_sfx_accum += delta
@@ -2129,12 +2268,105 @@ func _update_visual_rig(delta: float, lift_in: float = 0.0, tilt_in: float = 0.0
 		var warn_on: bool = (_ignition_on or _engine_running) and (_fuel_liters < FUEL_CAPACITY_L * 0.15)
 		_fuel_warn_lamp_mat.emission_energy_multiplier = 2.2 if warn_on else 0.08
 
+	_update_cockpit_camera(delta, false)
+
+
+func _update_cockpit_camera(delta: float, immediate: bool = false) -> void:
+	if not is_instance_valid(_head_rig) or not is_instance_valid(_cockpit_cam):
+		return
+	var t: float = 1.0 if immediate else clampf(delta * 10.5, 0.0, 1.0)
+	var target_pos: Vector3 = COCKPIT_EYE_LOCAL
+	var target_fov: float = COCKPIT_BASE_FOV
+	var target_roll: float = 0.0
+
+	if _camera_mode == CameraMode.CAB_FIRST_PERSON:
+		var look_lean_dir: float = clampf(-_head_yaw_rad / deg_to_rad(32.0), -1.0, 1.0)
+		if _peek_active:
+			var side: float = _qa_peek_side if absf(_qa_peek_side) > 0.1 else (1.0 if look_lean_dir > 0.15 else -1.0)
+			var raw_peek: Vector3 = COCKPIT_EYE_LOCAL + Vector3(side * 0.88, -0.02, -0.22)
+			target_pos = _resolve_camera_collision_local(COCKPIT_EYE_LOCAL, raw_peek, 0.14)
+			target_fov = COCKPIT_PEEK_FOV
+			target_roll = -side * deg_to_rad(4.5)
+		else:
+			target_pos = COCKPIT_EYE_LOCAL + Vector3(look_lean_dir * 0.28, 0.0, -absf(look_lean_dir) * 0.06)
+			target_fov = COCKPIT_BASE_FOV
+			target_roll = -look_lean_dir * deg_to_rad(2.5)
+		_cam_pos_cur = _cam_pos_cur.lerp(target_pos, t)
+		_cam_roll_cur = lerpf(_cam_roll_cur, target_roll, t)
+		_head_rig.position = _cam_pos_cur
+		_head_rig.rotation = Vector3(0.0, _head_yaw_rad, 0.0)
+		_cockpit_cam.position = Vector3.ZERO
+		_cockpit_cam.rotation = Vector3(_head_pitch_rad, 0.0, _cam_roll_cur)
+		_cockpit_cam.fov = lerpf(_cockpit_cam.fov, target_fov, t)
+	elif _camera_mode == CameraMode.FORK_SIGHT:
+		var raw_local: Vector3 = Vector3(-0.56, clampf(2.26 + _mast_lift_cur_m * 0.55, 2.26, 3.45), -0.42)
+		target_pos = _resolve_camera_collision_local(Vector3(0.0, 2.05, -0.10), raw_local, 0.20)
+		_cam_pos_cur = _cam_pos_cur.lerp(target_pos, t)
+		_cam_roll_cur = lerpf(_cam_roll_cur, 0.0, t)
+		var look_pt: Vector3 = Vector3(0.0, 0.10 + _mast_lift_cur_m * 0.95, -2.05)
+		var base_basis: Basis = Transform3D.IDENTITY.looking_at(look_pt - _cam_pos_cur, Vector3.UP).basis
+		var yaw_off: float = clampf(_head_yaw_rad, -0.75, 0.75)
+		var pitch_off: float = clampf(_head_pitch_rad + 0.22, -0.45, 0.45)
+		_head_rig.position = _cam_pos_cur
+		_head_rig.basis = base_basis * Basis(Vector3.UP, yaw_off)
+		_cockpit_cam.position = Vector3.ZERO
+		_cockpit_cam.rotation = Vector3(pitch_off, 0.0, 0.0)
+		_cockpit_cam.fov = lerpf(_cockpit_cam.fov, FORK_SIGHT_FOV, t)
+	else:
+		var pivot_local: Vector3 = Vector3(0.0, 1.32 + _mast_lift_cur_m * 0.25, -0.35)
+		var orbit_pitch: float = clampf(_head_pitch_rad, -0.55, 0.30)
+		var base_off: Vector3 = Vector3(-1.10, 1.30, 3.45)
+		var raw_chase: Vector3 = pivot_local + (Basis(Vector3.UP, _head_yaw_rad) * Basis(Vector3.RIGHT, orbit_pitch)) * base_off
+		target_pos = _resolve_camera_collision_local(pivot_local, raw_chase, 0.28)
+		_cam_pos_cur = _cam_pos_cur.lerp(target_pos, t)
+		_cam_roll_cur = lerpf(_cam_roll_cur, 0.0, t)
+		var chase_look: Vector3 = Vector3(0.0, 1.10 + _mast_lift_cur_m * 0.25, -0.85)
+		_head_rig.position = _cam_pos_cur
+		_head_rig.basis = Transform3D.IDENTITY.looking_at(chase_look - _cam_pos_cur, Vector3.UP).basis
+		_cockpit_cam.position = Vector3.ZERO
+		_cockpit_cam.rotation = Vector3.ZERO
+		_cockpit_cam.fov = lerpf(_cockpit_cam.fov, EXTERIOR_CHASE_FOV, t)
+
+
+func _resolve_camera_collision_local(from_local: Vector3, to_local: Vector3, margin_m: float) -> Vector3:
+	if not is_inside_tree():
+		return to_local
+	var world: World3D = get_world_3d()
+	if world == null:
+		return to_local
+	var from_w: Vector3 = global_transform * from_local
+	var to_w: Vector3 = global_transform * to_local
+	var ray_vec: Vector3 = to_w - from_w
+	var ray_len: float = ray_vec.length()
+	if ray_len < 0.05:
+		return to_local
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from_w, to_w, 1)
+	var excl: Array[RID] = [get_rid()]
+	if _player != null:
+		excl.append(_player.get_rid())
+	if is_instance_valid(_mast_body):
+		excl.append(_mast_body.get_rid())
+	if is_instance_valid(_carriage_body):
+		excl.append(_carriage_body.get_rid())
+	query.exclude = excl
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return to_local
+	var hit_pos: Vector3 = hit["position"] as Vector3
+	var hit_dist: float = from_w.distance_to(hit_pos)
+	var safe_dist: float = clampf(hit_dist - margin_m, 0.15, ray_len)
+	var safe_w: Vector3 = from_w + (ray_vec / ray_len) * safe_dist
+	return global_transform.affine_inverse() * safe_w
+
 
 func _update_lights_visuals() -> void:
 	for sp: SpotLight3D in _headlight_spots:
 		if is_instance_valid(sp):
 			sp.visible = _headlights_on
 			sp.light_energy = 16.0 if _headlights_on else 0.0
+	if is_instance_valid(_fork_work_spot):
+		_fork_work_spot.visible = _headlights_on
+		_fork_work_spot.light_energy = 7.5 if _headlights_on else 0.0
 	if _headlight_lens_mat != null:
 		_headlight_lens_mat.emission_energy_multiplier = 1.65 if _headlights_on else 0.05
 	if _beacon_dome_mat != null:

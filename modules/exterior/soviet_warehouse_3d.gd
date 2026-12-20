@@ -17,14 +17,14 @@ extends Node3D
 const PATH_WAREHOUSE_GLB: String = "res://assets/models/exterior/soviet_omts_warehouse_shell.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
-const PATH_WALL_GRIME_SHADER: String = "res://modules/turbine_hall/shaders/industrial_concrete_grime.gdshader"
-const PATH_PAINTED_WALL_SHADER: String = "res://modules/turbine_hall/shaders/corridor_painted_concrete.gdshader"
-const PATH_FLOOR_SHADER: String = "res://modules/turbine_hall/shaders/corridor_concrete_floor.gdshader"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_METAL_WEAR_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_WALL_GRIME_SHADER: String = "res://shared/shaders/industrial_concrete_grime.gdshader"
+const PATH_PAINTED_WALL_SHADER: String = "res://shared/shaders/corridor_painted_concrete.gdshader"
+const PATH_FLOOR_SHADER: String = "res://shared/shaders/corridor_concrete_floor.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_METAL_WEAR_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 
 const PATH_BRICK_DIFF: String = "res://assets/materials/polyhaven/factory_brick/factory_brick_diff_2k.png"
 const PATH_BRICK_NOR: String = "res://assets/materials/polyhaven/factory_brick/factory_brick_nor_gl_2k.png"
@@ -281,7 +281,7 @@ func _rebuild_warehouse() -> void:
 	_add_box_proxy("WHDrumClusterEProxy", Vector3(1.50, 0.95, 1.50), Vector3(9.90, 0.475, 4.80))
 
 	# 4. Flush Exterior & Interior Soviet Signage + Exterior Fire Safety Board ("ПОЖАРНЫЙ ЩИТ")
-	_add_box(self, "WHMainSignBacking", Vector3(9.40, 0.92, 0.08), Vector3(0.0, 5.75, 8.26), _make_std("WHSignPad", Color("#141816"), 0.18, 0.68))
+	_add_box(self, "WHMainSignBacking", Vector3(9.40, 0.92, 0.08), Vector3(0.0, 5.75, 8.26), slot_map.get("plaque_pad") as Material)
 	_add_flush_sign(self, "WHMainFasciaSign", Vector3(0.0, 5.75, 8.32), Vector3.ZERO, 9.00, 0.82, "OMTS DEPOT No. 4  -  SECTOR 84", "СКЛАД ОМТС №4 • МАТЕРИАЛЬНОЕ СНАБЖЕНИЕ", Color("#ffb000"))
 	_add_flush_sign(self, "WHServiceBaySign", Vector3(-6.00, 5.45, 8.28), Vector3.ZERO, 4.20, 0.52, "SERVICE BAY  -  TRANSPORT", "РЕМОНТНАЯ ЯМА • ВЪЕЗД 5 КМ/Ч", Color("#e6dec3"))
 

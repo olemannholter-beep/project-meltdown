@@ -25,16 +25,16 @@ const PATH_CRANE_GLB: String = "res://assets/models/turbine_hall/overhead_bridge
 const PATH_PILASTER_GLB: String = "res://assets/models/turbine_hall/th_monumental_arch_pilaster.glb"
 const PATH_BUSDUCT_GLB: String = "res://assets/models/turbine_hall/th_overhead_busduct_unit.glb"
 const PATH_LOUVER_BAY_GLB: String = "res://assets/models/turbine_hall/th_wall_acoustic_louver_bay.glb"
-const PATH_WET_FLOOR_MAT: String = "res://modules/turbine_hall/wet_turbine_floor.tres"
-const PATH_CONCRETE_WALL_MAT: String = "res://modules/turbine_hall/industrial_concrete_wall.tres"
-const PATH_CONCRETE_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
+const PATH_WET_FLOOR_MAT: String = "res://shared/materials/wet_turbine_floor.tres"
+const PATH_CONCRETE_WALL_MAT: String = "res://shared/materials/industrial_concrete_wall.tres"
+const PATH_CONCRETE_PLINTH_MAT: String = "res://shared/materials/industrial_concrete_plinth.tres"
 const PATH_OLIVE_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate/metal_plate.tres"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
 const PATH_FOIL_PIPE_MAT: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02.tres"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_DIRTY_WIRE_GLASS_SHADER: String = "res://modules/turbine_hall/shaders/dirty_wire_glass.gdshader"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_DIRTY_WIRE_GLASS_SHADER: String = "res://shared/shaders/dirty_wire_glass.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_METAL_PLATE_DIFF: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_diff_2k.png"
 const PATH_METAL_PLATE_NOR_GL: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_nor_gl_2k.png"
 const PATH_METAL_PLATE_ARM: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_arm_2k.png"
@@ -77,7 +77,7 @@ const BULKHEAD_DOOR_DEFAULT_DEG: float = 75.0
 const BULKHEAD_DOOR_DRAG_PIXELS: float = 280.0
 const BULKHEAD_INTERACT_RANGE_M: float = 4.6
 
-const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const MAT_DIR: String = "res://shared/materials/"
 
 var _mat_wet_floor: Material
 var _mat_concrete_wall: Material
@@ -612,33 +612,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = get_viewport().get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		if _is_bulkhead_interact_target(_raycast_bulkhead_door(ray_pos, BULKHEAD_INTERACT_RANGE_M)):
 			toggle_bulkhead_door()
 			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					screen_pos = get_viewport().get_visible_rect().size * 0.5
-				if _is_bulkhead_interact_target(_raycast_bulkhead_door(screen_pos, BULKHEAD_INTERACT_RANGE_M)):
-					_begin_bulkhead_door_drag()
-					get_viewport().set_input_as_handled()
-					return
-			elif _bulkhead_dragging:
-				_end_bulkhead_door_drag()
-				get_viewport().set_input_as_handled()
-				return
+	if event.is_action_pressed("primary_action"):
+		var screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		if _is_bulkhead_interact_target(_raycast_bulkhead_door(screen_pos, BULKHEAD_INTERACT_RANGE_M)):
+			_begin_bulkhead_door_drag()
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("primary_action") and _bulkhead_dragging:
+		_end_bulkhead_door_drag()
+		get_viewport().set_input_as_handled()
+		return
 	elif event is InputEventMouseMotion and _bulkhead_dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_update_bulkhead_door_drag(mm.relative)
 		get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _bulkhead_dragging:
+		_update_bulkhead_door_drag(delta_px)
 
 
 func _raycast_bulkhead_door(screen_pos: Vector2, max_dist: float) -> Object:

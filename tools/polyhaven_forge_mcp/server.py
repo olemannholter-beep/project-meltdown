@@ -164,6 +164,9 @@ def _write_standard_material_tres(
         ("diffuse", "tex_diffuse"),
         ("nor_gl", "tex_nor_gl"),
         ("arm", "tex_arm"),
+    ) if "arm" in downloaded_maps else (
+        ("diffuse", "tex_diffuse"),
+        ("nor_gl", "tex_nor_gl"),
         ("rough", "tex_rough"),
         ("metal", "tex_metal"),
         ("ao", "tex_ao"),
@@ -389,9 +392,9 @@ def fetch_godot_pbr_material(
 
     _fetch_slot("diffuse", ("Diffuse", "col_1", "albedo", "diff"), "diff", False)
     _fetch_slot("nor_gl", ("nor_gl",), "nor_gl", True)
-    _fetch_slot("rough", ("Rough", "rough"), "rough", False)
     _fetch_slot("arm", ("arm",), "arm", False)
     if "arm" not in downloaded_maps:
+        _fetch_slot("rough", ("Rough", "rough"), "rough", False)
         _fetch_slot("metal", ("Metal", "metal"), "metal", False)
         _fetch_slot("ao", ("AO", "ao"), "ao", False)
 

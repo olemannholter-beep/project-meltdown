@@ -26,7 +26,7 @@ var _rack_lbl: Label = null
 var _fsr_lbl: Label = null
 var _fsr_preset_idx: int = 0
 var _fsr_preset_btns: Array[Button] = []
-var _taa_enabled: bool = true
+var _taa_enabled: bool = false
 var _taa_btn: Button = null
 var _fps_refresh_acc: float = 0.0
 var _sconce_val_lbl: Label = null
@@ -377,6 +377,13 @@ func _build_ui() -> void:
 	btn_tp_tun.pressed.connect(_on_tp_blocked_tunnel)
 	tp_row_4.add_child(btn_tp_tun)
 
+	var btn_tp_cab: Button = Button.new()
+	btn_tp_cab.text = "TP: TAIGA CABIN"
+	btn_tp_cab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(btn_tp_cab)
+	btn_tp_cab.pressed.connect(_on_tp_taiga_cabin)
+	tp_row_4.add_child(btn_tp_cab)
+
 	var lada_row: HBoxContainer = HBoxContainer.new()
 	lada_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(lada_row)
@@ -441,7 +448,7 @@ func _build_ui() -> void:
 	fsr_header_row.add_child(_fsr_lbl)
 
 	_taa_btn = Button.new()
-	_taa_btn.text = "TAA: ON"
+	_taa_btn.text = "TAA: OFF"
 	_style_btn(_taa_btn, 165.0)
 	_taa_btn.pressed.connect(_on_toggle_taa_pressed)
 	fsr_header_row.add_child(_taa_btn)
@@ -661,7 +668,7 @@ func _refresh_fsr_status() -> void:
 			_fsr_lbl.text = "DISPLAY: %s (Sharp 0.2)  |  FPS: %d" % [preset_name, fps_val]
 			_fsr_lbl.add_theme_color_override("font_color", Color("#ffb000"))
 	if _taa_btn != null:
-		_taa_btn.text = "TAA: ON" if _taa_enabled else "TAA: OFF"
+		_taa_btn.text = "TAA: OFF" if _taa_enabled else "TAA: OFF"
 		var tcol: Color = Color("#ffb000") if _taa_enabled else Color("#e6dec3")
 		_taa_btn.add_theme_color_override("font_color", tcol)
 		_taa_btn.add_theme_color_override("font_hover_color", tcol)
@@ -913,3 +920,9 @@ func _on_tp_blocked_tunnel() -> void:
 	if _scene != null and _scene.elevator != null:
 		_scene.elevator.ensure_floor_loaded(1)
 	_warp_player(Vector3(-1608.00, 4.45, -110.00), Vector3(-1634.00, 6.80, -112.50))
+
+
+func _on_tp_taiga_cabin() -> void:
+	if _scene != null and _scene.elevator != null:
+		_scene.elevator.ensure_floor_loaded(1)
+	_warp_player(Vector3(-1571.80, 4.45, -190.00), Vector3(-1576.00, 5.95, -198.00))

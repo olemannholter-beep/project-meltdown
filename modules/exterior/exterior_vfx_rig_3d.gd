@@ -8,7 +8,7 @@ extends Node3D
 ##   3. Camera-Following Winter Snow Flurries (hidden/paused whenever inside facility interiors)
 ##   4. 330 kV Switchyard Intermittent Corona Discharge Sparks + Blue Arc Flicker
 
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 
 const TOWER_CENTERS: Array[Vector3] = [
 	Vector3(76.0, 4.40, -102.0),

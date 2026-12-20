@@ -35,6 +35,8 @@ const SERVICE_BRAKE_FORCE: float = 10400.0
 const HANDBRAKE_FORCE: float = 6400.0
 const IDLE_RPM: float = 880.0
 const REDLINE_RPM: float = 6400.0
+const SHIFT_CLUTCH_DURATION: float = 0.26
+const WALL_PROBE_LENGTH_M: float = 6.0
 const CRANK_DURATION_SEC: float = 0.36
 const FUEL_CAPACITY_L: float = 39.0
 const FUEL_IDLE_LPS: float = 0.008
@@ -165,12 +167,37 @@ var _boost_active: bool = false
 var _boost_intensity: float = 0.0
 var _boost_locked_out: bool = false
 var _boost_flicker_acc: float = 0.0
+var _headlight_flicker_timer: float = 0.0
+var _headlight_flicker_dur: float = 0.55
+var _headlight_flicker_mult: float = 1.0
+var _cam_jolt_timer: float = 0.0
+var _cam_jolt_dur: float = 0.42
+var _cam_jolt_strength: float = 0.0
 
 var _prev_comp: Array[float] = [0.10, 0.10, 0.10, 0.10]
 var _wheel_comp: Array[float] = [0.10, 0.10, 0.10, 0.10]
 var _wheel_grounded: Array[bool] = [false, false, false, false]
 var _wheel_contact_pos: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _wheel_surface: Array[int] = [0, 0, 0, 0]
+
+# Acoustic & virtual 4-speed manual transmission state
+var _shift_clutch_timer: float = 0.0
+var _shift_from_rpm: float = IDLE_RPM
+var _throttle_load: float = 0.0
+var _overrun_intensity: float = 0.0
+var _idle_lope_phase: float = 0.0
+var _wall_probe_left: RayCast3D = null
+var _wall_probe_right: RayCast3D = null
+var _wall_prox_l: float = 0.0
+var _wall_prox_r: float = 0.0
+var _prev_surface: int = 0
+var _prev_x_pos: float = 0.0
+var _has_prev_x_pos: bool = false
+var _bump_cooldown: float = 0.0
+var _steer_creak_cooldown: float = 0.0
+var _prev_steer_norm: float = 0.0
+var _max_susp_comp_vel: float = 0.0
+var _max_susp_comp: float = 0.0
 
 var _head_yaw_rad: float = 0.0
 var _head_pitch_rad: float = -0.08
@@ -310,6 +337,25 @@ func _ready() -> void:
 	_audio_rig.name = "Lada2106AudioRig3D"
 	add_child(_audio_rig)
 
+	# 6.0m lateral wall reflection RayCast3D probes for KPP-1 canopy & brick building slapback
+	_wall_probe_left = RayCast3D.new()
+	_wall_probe_left.name = "WallProbeLeft"
+	_wall_probe_left.position = Vector3(-0.85, 1.05, 0.15)
+	_wall_probe_left.target_position = Vector3(-WALL_PROBE_LENGTH_M, 0.0, 0.0)
+	_wall_probe_left.collision_mask = 1
+	_wall_probe_left.enabled = not Engine.is_editor_hint()
+	_wall_probe_left.add_exception(self)
+	add_child(_wall_probe_left)
+
+	_wall_probe_right = RayCast3D.new()
+	_wall_probe_right.name = "WallProbeRight"
+	_wall_probe_right.position = Vector3(0.85, 1.05, 0.15)
+	_wall_probe_right.target_position = Vector3(WALL_PROBE_LENGTH_M, 0.0, 0.0)
+	_wall_probe_right.collision_mask = 1
+	_wall_probe_right.enabled = not Engine.is_editor_hint()
+	_wall_probe_right.add_exception(self)
+	add_child(_wall_probe_right)
+
 	if Engine.is_editor_hint():
 		freeze = true
 
@@ -415,6 +461,8 @@ func _exit_tree() -> void:
 	_player = null
 	_exterior = null
 	_audio_rig = null
+	_wall_probe_left = null
+	_wall_probe_right = null
 	_visual_root = null
 	_steering_wheel = null
 	_speedo_needle = null
@@ -474,6 +522,12 @@ func reset_to_parking_spot() -> void:
 	_boost_intensity = 0.0
 	_boost_locked_out = false
 	_boost_flicker_acc = 0.0
+	_headlight_flicker_timer = 0.0
+	_headlight_flicker_mult = 1.0
+	_cam_jolt_timer = 0.0
+	_cam_jolt_strength = 0.0
+	if is_instance_valid(_cockpit_cam):
+		_cockpit_cam.rotation.z = 0.0
 	for wi: int in range(4):
 		_wheel_omega[wi] = 0.0
 		_wheel_spin_angles[wi] = 0.0
@@ -483,6 +537,22 @@ func reset_to_parking_spot() -> void:
 
 func is_driven() -> bool:
 	return _is_driven
+
+
+func get_audio_rig() -> Lada2106AudioRig3D:
+	return _audio_rig
+
+
+func get_player_ref() -> TurbineHallPlayerController:
+	return _player
+
+
+func get_gear() -> int:
+	return _gear
+
+
+func get_rpm() -> float:
+	return _rpm
 
 
 func set_input_blocked(blocked: bool) -> void:
@@ -497,6 +567,56 @@ func set_input_blocked(blocked: bool) -> void:
 func set_headlight_mode(mode: int) -> void:
 	_headlight_mode = posmod(mode, 3)
 	_apply_headlight_state()
+
+
+func get_headlight_mode() -> int:
+	return _headlight_mode
+
+
+func get_headlight_beam_info() -> Dictionary:
+	var on_any: bool = _headlight_mode > 0
+	var is_high: bool = _headlight_mode == 2
+	var origin: Vector3 = global_transform * Vector3(0.0, 0.72, -2.05)
+	var valid_n: int = 0
+	var sum_p: Vector3 = Vector3.ZERO
+	for sp: SpotLight3D in _headlight_spots:
+		if is_instance_valid(sp):
+			sum_p += sp.global_position
+			valid_n += 1
+	if valid_n > 0:
+		origin = sum_p / float(valid_n)
+	var tilt_rad: float = deg_to_rad(-1.6 if is_high else -5.2)
+	var local_dir: Vector3 = Basis(Vector3.RIGHT, tilt_rad) * Vector3.FORWARD
+	var world_dir: Vector3 = (global_transform.basis * local_dir).normalized()
+	return {
+		"active": on_any,
+		"mode": _headlight_mode,
+		"origin": origin,
+		"dir": world_dir,
+		"range": 88.0 if is_high else 52.0,
+		"half_angle_rad": deg_to_rad(36.0 if is_high else 42.0),
+		"flicker_mult": _headlight_flicker_mult,
+	}
+
+
+func trigger_headlight_flicker(duration: float = 0.55) -> void:
+	_headlight_flicker_dur = maxf(0.15, duration)
+	_headlight_flicker_timer = _headlight_flicker_dur
+	_headlight_flicker_mult = 0.0
+
+
+func trigger_camera_jolt(strength: float = 1.0, duration: float = 0.42) -> void:
+	_cam_jolt_dur = maxf(0.10, duration)
+	_cam_jolt_timer = _cam_jolt_dur
+	_cam_jolt_strength = clampf(strength, 0.1, 2.0)
+
+
+func is_headlight_flicker_active() -> bool:
+	return _headlight_flicker_timer > 0.0
+
+
+func is_camera_jolt_active() -> bool:
+	return _cam_jolt_timer > 0.0
 
 
 func set_ignition_running(running: bool) -> void:
@@ -582,6 +702,7 @@ func get_fuel_cap_world_position() -> Vector3:
 func qa_set_inputs(throttle: float, brake: float, steer: float, handbrake: bool, boost: bool = false) -> void:
 	_qa_override_active = true
 	_qa_throttle = clampf(throttle, 0.0, 1.0)
+	_throttle_cur = _qa_throttle
 	_qa_brake = clampf(brake, 0.0, 1.0)
 	_qa_steer = clampf(steer, -1.0, 1.0)
 	_qa_handbrake = handbrake
@@ -591,6 +712,7 @@ func qa_set_inputs(throttle: float, brake: float, steer: float, handbrake: bool,
 func qa_clear_inputs() -> void:
 	_qa_override_active = false
 	_qa_throttle = 0.0
+	_throttle_cur = 0.0
 	_qa_brake = 0.0
 	_qa_steer = 0.0
 	_qa_handbrake = false
@@ -615,7 +737,8 @@ func qa_set_visual_pose(
 	trunk_open: bool = false,
 	door_fl_open: bool = false,
 	wipers_on: bool = false,
-	mirror_preview: bool = false
+	mirror_preview: bool = false,
+	wiper_phase_override: float = -1.0
 ) -> void:
 	freeze = true
 	linear_velocity = Vector3.ZERO
@@ -634,7 +757,7 @@ func qa_set_visual_pose(
 	_trunk_open = trunk_open
 	_door_fl_open = door_fl_open
 	_wipers_on = wipers_on
-	_wiper_phase = 0.95 if wipers_on else 0.0
+	_wiper_phase = wiper_phase_override if wiper_phase_override >= 0.0 else (0.95 if wipers_on else 0.0)
 	_qa_mirror_force = mirror_preview
 	if is_instance_valid(_trunk_pivot):
 		_trunk_pivot.rotation_degrees.x = -68.0 if trunk_open else 0.0
@@ -686,6 +809,23 @@ func qa_get_state() -> Dictionary:
 	}
 
 
+func get_snow_interaction_snapshot() -> Dictionary:
+	return {
+		"pos": global_position,
+		"vel": linear_velocity,
+		"fwd": -global_transform.basis.z,
+		"speed_mps": absf(_speed_mps),
+		"slip": maxf(_slip_intensity, _rear_slip_intensity),
+		"grounded": _wheel_grounded,
+		"contacts": _wheel_contact_pos,
+		"surfaces": _wheel_surface,
+		"horn": _horn_active,
+		"rpm": _rpm,
+		"throttle": _throttle_cur,
+		"boost": _boost_active,
+	}
+
+
 func get_door_approach_transform() -> Transform3D:
 	var side_pos: Vector3 = global_transform * Vector3(-2.35, 0.02, 0.08)
 	var look_pos: Vector3 = global_transform * Vector3(-0.30, 0.90, 0.05)
@@ -713,6 +853,10 @@ func enter_vehicle(player: TurbineHallPlayerController) -> void:
 	if _cockpit_listener != null:
 		_cockpit_listener.current = true
 
+	# Auto-enable low-beam headlights on entry if currently off; stay ON when exiting.
+	if _headlight_mode == 0:
+		set_headlight_mode(1)
+
 	_player.set_vehicle_mode(true)
 	if _inventory_ctrl != null:
 		_inventory_ctrl.set_vehicle_stowed(true)
@@ -737,6 +881,8 @@ func exit_vehicle() -> bool:
 	_input_blocked = false
 
 	var exit_pos: Vector3 = _find_safe_exit_position()
+	if _cockpit_listener != null:
+		_cockpit_listener.clear_current()
 	_player.global_position = exit_pos
 	_player.orient_toward(global_position + Vector3(0.0, 0.85, 0.0))
 	_player.set_vehicle_mode(false)
@@ -759,6 +905,8 @@ func exit_vehicle_for_warp() -> void:
 	_horn_active = false
 	_is_driven = false
 	_input_blocked = false
+	if _cockpit_listener != null:
+		_cockpit_listener.clear_current()
 	_player.set_vehicle_mode(false)
 	if _inventory_ctrl != null:
 		_inventory_ctrl.set_vehicle_stowed(false)
@@ -796,37 +944,55 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _input_blocked:
 		return
 
+	if event.is_action_pressed("vehicle_exit"):
+		exit_vehicle()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_lights"):
+		_cycle_headlights()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_ignition"):
+		_toggle_ignition()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_park_brake"):
+		_toggle_park_brake()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_wipers"):
+		toggle_wipers()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_recenter_view"):
+		_head_yaw_rad = 0.0
+		_head_pitch_rad = 0.0
+		if _head_rig != null:
+			_head_rig.rotation.y = 0.0
+		if _cockpit_cam != null:
+			_cockpit_cam.rotation.x = 0.0
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("vehicle_dash_click"):
+		var vp_d: Viewport = get_viewport()
+		var scr_c: Vector2 = vp_d.get_visible_rect().size * 0.5 if vp_d != null else Vector2.ZERO
+		var dash_tag: String = _raycast_interactable_from_camera(_cockpit_cam, scr_c, DASH_INTERACT_RANGE_M)
+		if dash_tag.begins_with("dash_"):
+			_activate_dash_control(dash_tag, true)
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("vehicle_dash_click"):
+		_horn_active = false
+
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo:
-			match ek.physical_keycode:
-				KEY_E:
-					exit_vehicle()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_L:
-					_cycle_headlights()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_I:
-					_toggle_ignition()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_P:
-					_toggle_park_brake()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_K:
-					toggle_wipers()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_TAB:
-					if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-						Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-					else:
-						Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-					get_viewport().set_input_as_handled()
-					return
+		if ek.pressed and not ek.echo and ek.physical_keycode == KEY_TAB:
+			if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			else:
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			get_viewport().set_input_as_handled()
+			return
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -871,21 +1037,9 @@ func _handle_on_foot_input(event: InputEvent) -> void:
 
 	var want_check: bool = false
 	var screen_pt: Vector2 = Vector2.ZERO
-	if event.is_action_pressed(&"interact"):
+	if event.is_action_pressed(&"interact") or event.is_action_pressed(&"primary_action"):
 		want_check = true
-		var vp: Viewport = get_viewport()
-		if vp != null:
-			screen_pt = vp.get_visible_rect().size * 0.5
-	elif event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			want_check = true
-			if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-				var vp2: Viewport = get_viewport()
-				if vp2 != null:
-					screen_pt = vp2.get_visible_rect().size * 0.5
-			else:
-				screen_pt = mb.position
+		screen_pt = InputRouter.get_aim_screen_pos(get_viewport(), event)
 
 	if not want_check:
 		return
@@ -1163,6 +1317,43 @@ func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or not is_inside_tree():
 		return
 
+	var inputs: Dictionary = _read_driving_inputs(delta)
+	var throttle_in: float = float(inputs["throttle"])
+	var brake_in: float = float(inputs["brake"])
+	var steer_in: float = float(inputs["steer"])
+	var handbrake_in: bool = bool(inputs["handbrake"])
+	var boost_in: bool = bool(inputs["boost"])
+
+	_throttle_cur = throttle_in
+	_brake_cur = brake_in
+	_handbrake_cur = handbrake_in or _park_brake_latched
+
+	var b: Basis = global_transform.basis
+	var fwd_vec: Vector3 = -b.z
+	var up_vec: Vector3 = b.y
+	_speed_mps = linear_velocity.dot(fwd_vec)
+	var speed_kmh: float = absf(_speed_mps) * 3.6
+	var local_vel: Vector3 = b.inverse() * linear_velocity
+	var speed_total: float = linear_velocity.length()
+
+	var dyn: Dictionary = _step_boost_fuel_and_transmission(
+		delta, throttle_in, brake_in, steer_in, boost_in, speed_kmh, speed_total, local_vel
+	)
+	var beta_rad: float = float(dyn["beta_rad"])
+	var steer_angle_rad: float = float(dyn["steer_angle_rad"])
+
+	var susp_forces: Array[float] = _step_raycast_suspension(delta, up_vec)
+	if susp_forces.is_empty():
+		return
+
+	_step_tire_forces_and_stability(
+		delta, b, fwd_vec, up_vec, speed_kmh, speed_total,
+		throttle_in, steer_in, handbrake_in, beta_rad, steer_angle_rad, susp_forces
+	)
+	_step_rpm_cockpit_and_audio(delta, local_vel, speed_kmh)
+
+
+func _read_driving_inputs(delta: float) -> Dictionary:
 	var throttle_in: float = 0.0
 	var brake_in: float = 0.0
 	var steer_in: float = 0.0
@@ -1178,18 +1369,35 @@ func _physics_process(delta: float) -> void:
 	elif _is_driven and not _input_blocked and not GameState.qa_smoke_mode:
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 			throttle_in = 1.0
+		throttle_in = maxf(throttle_in, InputRouter.get_trigger_right())
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
 			brake_in = 1.0
+		brake_in = maxf(brake_in, InputRouter.get_trigger_left())
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			steer_in += 1.0
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 			steer_in -= 1.0
-		handbrake_in = Input.is_physical_key_pressed(KEY_SPACE)
-		boost_in = Input.is_physical_key_pressed(KEY_SHIFT)
-		if Input.is_physical_key_pressed(KEY_H):
+		steer_in = clampf(steer_in - InputRouter.get_left_stick_x(), -1.0, 1.0)
+		handbrake_in = Input.is_action_pressed("vehicle_handbrake")
+		boost_in = Input.is_action_pressed("vehicle_boost")
+		if Input.is_action_pressed("vehicle_horn"):
 			_horn_active = true
-		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_action_pressed("vehicle_dash_click"):
 			_horn_active = false
+		if InputRouter.is_gamepad_mode():
+			var look_rad: Vector2 = InputRouter.get_look_delta_rad(delta, 0.85)
+			if look_rad.length_squared() > 0.0000001:
+				var yaw_lim: float = deg_to_rad(COCKPIT_YAW_LIMIT_DEG)
+				_head_yaw_rad = clampf(_head_yaw_rad - look_rad.x, -yaw_lim, yaw_lim)
+				_head_pitch_rad = clampf(
+					_head_pitch_rad - look_rad.y,
+					deg_to_rad(COCKPIT_PITCH_MIN_DEG),
+					deg_to_rad(COCKPIT_PITCH_MAX_DEG)
+				)
+				if _head_rig != null:
+					_head_rig.rotation.y = _head_yaw_rad
+				if _cockpit_cam != null:
+					_cockpit_cam.rotation.x = _head_pitch_rad
 	else:
 		_horn_active = false
 
@@ -1202,7 +1410,7 @@ func _physics_process(delta: float) -> void:
 		elif _ignition_on and not _engine_running and not _cranking:
 			_cranking = true
 			_crank_timer = 0.0
-		if _park_brake_latched and throttle_in > 0.1 and not handbrake_in:
+		if _park_brake_latched and (throttle_in > 0.1 or brake_in > 0.1) and not handbrake_in:
 			_park_brake_latched = false
 
 	if _cranking:
@@ -1218,18 +1426,25 @@ func _physics_process(delta: float) -> void:
 				if _audio_rig != null and (_is_driven or _qa_override_active):
 					_audio_rig.play_dry_crank_burst()
 
-	_throttle_cur = throttle_in
-	_brake_cur = brake_in
-	_handbrake_cur = handbrake_in or _park_brake_latched
+	return {
+		"throttle": throttle_in,
+		"brake": brake_in,
+		"steer": steer_in,
+		"handbrake": handbrake_in,
+		"boost": boost_in,
+	}
 
-	var b: Basis = global_transform.basis
-	var fwd_vec: Vector3 = -b.z
-	var up_vec: Vector3 = b.y
-	_speed_mps = linear_velocity.dot(fwd_vec)
-	var speed_kmh: float = absf(_speed_mps) * 3.6
-	var local_vel: Vector3 = b.inverse() * linear_velocity
-	var speed_total: float = linear_velocity.length()
 
+func _step_boost_fuel_and_transmission(
+	delta: float,
+	throttle_in: float,
+	brake_in: float,
+	steer_in: float,
+	boost_in: bool,
+	speed_kmh: float,
+	speed_total: float,
+	local_vel: Vector3
+) -> Dictionary:
 	# Forsazh Boost State Machine (Shift key: 1.95x torque, recharges faster while drifting!)
 	if _boost_locked_out and _boost_charge >= BOOST_RELOCK_THRESHOLD:
 		_boost_locked_out = false
@@ -1250,6 +1465,8 @@ func _physics_process(delta: float) -> void:
 
 	if _boost_active and not prev_boost and _audio_rig != null and (_is_driven or _qa_override_active):
 		_audio_rig.play_boost_ignite()
+		if _is_driven:
+			InputRouter.rumble(0.42, 0.72, 0.16)
 
 	# Real Fuel Consumption (0.008 L/s idle + 0.057 L/s * throttle/reverse + 0.045 L/s boost) & Empty-Tank Stall
 	if _engine_running and not freeze:
@@ -1278,38 +1495,59 @@ func _physics_process(delta: float) -> void:
 	var steer_angle_rad: float = _steer_norm * cs_lock_rad
 	_effective_steer_rad = steer_angle_rad
 
-	# 4-Speed Automatic + Reverse transmission logic
+	# Real VAZ-2106 4-Speed Manual + Reverse transmission logic (~4,300 RPM upshifts)
 	var prev_gear: int = _gear
-	if _throttle_cur > 0.1 and _speed_mps >= -1.2:
+	var is_reversing: bool = _brake_cur > 0.1 and _speed_mps <= 1.2
+	if is_reversing:
+		_gear = -1
+	elif _throttle_cur > 0.1 and _speed_mps >= -1.2:
 		if _gear <= 0:
 			_gear = 1
-		elif _gear == 1 and speed_kmh > 32.0:
+		elif _gear == 1 and speed_kmh > 32.5:
 			_gear = 2
-		elif _gear == 2 and speed_kmh > 62.0:
+		elif _gear == 2 and speed_kmh > 57.5:
 			_gear = 3
-		elif _gear == 3 and speed_kmh > 92.0:
+		elif _gear == 3 and speed_kmh > 88.5:
 			_gear = 4
-		elif _gear == 4 and speed_kmh < 80.0:
+		elif _gear == 4 and speed_kmh < 74.0:
 			_gear = 3
-		elif _gear == 3 and speed_kmh < 52.0:
+		elif _gear == 3 and speed_kmh < 46.0:
 			_gear = 2
-		elif _gear == 2 and speed_kmh < 25.0:
+		elif _gear == 2 and speed_kmh < 21.0:
 			_gear = 1
-	elif _brake_cur > 0.1 and _speed_mps <= 1.2:
-		_gear = -1
+	elif speed_kmh >= 2.0 and _gear >= 1:
+		# Coasting / engine braking downshifts with hysteresis
+		if _gear == 4 and speed_kmh < 74.0:
+			_gear = 3
+		elif _gear == 3 and speed_kmh < 46.0:
+			_gear = 2
+		elif _gear == 2 and speed_kmh < 21.0:
+			_gear = 1
 	elif absf(_speed_mps) < 0.8 and _throttle_cur < 0.05 and _brake_cur < 0.05:
 		_gear = 0
 
-	if _gear != prev_gear and _audio_rig != null and (_is_driven or _qa_override_active):
-		_audio_rig.play_gear_shift()
+	if _shift_clutch_timer > 0.0:
+		_shift_clutch_timer = maxf(0.0, _shift_clutch_timer - delta)
 
-	# Raycast 4-Wheel Suspension
+	if _gear != prev_gear:
+		if _gear >= 1 and prev_gear >= 1:
+			_shift_clutch_timer = SHIFT_CLUTCH_DURATION
+			_shift_from_rpm = _rpm
+		if _audio_rig != null and (_is_driven or _qa_override_active):
+			_audio_rig.play_gear_shift()
+
+	return {"beta_rad": beta_rad, "steer_angle_rad": steer_angle_rad}
+
+
+func _step_raycast_suspension(delta: float, up_vec: Vector3) -> Array[float]:
 	var world: World3D = get_world_3d()
 	if world == null:
-		return
+		return []
 	var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
 	var ray_len: float = SUSP_REST_LEN + WHEEL_RADIUS
 	var susp_forces: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	_max_susp_comp_vel = 0.0
+	_max_susp_comp = 0.0
 	var k_spring: float = BASE_SPRING_K * suspension_stiffness_scale
 	var d_comp: float = BASE_DAMP_COMPRESS * sqrt(suspension_stiffness_scale)
 	var d_reb: float = BASE_DAMP_REBOUND * sqrt(suspension_stiffness_scale)
@@ -1334,6 +1572,8 @@ func _physics_process(delta: float) -> void:
 			var vel_comp: float = (comp - _prev_comp[wi]) / maxf(delta, 0.001)
 			_prev_comp[wi] = comp
 			_wheel_comp[wi] = comp
+			_max_susp_comp_vel = maxf(_max_susp_comp_vel, vel_comp)
+			_max_susp_comp = maxf(_max_susp_comp, comp)
 			var damp_k: float = d_comp if vel_comp >= 0.0 else d_reb
 			var bump_extra: float = 0.0
 			if comp > SUSP_MAX_TRAVEL * 0.84:
@@ -1356,6 +1596,23 @@ func _physics_process(delta: float) -> void:
 	if _wheel_grounded[3]:
 		susp_forces[3] = maxf(0.0, susp_forces[3] - ar_rear)
 
+	return susp_forces
+
+
+func _step_tire_forces_and_stability(
+	delta: float,
+	b: Basis,
+	fwd_vec: Vector3,
+	up_vec: Vector3,
+	speed_kmh: float,
+	speed_total: float,
+	throttle_in: float,
+	steer_in: float,
+	handbrake_in: bool,
+	beta_rad: float,
+	steer_angle_rad: float,
+	susp_forces: Array[float]
+) -> void:
 	# Compute drive force, service brake & handbrake
 	var drive_total: float = 0.0
 	var panic_stop: bool = _handbrake_cur and _brake_cur > 0.05 and speed_total > 0.15
@@ -1542,20 +1799,88 @@ func _physics_process(delta: float) -> void:
 		linear_velocity.z = move_toward(linear_velocity.z, 0.0, delta * 9.0)
 		angular_velocity.y = move_toward(angular_velocity.y, 0.0, delta * 9.0)
 
-	# Engine RPM simulation (flares on rear wheelspin & boost!)
+
+func _step_rpm_cockpit_and_audio(delta: float, local_vel: Vector3, speed_kmh: float) -> void:
+	# Virtual VAZ-2106 4-speed manual gearbox RPM curve (4.10 final drive, WHEEL_RADIUS=0.305m)
+	# Idle ~880 RPM w/ cold-carburetor lope -> upshifts ~4,300 RPM w/ 0.26s clutch dip
 	var target_rpm: float = 0.0
+	var drive_pedal: float = _brake_cur if _gear == -1 else _throttle_cur
+	var clutch_dip: float = 0.0
+	if _shift_clutch_timer > 0.0:
+		var u_shift: float = 1.0 - (_shift_clutch_timer / SHIFT_CLUTCH_DURATION)
+		clutch_dip = 1.0 if u_shift < 0.72 else clampf(1.0 - (u_shift - 0.72) / 0.28, 0.0, 1.0)
+
+	_idle_lope_phase += delta
+	var cold_lope: float = 20.0 * sin(_idle_lope_phase * 7.8) + 14.0 * sin(_idle_lope_phase * 13.4 + 0.9)
+
 	if _engine_running:
-		var gear_ratio: float = 13.5 if _gear == 1 else (8.6 if _gear == 2 else (5.8 if _gear == 3 else (4.2 if _gear == 4 else 12.8)))
+		var gear_ratio: float = 15.05 if _gear == 1 else (8.61 if _gear == 2 else (5.58 if _gear == 3 else (4.10 if _gear == 4 else 14.47)))
 		var rear_wheel_mps: float = (absf(_wheel_omega[2]) + absf(_wheel_omega[3])) * 0.5 * WHEEL_RADIUS
-		var eff_wheel_mps: float = maxf(absf(_speed_mps), rear_wheel_mps)
+		# Blend subtle wheelspin flare without pinning RPM to redline during snow/gravel boost launches
+		var eff_wheel_mps: float = absf(_speed_mps) + maxf(0.0, rear_wheel_mps - absf(_speed_mps)) * 0.16
 		var wheel_rpm: float = (eff_wheel_mps / (TAU * WHEEL_RADIUS)) * 60.0
-		var load_rpm: float = wheel_rpm * gear_ratio if _gear != 0 else 0.0
-		var boost_rpm_bump: float = 850.0 * _boost_intensity
-		target_rpm = maxf(IDLE_RPM + _throttle_cur * 2100.0 + boost_rpm_bump, load_rpm + _throttle_cur * 550.0 + boost_rpm_bump * 0.65)
-		target_rpm = clampf(target_rpm, IDLE_RPM, REDLINE_RPM)
+		var gear_rpm: float = wheel_rpm * gear_ratio if _gear != 0 else 0.0
+		var boost_rpm_bump: float = 340.0 * _boost_intensity
+		var lope_weight: float = clampf(1.0 - drive_pedal * 2.5, 0.0, 1.0) * clampf(1.0 - speed_kmh / 18.0, 0.0, 1.0)
+		var idle_target: float = IDLE_RPM + cold_lope * lope_weight
+		if _shift_clutch_timer > 0.0 and _gear >= 1:
+			var u_s: float = 1.0 - (_shift_clutch_timer / SHIFT_CLUTCH_DURATION)
+			var matched_rpm: float = maxf(idle_target, gear_rpm + drive_pedal * 180.0 + boost_rpm_bump * 0.30)
+			target_rpm = lerpf(_shift_from_rpm, matched_rpm, clampf(u_s * 1.35, 0.0, 1.0))
+		else:
+			target_rpm = maxf(idle_target + drive_pedal * 1650.0 + boost_rpm_bump, gear_rpm + drive_pedal * 220.0 + boost_rpm_bump * 0.35)
+		target_rpm = clampf(target_rpm, 760.0, REDLINE_RPM)
 	elif _cranking:
 		target_rpm = 310.0
-	_rpm = lerpf(_rpm, target_rpm, clampf(delta * 9.5, 0.0, 1.0))
+
+	var rpm_rate: float = 14.0 if _shift_clutch_timer > 0.0 else 9.8
+	_rpm = lerpf(_rpm, target_rpm, clampf(delta * rpm_rate, 0.0, 1.0))
+
+	# Smooth throttle-load vs. closed-throttle overrun split
+	var target_load: float = drive_pedal * (1.0 - clutch_dip * 0.85) if _engine_running else 0.0
+	_throttle_load = move_toward(_throttle_load, target_load, delta * 5.8)
+	var target_overrun: float = 0.0
+	if _engine_running and _gear != 0 and _shift_clutch_timer <= 0.0 and _throttle_load < 0.14 and _rpm > 1250.0 and speed_kmh > 6.0:
+		target_overrun = clampf((_rpm - 1250.0) / 2600.0, 0.0, 1.0)
+	_overrun_intensity = move_toward(_overrun_intensity, target_overrun, delta * 6.0)
+
+	# 6.0m lateral wall reflection RayCast3D probes
+	var target_wl: float = 0.0
+	var target_wr: float = 0.0
+	if is_instance_valid(_wall_probe_left) and _wall_probe_left.enabled:
+		if _wall_probe_left.is_colliding():
+			var dl: float = _wall_probe_left.global_position.distance_to(_wall_probe_left.get_collision_point())
+			target_wl = clampf(1.0 - dl / WALL_PROBE_LENGTH_M, 0.0, 1.0)
+	if is_instance_valid(_wall_probe_right) and _wall_probe_right.enabled:
+		if _wall_probe_right.is_colliding():
+			var dr: float = _wall_probe_right.global_position.distance_to(_wall_probe_right.get_collision_point())
+			target_wr = clampf(1.0 - dr / WALL_PROBE_LENGTH_M, 0.0, 1.0)
+	_wall_prox_l = lerpf(_wall_prox_l, target_wl, clampf(delta * 10.0, 0.0, 1.0))
+	_wall_prox_r = lerpf(_wall_prox_r, target_wr, clampf(delta * 10.0, 0.0, 1.0))
+
+	# Suspension bump, threshold crossing, and hard steering creak foley triggers
+	_bump_cooldown = maxf(0.0, _bump_cooldown - delta)
+	_steer_creak_cooldown = maxf(0.0, _steer_creak_cooldown - delta)
+	var cur_x: float = global_position.x
+	var crossed_kpp: bool = _has_prev_x_pos and (
+		(_prev_x_pos < ExteriorCompound3D.WALL_X_WEST and cur_x >= ExteriorCompound3D.WALL_X_WEST)
+		or (_prev_x_pos > ExteriorCompound3D.WALL_X_WEST and cur_x <= ExteriorCompound3D.WALL_X_WEST)
+	)
+	var surf_changed: bool = _prev_surface != _current_surface and speed_kmh > 6.0
+	var susp_spike: bool = speed_kmh > 4.0 and (_max_susp_comp_vel > 0.75 or _max_susp_comp > SUSP_MAX_TRAVEL * 0.80)
+	if (_bump_cooldown <= 0.0) and (crossed_kpp or surf_changed or susp_spike) and _audio_rig != null and (_is_driven or _qa_override_active):
+		var b_int: float = clampf(speed_kmh / 42.0, 0.45, 1.0) if (crossed_kpp or surf_changed) else clampf(_max_susp_comp_vel / 1.4, 0.40, 1.0)
+		_audio_rig.play_suspension_bump(b_int, true)
+		_bump_cooldown = 0.42
+	_prev_surface = _current_surface
+	_prev_x_pos = cur_x
+	_has_prev_x_pos = true
+
+	var steer_rate_cur: float = (_steer_norm - _prev_steer_norm) / maxf(delta, 0.001)
+	_prev_steer_norm = _steer_norm
+	if _steer_creak_cooldown <= 0.0 and absf(steer_rate_cur) > 1.8 and absf(_steer_norm) > 0.42 and _audio_rig != null and (_is_driven or _qa_override_active):
+		_audio_rig.play_steering_creak(clampf(absf(_steer_norm), 0.45, 1.0))
+		_steer_creak_cooldown = 0.55
 
 	# Head sway inertia & speed/boost FOV in cockpit
 	var local_accel: Vector3 = (local_vel - _prev_local_vel) / maxf(delta, 0.001)
@@ -1579,17 +1904,30 @@ func _physics_process(delta: float) -> void:
 
 	if _audio_rig != null:
 		var dry_crank_now: bool = _cranking and _fuel_liters <= 0.001
+		var ac_tel: Dictionary = {
+			"throttle_load": _throttle_load,
+			"overrun": _overrun_intensity,
+			"clutch_dip": clutch_dip,
+			"brake_cur": _brake_cur,
+			"handbrake_on": _handbrake_cur,
+			"steer_norm": _steer_norm,
+			"wall_prox_l": _wall_prox_l,
+			"wall_prox_r": _wall_prox_r,
+			"door_open": _door_fl_open or _door_fr_open,
+			"is_driven": _is_driven,
+			"ignition_on": _ignition_on,
+		}
 		_audio_rig.update_audio(
-			delta, _rpm, _throttle_cur, _speed_mps,
+			delta, _rpm, drive_pedal, _speed_mps,
 			_engine_running, _cranking, _horn_active, _slip_intensity, _current_surface, dry_crank_now,
-			_boost_intensity, _drift_intensity
+			_boost_intensity, _drift_intensity, ac_tel
 		)
 
 
 func _update_visual_cockpit(delta: float) -> void:
 	# Wheels (vertical suspension travel + steering + per-wheel real spin/lock)
 	_wheel_spin_rad = fposmod(_wheel_spin_rad + (_speed_mps * delta) / WHEEL_RADIUS, TAU)
-	var max_steer_rad: float = lerpf(deg_to_rad(34.0), deg_to_rad(14.0), clampf((absf(_speed_mps) * 3.6) / 95.0, 0.0, 1.0))
+	var max_steer_rad: float = lerpf(deg_to_rad(28.0), deg_to_rad(13.5), clampf((absf(_speed_mps) * 3.6) / 95.0, 0.0, 1.0))
 	var vis_steer_rad: float = (_steer_norm * max_steer_rad) if freeze else _effective_steer_rad
 	for wi: int in range(mini(_wheel_pivots.size(), 4)):
 		if not freeze:
@@ -1599,7 +1937,7 @@ func _update_visual_cockpit(delta: float) -> void:
 		var wp: Node3D = _wheel_pivots[wi]
 		if is_instance_valid(wp):
 			var spring_len: float = SUSP_REST_LEN - _wheel_comp[wi]
-			wp.position.y = WHEEL_BASE_Y - spring_len
+			wp.position.y = clampf(WHEEL_BASE_Y - spring_len, 0.20, 0.365)
 			if wi < 2:
 				wp.rotation.y = vis_steer_rad
 		var ws: Node3D = _wheel_spins[wi]
@@ -1681,6 +2019,49 @@ func _update_visual_cockpit(delta: float) -> void:
 
 	# Tail, brake & reverse lights
 	var lights_on: bool = _headlight_mode > 0
+	if _headlight_flicker_timer > 0.0:
+		_headlight_flicker_timer = maxf(0.0, _headlight_flicker_timer - delta)
+		var f_prog: float = 1.0 - (_headlight_flicker_timer / maxf(_headlight_flicker_dur, 0.01))
+		if f_prog < 0.18:
+			_headlight_flicker_mult = 0.0
+		elif f_prog < 0.30:
+			_headlight_flicker_mult = 1.15
+		elif f_prog < 0.52:
+			_headlight_flicker_mult = 0.04
+		elif f_prog < 0.68:
+			_headlight_flicker_mult = 0.85
+		elif f_prog < 0.84:
+			_headlight_flicker_mult = 0.08
+		else:
+			_headlight_flicker_mult = lerpf(0.25, 1.0, clampf((f_prog - 0.84) / 0.16, 0.0, 1.0))
+		if _headlight_flicker_timer <= 0.0:
+			_headlight_flicker_mult = 1.0
+			_apply_headlight_state()
+		elif lights_on:
+			var is_high_f: bool = _headlight_mode == 2
+			var base_e: float = 38.0 if is_high_f else 22.0
+			var base_v: float = 3.35 if is_high_f else 2.25
+			var base_lens: float = 2.45 if is_high_f else 1.65
+			for sp_f: SpotLight3D in _headlight_spots:
+				if is_instance_valid(sp_f):
+					sp_f.visible = _headlight_flicker_mult > 0.03
+					sp_f.light_energy = base_e * _headlight_flicker_mult
+					sp_f.light_volumetric_fog_energy = base_v * _headlight_flicker_mult
+			if _headlight_lens_mat != null:
+				_headlight_lens_mat.emission_energy_multiplier = maxf(0.05, base_lens * _headlight_flicker_mult)
+
+	if _cam_jolt_timer > 0.0 and is_instance_valid(_cockpit_cam):
+		_cam_jolt_timer = maxf(0.0, _cam_jolt_timer - delta)
+		var j_env: float = clampf(_cam_jolt_timer / maxf(_cam_jolt_dur, 0.01), 0.0, 1.0)
+		var j_w: float = j_env * j_env * _cam_jolt_strength
+		var j_phase: float = (1.0 - j_env) * 44.0
+		_cockpit_cam.rotation.x = _head_pitch_rad + sin(j_phase * 1.35) * 0.055 * j_w
+		_cockpit_cam.rotation.z = cos(j_phase * 1.85) * 0.048 * j_w
+		if _cam_jolt_timer <= 0.0:
+			_cam_jolt_strength = 0.0
+			_cockpit_cam.rotation.x = _head_pitch_rad
+			_cockpit_cam.rotation.z = 0.0
+
 	var braking_vis: bool = (_brake_cur > 0.08 and _speed_mps > 0.6) or _handbrake_cur
 	var reversing_vis: bool = _gear == -1 and _engine_running
 	if _taillight_lens_mat != null:

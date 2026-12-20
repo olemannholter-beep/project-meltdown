@@ -78,34 +78,39 @@ void fragment() {
 		+ texture(arm_tex, uv_y).rgb * bw.y
 		+ texture(arm_tex, uv_z).rgb * bw.z;
 
-	vec2 ruv_x = uv_x * 1.42 + vec2(0.17, -0.31);
-	vec2 ruv_y = uv_y * 1.42 + vec2(-0.23, 0.41);
-	vec2 ruv_z = uv_z * 1.42 + vec2(0.37, 0.13);
-
-	vec3 r_alb = texture(rust_albedo_tex, ruv_x).rgb * bw.x
-		+ texture(rust_albedo_tex, ruv_y).rgb * bw.y
-		+ texture(rust_albedo_tex, ruv_z).rgb * bw.z;
-	vec3 r_nrm_v = normalize(
-		(texture(rust_normal_tex, ruv_x).rgb * 2.0 - 1.0) * bw.x
-		+ (texture(rust_normal_tex, ruv_y).rgb * 2.0 - 1.0) * bw.y
-		+ (texture(rust_normal_tex, ruv_z).rgb * 2.0 - 1.0) * bw.z
-	);
-	vec3 r_arm = texture(rust_arm_tex, ruv_x).rgb * bw.x
-		+ texture(rust_arm_tex, ruv_y).rgb * bw.y
-		+ texture(rust_arm_tex, ruv_z).rgb * bw.z;
-
 	// Neutralize strong albedo chroma variation while retaining micro-grain & subtle patina
 	float b_luma = dot(b_alb, vec3(0.299, 0.587, 0.114));
 	vec3 grain_tint = mix(vec3(clamp(b_luma * 2.1, 0.62, 1.24)), clamp(b_alb * 2.1, vec3(0.55), vec3(1.22)), 0.34);
 	vec3 paint_col = enamel_color.rgb * grain_tint * mix(0.76, 1.12, b_arm.r);
 
-	// Low & medium frequency 3D object-space rust/chip masks (zero vertical stripes!)
+	// Low & medium frequency 3D object-space rust/chip masks (computed BEFORE rust texture fetches!)
 	float n_lo = noise3d(v_obj_pos * 2.4 + vec3(3.1, -1.7, 5.4));
 	float n_med = noise3d(v_obj_pos * 7.8 + vec3(-4.2, 6.3, 1.9));
 	float wear_sig = n_lo * 0.60 + n_med * 0.40 + (1.0 - b_arm.r) * 0.18;
 	float thresh = mix(0.92, 0.42, wear_amount);
 	float rust_mask = smoothstep(thresh, thresh + 0.18, wear_sig);
 	float primer_halo = smoothstep(thresh - 0.07, thresh + 0.02, wear_sig) * (1.0 - rust_mask) * clamp(wear_amount * 1.4, 0.0, 1.0);
+
+	vec3 r_alb = vec3(0.0);
+	vec3 r_nrm_v = b_nrm_v;
+	vec3 r_arm = b_arm;
+	if (rust_mask > 0.01) {
+		vec2 ruv_x = uv_x * 1.42 + vec2(0.17, -0.31);
+		vec2 ruv_y = uv_y * 1.42 + vec2(-0.23, 0.41);
+		vec2 ruv_z = uv_z * 1.42 + vec2(0.37, 0.13);
+
+		r_alb = texture(rust_albedo_tex, ruv_x).rgb * bw.x
+			+ texture(rust_albedo_tex, ruv_y).rgb * bw.y
+			+ texture(rust_albedo_tex, ruv_z).rgb * bw.z;
+		r_nrm_v = normalize(
+			(texture(rust_normal_tex, ruv_x).rgb * 2.0 - 1.0) * bw.x
+			+ (texture(rust_normal_tex, ruv_y).rgb * 2.0 - 1.0) * bw.y
+			+ (texture(rust_normal_tex, ruv_z).rgb * 2.0 - 1.0) * bw.z
+		);
+		r_arm = texture(rust_arm_tex, ruv_x).rgb * bw.x
+			+ texture(rust_arm_tex, ruv_y).rgb * bw.y
+			+ texture(rust_arm_tex, ruv_z).rgb * bw.z;
+	}
 
 	vec3 col = mix(paint_col, primer_color.rgb * mix(0.80, 1.15, b_arm.r), primer_halo * 0.72);
 	col = mix(col, r_alb * mix(0.72, 1.18, r_arm.r), rust_mask * 0.86);

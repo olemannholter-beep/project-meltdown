@@ -8,8 +8,8 @@ extends Node3D
 ##     positioned strictly inside active clerestory (#5b84c4), tripod (#ffd27d), and high-bay (#ff9d3b)
 ##     light cones using analytic radial Gaussian billboard shading (zero FBM loops).
 
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 
 const DRIP_1_POS: Vector3 = Vector3(10.18, 6.30, 19.95)
 const SPLASH_1_POS: Vector3 = Vector3(10.18, 0.012, 19.95)

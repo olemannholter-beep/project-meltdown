@@ -12,6 +12,13 @@ func _ready() -> void:
 	SignalBus.shift_clutch_changed.connect(_on_shift_clutch_changed)
 
 
+func _exit_tree() -> void:
+	if SignalBus.power_distribution_changed.is_connected(_on_power_distribution_changed):
+		SignalBus.power_distribution_changed.disconnect(_on_power_distribution_changed)
+	if SignalBus.shift_clutch_changed.is_connected(_on_shift_clutch_changed):
+		SignalBus.shift_clutch_changed.disconnect(_on_shift_clutch_changed)
+
+
 func _on_power_distribution_changed(
 	cooling_mw: float,
 	defense_mw: float,

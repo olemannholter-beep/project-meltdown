@@ -134,6 +134,11 @@ static func _apply_glb_item_materials(
 		"item_lens": mat_lens,
 		"item_dial": mat_dial,
 		"satchel_plaque": mat_plaque,
+		"red_oxide": mat_red,
+		"stainless": mat_chrome,
+		"bakelite": mat_bakelite,
+		"dark_steel": mat_steel,
+		"brass": mat_brass,
 	}
 	_apply_slot_recursive(node, slot_map, is_viewmodel, glb_meshes)
 

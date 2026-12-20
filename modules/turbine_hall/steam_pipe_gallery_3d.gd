@@ -10,8 +10,8 @@ extends Node3D
 ##   - 100% analytical Jolt BoxShape3D / CylinderShape3D collision proxies (ZERO trimesh!)
 
 const PATH_GALLERY_GLB: String = "res://assets/models/turbine_hall/steam_pipe_gallery.glb"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_FOIL_PIPE_MAT: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02.tres"
 const PATH_RUSTY_METAL_MAT: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet.tres"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"

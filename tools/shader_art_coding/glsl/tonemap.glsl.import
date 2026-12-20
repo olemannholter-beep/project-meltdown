@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ctw5wfu0i82td"
+path="res://.godot/imported/tonemap.glsl-24b5ca905db0bb75fd9289e2f0f06bef.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/tonemap.glsl"
+dest_files=["res://.godot/imported/tonemap.glsl-24b5ca905db0bb75fd9289e2f0f06bef.res"]
+
+[params]
+

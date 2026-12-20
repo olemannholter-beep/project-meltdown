@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://lbpdxc5w1vry"
+path="res://.godot/imported/intersect.glsl-7af1d5b73a6a21fcd0f527a253bc2224.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/intersect.glsl"
+dest_files=["res://.godot/imported/intersect.glsl-7af1d5b73a6a21fcd0f527a253bc2224.res"]
+
+[params]
+

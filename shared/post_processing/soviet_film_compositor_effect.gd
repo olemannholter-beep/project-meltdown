@@ -293,90 +293,48 @@ func _init() -> void:
 	enabled = true
 
 
+static func _free_rd_rids(rd: RenderingDevice, rids: Array[RID]) -> void:
+	if rd == null:
+		return
+	for rid: RID in rids:
+		if rid.is_valid():
+			rd.free_rid(rid)
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		if _rd != null:
-			if _pipeline_main.is_valid():
-				_rd.free_rid(_pipeline_main)
-				_pipeline_main = RID()
-			if _shader_main.is_valid():
-				_rd.free_rid(_shader_main)
-				_shader_main = RID()
-			if _pipeline_copy.is_valid():
-				_rd.free_rid(_pipeline_copy)
-				_pipeline_copy = RID()
-			if _shader_copy.is_valid():
-				_rd.free_rid(_shader_copy)
-				_shader_copy = RID()
-			if _pipeline_hal_down.is_valid():
-				_rd.free_rid(_pipeline_hal_down)
-				_pipeline_hal_down = RID()
-			if _shader_hal_down.is_valid():
-				_rd.free_rid(_shader_hal_down)
-				_shader_hal_down = RID()
-			if _pipeline_hal_blur.is_valid():
-				_rd.free_rid(_pipeline_hal_blur)
-				_pipeline_hal_blur = RID()
-			if _shader_hal_blur.is_valid():
-				_rd.free_rid(_shader_hal_blur)
-				_shader_hal_blur = RID()
-			if _sampler.is_valid():
-				_rd.free_rid(_sampler)
-				_sampler = RID()
-			if _scratch_tex.is_valid():
-				_rd.free_rid(_scratch_tex)
-				_scratch_tex = RID()
-			if _hal_tex_a.is_valid():
-				_rd.free_rid(_hal_tex_a)
-				_hal_tex_a = RID()
-			if _hal_tex_b.is_valid():
-				_rd.free_rid(_hal_tex_b)
-				_hal_tex_b = RID()
-			_scratch_size = Vector2i.ZERO
-			_scratch_format = -1
-			_hal_size = Vector2i.ZERO
-			_rd = null
+	if what == NOTIFICATION_PREDELETE and _rd != null:
+		_free_rd_rids(_rd, [
+			_pipeline_main, _shader_main,
+			_pipeline_copy, _shader_copy,
+			_pipeline_hal_down, _shader_hal_down,
+			_pipeline_hal_blur, _shader_hal_blur,
+			_sampler, _scratch_tex, _hal_tex_a, _hal_tex_b,
+		])
+		_rd = null
 
 
 func free_rd_resources() -> void:
 	if _rd == null:
 		return
-	if _pipeline_main.is_valid():
-		_rd.free_rid(_pipeline_main)
-		_pipeline_main = RID()
-	if _shader_main.is_valid():
-		_rd.free_rid(_shader_main)
-		_shader_main = RID()
-	if _pipeline_copy.is_valid():
-		_rd.free_rid(_pipeline_copy)
-		_pipeline_copy = RID()
-	if _shader_copy.is_valid():
-		_rd.free_rid(_shader_copy)
-		_shader_copy = RID()
-	if _pipeline_hal_down.is_valid():
-		_rd.free_rid(_pipeline_hal_down)
-		_pipeline_hal_down = RID()
-	if _shader_hal_down.is_valid():
-		_rd.free_rid(_shader_hal_down)
-		_shader_hal_down = RID()
-	if _pipeline_hal_blur.is_valid():
-		_rd.free_rid(_pipeline_hal_blur)
-		_pipeline_hal_blur = RID()
-	if _shader_hal_blur.is_valid():
-		_rd.free_rid(_shader_hal_blur)
-		_shader_hal_blur = RID()
-	if _sampler.is_valid():
-		_rd.free_rid(_sampler)
-		_sampler = RID()
-	if _scratch_tex.is_valid():
-		_rd.free_rid(_scratch_tex)
-		_scratch_tex = RID()
-	if _hal_tex_a.is_valid():
-		_rd.free_rid(_hal_tex_a)
-		_hal_tex_a = RID()
-	if _hal_tex_b.is_valid():
-		_rd.free_rid(_hal_tex_b)
-		_hal_tex_b = RID()
+	_free_rd_rids(_rd, [
+		_pipeline_main, _shader_main,
+		_pipeline_copy, _shader_copy,
+		_pipeline_hal_down, _shader_hal_down,
+		_pipeline_hal_blur, _shader_hal_blur,
+		_sampler, _scratch_tex, _hal_tex_a, _hal_tex_b,
+	])
+	_pipeline_main = RID()
+	_shader_main = RID()
+	_pipeline_copy = RID()
+	_shader_copy = RID()
+	_pipeline_hal_down = RID()
+	_shader_hal_down = RID()
+	_pipeline_hal_blur = RID()
+	_shader_hal_blur = RID()
+	_sampler = RID()
+	_scratch_tex = RID()
+	_hal_tex_a = RID()
+	_hal_tex_b = RID()
 	_scratch_size = Vector2i.ZERO
 	_scratch_format = -1
 	_hal_size = Vector2i.ZERO

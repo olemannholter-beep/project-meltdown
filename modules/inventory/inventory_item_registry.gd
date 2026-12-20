@@ -14,6 +14,7 @@ const ITEM_PATHS: Dictionary = {
 	"soviet_jerrycan_20l": "res://modules/inventory/items/soviet_jerrycan_20l.tres",
 	"soviet_wrench_32mm": "res://modules/inventory/items/soviet_wrench_32mm.tres",
 	"soviet_dosimeter_dp5": "res://modules/inventory/items/soviet_dosimeter_dp5.tres",
+	"soviet_crowbar_lom": "res://modules/inventory/items/soviet_crowbar_lom.tres",
 }
 
 

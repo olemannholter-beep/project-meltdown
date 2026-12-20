@@ -96,6 +96,20 @@ const SURFACE_FOOTSTEP_PATHS: Dictionary = {
 		"res://assets/audio/footsteps/rubber_mat_v03.wav",
 		"res://assets/audio/footsteps/rubber_mat_v04.wav",
 	],
+	FootstepSurfaceDetector.SurfaceType.EXTERIOR_GRAVEL: [
+		"res://assets/audio/footsteps/gravel_crunch_v01.wav",
+		"res://assets/audio/footsteps/gravel_crunch_v02.wav",
+		"res://assets/audio/footsteps/gravel_crunch_v03.wav",
+		"res://assets/audio/footsteps/gravel_crunch_v04.wav",
+		"res://assets/audio/footsteps/gravel_crunch_v05.wav",
+	],
+	FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW: [
+		"res://assets/audio/footsteps/snow_crunch_v01.wav",
+		"res://assets/audio/footsteps/snow_crunch_v02.wav",
+		"res://assets/audio/footsteps/snow_crunch_v03.wav",
+		"res://assets/audio/footsteps/snow_crunch_v04.wav",
+		"res://assets/audio/footsteps/snow_crunch_v05.wav",
+	],
 }
 
 const LANDING_FOOTSTEP_PATHS: Dictionary = {
@@ -110,6 +124,10 @@ const LANDING_FOOTSTEP_PATHS: Dictionary = {
 	&"wet": [
 		"res://assets/audio/footsteps/land_wet_v01.wav",
 		"res://assets/audio/footsteps/land_wet_v02.wav",
+	],
+	&"snow": [
+		"res://assets/audio/footsteps/land_snow_v01.wav",
+		"res://assets/audio/footsteps/land_snow_v02.wav",
 	],
 }
 
@@ -157,17 +175,30 @@ var _rumble_strength: float = 0.0
 var _rumble_timer: float = 0.0
 var _rumble_duration: float = 0.24
 var _rumble_phase: float = 0.0
+var _scare_jolt_timer: float = 0.0
+var _scare_jolt_dur: float = 0.42
+var _scare_jolt_strength: float = 0.0
+var _flash_flicker_timer: float = 0.0
+var _flash_flicker_dur: float = 0.50
 var _current_eye_height: float = STAND_EYE_HEIGHT
 var _current_capsule_height: float = STAND_CAPSULE_HEIGHT
 var _current_roll_rad: float = 0.0
 var _current_fov: float = BASE_FOV
 var _in_vehicle: bool = false
+var _gamepad_sprint_toggled: bool = false
+var _gamepad_zoom_held: bool = false
 var _audio_listener: AudioListener3D = null
 var _pointer_layer: CanvasLayer = null
 var _pointer_overlay: _InteractionPointerOverlay = null
 var _pointer_alpha: float = 0.0
 var _pointer_focus: float = 0.0
 var _qa_pointer_preview: bool = false
+var _exterior_compound: ExteriorCompound3D = null
+var _left_foot_next: bool = true
+var _cold_breath_vfx: GPUParticles3D = null
+var _cold_breath_mat: ShaderMaterial = null
+var _cold_breath_timer: float = 1.6
+var _qa_force_breath: bool = false
 
 
 func _ready() -> void:
@@ -228,6 +259,7 @@ func _ready() -> void:
 	_flashlight_pivot.add_child(_flashlight)
 
 	_setup_footstep_audio()
+	_setup_cold_breath_vfx()
 	if not Engine.is_editor_hint():
 		_pointer_layer = CanvasLayer.new()
 		_pointer_layer.name = "InteractionPointerLayer"
@@ -276,6 +308,19 @@ func _exit_tree() -> void:
 	_pointer_alpha = 0.0
 	_pointer_focus = 0.0
 	_qa_pointer_preview = false
+	if is_instance_valid(_cold_breath_vfx):
+		_cold_breath_vfx.emitting = false
+		if _cold_breath_vfx.process_material is ParticleProcessMaterial:
+			(_cold_breath_vfx.process_material as ParticleProcessMaterial).color_ramp = null
+		if _cold_breath_vfx.draw_pass_1 is QuadMesh:
+			(_cold_breath_vfx.draw_pass_1 as QuadMesh).material = null
+		_cold_breath_vfx.process_material = null
+		_cold_breath_vfx.draw_pass_1 = null
+	_cold_breath_vfx = null
+	if _cold_breath_mat != null:
+		_cold_breath_mat.set_shader_parameter("billow_tex", null)
+	_cold_breath_mat = null
+	_exterior_compound = null
 	_flashlight = null
 	_flashlight_pivot = null
 	_audio_listener = null
@@ -289,8 +334,55 @@ func get_camera() -> Camera3D:
 	return _camera
 
 
+func set_exterior_compound(ext: ExteriorCompound3D) -> void:
+	_exterior_compound = ext
+
+
+func qa_trigger_cold_breath_puff() -> void:
+	_qa_force_breath = true
+	if is_instance_valid(_cold_breath_vfx):
+		_cold_breath_vfx.visible = true
+		_cold_breath_vfx.restart()
+		_cold_breath_vfx.emitting = true
+
+
+func qa_clear_cold_breath_override() -> void:
+	_qa_force_breath = false
+	if is_instance_valid(_cold_breath_vfx):
+		_cold_breath_vfx.emitting = false
+		_cold_breath_vfx.visible = false
+
+
+func is_cold_breath_visible() -> bool:
+	return is_instance_valid(_cold_breath_vfx) and _cold_breath_vfx.visible
+
+
 func get_camera_attributes() -> CameraAttributesPractical:
 	return _camera_attributes
+
+
+func get_flashlight_beam_info() -> Dictionary:
+	var active: bool = _flashlight_on and is_instance_valid(_flashlight) and _flashlight.visible
+	var origin: Vector3 = _flashlight.global_position if is_instance_valid(_flashlight) else global_position + Vector3(0.0, 1.5, 0.0)
+	var dir: Vector3 = (-_flashlight.global_transform.basis.z).normalized() if is_instance_valid(_flashlight) else Vector3.FORWARD
+	return {
+		"active": active,
+		"origin": origin,
+		"dir": dir,
+		"range": 24.0,
+		"half_angle_rad": deg_to_rad(34.0),
+	}
+
+
+func trigger_camera_jolt(strength: float = 1.0, duration: float = 0.42) -> void:
+	_scare_jolt_dur = maxf(0.10, duration)
+	_scare_jolt_timer = _scare_jolt_dur
+	_scare_jolt_strength = clampf(strength, 0.1, 2.0)
+
+
+func trigger_flashlight_flicker(duration: float = 0.50) -> void:
+	_flash_flicker_dur = maxf(0.15, duration)
+	_flash_flicker_timer = _flash_flicker_dur
 
 
 func set_zoom_dof_preview(enabled: bool, focus_dist: float = 1.6) -> void:
@@ -394,6 +486,9 @@ func is_in_vehicle() -> bool:
 
 func set_vehicle_mode(seated: bool) -> void:
 	_in_vehicle = seated
+	_gamepad_sprint_toggled = false
+	_gamepad_zoom_held = false
+	InputRouter.set_vehicle_mode(seated)
 	if seated:
 		_controls_enabled = false
 		_rmb_looking = false
@@ -409,6 +504,9 @@ func set_vehicle_mode(seated: bool) -> void:
 				_flashlight.visible = false
 		if is_instance_valid(_pointer_layer):
 			_pointer_layer.visible = false
+		if is_instance_valid(_cold_breath_vfx):
+			_cold_breath_vfx.emitting = false
+			_cold_breath_vfx.visible = false
 	else:
 		visible = true
 		collision_layer = 1
@@ -436,6 +534,9 @@ func qa_set_pointer_preview(enabled: bool, alpha: float = 1.0, focused: bool = t
 		_pointer_focus = 0.0
 		if is_instance_valid(_pointer_layer):
 			_pointer_layer.visible = false
+		if is_instance_valid(_cold_breath_vfx):
+			_cold_breath_vfx.emitting = false
+			_cold_breath_vfx.visible = false
 		if is_instance_valid(_pointer_overlay):
 			_pointer_overlay.set_state(0.0, 0.0)
 
@@ -492,6 +593,9 @@ func set_satchel_open_mode(open_on: bool) -> void:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		if is_instance_valid(_pointer_layer):
 			_pointer_layer.visible = false
+		if is_instance_valid(_cold_breath_vfx):
+			_cold_breath_vfx.emitting = false
+			_cold_breath_vfx.visible = false
 	else:
 		if _camera_attributes != null and not _qa_dof_preview_active and not _zooming:
 			_camera_attributes.dof_blur_far_enabled = false
@@ -516,6 +620,9 @@ func set_fly_mode(enabled: bool) -> void:
 		_is_crouching = false
 		_pending_scuff_timer = -1.0
 		collision_mask = 0
+		if is_instance_valid(_cold_breath_vfx):
+			_cold_breath_vfx.emitting = false
+			_cold_breath_vfx.visible = false
 	else:
 		collision_mask = 1
 		_coyote_timer = 0.0
@@ -542,6 +649,7 @@ func apply_mechanical_rumble(intensity: float, duration_sec: float = 0.24) -> vo
 	_rumble_strength = maxf(_rumble_strength, clamped_i)
 	_rumble_duration = maxf(duration_sec, 0.08)
 	_rumble_timer = maxf(_rumble_timer, _rumble_duration)
+	InputRouter.rumble(clamped_i * 0.45, clamped_i * 0.75, _rumble_duration)
 
 
 func reset_to_doorway() -> void:
@@ -628,6 +736,7 @@ func _input(event: InputEvent) -> void:
 	# Sync mouse/drag state immediately on ESC (toggle_mouse) before GameState consumes the event!
 	if event.is_action_pressed("toggle_mouse"):
 		_rmb_looking = false
+		_gamepad_zoom_held = false
 		_set_zooming(false)
 		_cancel_all_3d_drags()
 
@@ -635,6 +744,36 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _in_vehicle or not _controls_enabled or GameState.qa_smoke_mode:
 		return
+
+	if event.is_action_pressed("flashlight"):
+		toggle_flashlight()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("crouch"):
+		if not _fly_mode:
+			set_crouch_toggled(not _crouch_toggled)
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("jump"):
+		if not _fly_mode:
+			_jump_buffer_timer = JUMP_BUFFER_TIME
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadButton and event.is_action_pressed("sprint"):
+		_gamepad_sprint_toggled = not _gamepad_sprint_toggled
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventAction:
+		if event.is_action_pressed("secondary_action"):
+			_gamepad_zoom_held = true
+			_set_zooming(true)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.is_action_released("secondary_action"):
+			_gamepad_zoom_held = false
+			_set_zooming(false)
+			get_viewport().set_input_as_handled()
+			return
 
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
@@ -649,23 +788,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 					get_viewport().set_input_as_handled()
 					return
-				KEY_F:
-					toggle_flashlight()
-					get_viewport().set_input_as_handled()
-					return
-				KEY_C:
-					if not _fly_mode:
-						set_crouch_toggled(not _crouch_toggled)
-						get_viewport().set_input_as_handled()
-					return
 				KEY_V:
 					set_fly_mode(not _fly_mode)
 					get_viewport().set_input_as_handled()
-					return
-				KEY_SPACE:
-					if not _fly_mode:
-						_jump_buffer_timer = JUMP_BUFFER_TIME
-						get_viewport().set_input_as_handled()
 					return
 				KEY_R:
 					reset_to_doorway()
@@ -719,22 +844,30 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if _in_vehicle or not _controls_enabled or GameState.qa_smoke_mode:
+		if (_in_vehicle or _fly_mode) and not _qa_force_breath and is_instance_valid(_cold_breath_vfx):
+			_cold_breath_vfx.emitting = false
+			_cold_breath_vfx.visible = false
 		return
 
-	var move_vec: Vector2 = Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
-		move_vec.y -= 1.0
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
-		move_vec.y += 1.0
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
-		move_vec.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
-		move_vec.x += 1.0
-	if move_vec.length_squared() > 0.001:
-		move_vec = move_vec.normalized()
+	var move_vec: Vector2 = InputRouter.get_move_vector()
+	if _gamepad_sprint_toggled and (move_vec.length() < 0.15 or _is_crouching):
+		_gamepad_sprint_toggled = false
 
-	var is_sprinting: bool = Input.is_physical_key_pressed(KEY_SHIFT)
-	var zoom_held: bool = _zooming or Input.is_physical_key_pressed(KEY_Z)
+	var is_sprinting: bool = Input.is_action_pressed(&"sprint") or _gamepad_sprint_toggled
+	var zoom_held: bool = _zooming or _gamepad_zoom_held or Input.is_physical_key_pressed(KEY_Z)
+
+	if InputRouter.is_gamepad_mode() and not _any_3d_interactable_dragging():
+		var zoom_scale: float = clampf(_current_fov / BASE_FOV, 0.35, 1.15)
+		var look_rad: Vector2 = InputRouter.get_look_delta_rad(delta, zoom_scale)
+		if look_rad.length_squared() > 0.0000001:
+			rotate_y(-look_rad.x)
+			var limit_rad: float = deg_to_rad(PITCH_LIMIT_DEG)
+			_pitch_rad = clampf(_pitch_rad - look_rad.y, -limit_rad, limit_rad)
+			if _head_pivot != null:
+				_head_pivot.rotation.x = _pitch_rad
+			if _flashlight_pivot != null:
+				_flashlight_pivot.rotation.y = clampf(_flashlight_pivot.rotation.y - look_rad.x * 0.25, -0.10, 0.10)
+				_flashlight_pivot.rotation.x = clampf(_flashlight_pivot.rotation.x - look_rad.y * 0.25, -0.08, 0.08)
 
 	if _fly_mode:
 		_process_fly_movement(delta, move_vec, is_sprinting)
@@ -816,6 +949,21 @@ func _process_walk_movement(delta: float, move_vec: Vector2, is_sprinting: bool)
 
 	move_and_slide()
 
+	for sci: int in range(get_slide_collision_count()):
+		var scol: KinematicCollision3D = get_slide_collision(sci)
+		if scol == null:
+			continue
+		var scollider: Object = scol.get_collider()
+		if scollider is RigidBody3D and (scollider as Node).is_in_group(&"sector84_physics_props"):
+			var rb: RigidBody3D = scollider as RigidBody3D
+			var push_dir: Vector3 = -scol.get_normal()
+			push_dir.y = 0.0
+			if push_dir.length_squared() > 0.001:
+				push_dir = push_dir.normalized()
+				var push_mag: float = clampf(Vector2(velocity.x, velocity.z).length() * 1.35, 1.1, 4.8)
+				var offset: Vector3 = scol.get_position() - rb.global_position
+				rb.apply_impulse(push_dir * push_mag, Vector3(offset.x, clampf(offset.y, -0.25, 0.28), offset.z))
+
 	var post_floor: bool = is_on_floor()
 	if riding_elev and velocity.y <= 0.15:
 		post_floor = true
@@ -846,6 +994,10 @@ func _process_walk_movement(delta: float, move_vec: Vector2, is_sprinting: bool)
 		if _stride_accum >= stride_m:
 			_stride_accum = fposmod(_stride_accum, stride_m)
 			_play_surface_footstep(is_sprint_stride)
+		if is_instance_valid(_exterior_compound) and global_position.x < -200.0:
+			_exterior_compound.notify_player_brush_motion(global_position, velocity, delta)
+
+	_update_cold_breath_vfx(delta, horiz_speed, is_sprinting)
 
 
 func _update_camera_and_flashlight_polish(
@@ -881,7 +1033,19 @@ func _update_camera_and_flashlight_polish(
 	if _camera != null:
 		var target_roll: float = -move_vec.x * deg_to_rad(STRAFE_ROLL_DEG) * (0.35 if zoom_held else 1.0)
 		_current_roll_rad = lerpf(_current_roll_rad, target_roll, clampf(delta * 10.0, 0.0, 1.0))
-		_camera.rotation.z = _current_roll_rad
+		var jolt_roll: float = 0.0
+		var jolt_pitch: float = 0.0
+		if _scare_jolt_timer > 0.0:
+			_scare_jolt_timer = maxf(0.0, _scare_jolt_timer - delta)
+			var sj_env: float = clampf(_scare_jolt_timer / maxf(_scare_jolt_dur, 0.01), 0.0, 1.0)
+			var sj_w: float = sj_env * sj_env * _scare_jolt_strength
+			var sj_ph: float = (1.0 - sj_env) * 44.0
+			jolt_pitch = sin(sj_ph * 1.35) * 0.055 * sj_w
+			jolt_roll = cos(sj_ph * 1.85) * 0.048 * sj_w
+			if _scare_jolt_timer <= 0.0:
+				_scare_jolt_strength = 0.0
+		_camera.rotation.z = _current_roll_rad + jolt_roll
+		_camera.rotation.x = jolt_pitch
 
 		var target_fov: float = BASE_FOV
 		if zoom_held:
@@ -897,17 +1061,136 @@ func _update_camera_and_flashlight_polish(
 			_dof_focus_distance = lerpf(_dof_focus_distance, target_focus, clampf(delta * 10.0, 0.0, 1.0))
 			_camera_attributes.dof_blur_far_distance = _dof_focus_distance
 
+	if _flash_flicker_timer > 0.0 and is_instance_valid(_flashlight):
+		_flash_flicker_timer = maxf(0.0, _flash_flicker_timer - delta)
+		var ff_prog: float = 1.0 - (_flash_flicker_timer / maxf(_flash_flicker_dur, 0.01))
+		var ff_mult: float = 1.0
+		if ff_prog < 0.20:
+			ff_mult = 0.0
+		elif ff_prog < 0.34:
+			ff_mult = 1.1
+		elif ff_prog < 0.56:
+			ff_mult = 0.05
+		elif ff_prog < 0.78:
+			ff_mult = 0.75
+		if _flash_flicker_timer <= 0.0:
+			_flashlight.light_energy = 14.0
+			_flashlight.visible = _flashlight_on
+		elif _flashlight_on:
+			_flashlight.visible = ff_mult > 0.03
+			_flashlight.light_energy = 14.0 * ff_mult
+
 	if _flashlight_pivot != null:
 		_flashlight_pivot.rotation.x = lerpf(_flashlight_pivot.rotation.x, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 		_flashlight_pivot.rotation.y = lerpf(_flashlight_pivot.rotation.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
 
-func get_current_footstep_surface() -> String:
+func _resolve_current_footstep_surface() -> FootstepSurfaceDetector.SurfaceType:
+	if is_instance_valid(_exterior_compound) and global_position.x < -18.5 and global_position.y >= 3.80:
+		var ext_surf: int = _exterior_compound.get_surface_type_at(global_position)
+		if ext_surf == ExteriorCompound3D.SurfaceType.SNOW:
+			return FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW
+		if ext_surf == ExteriorCompound3D.SurfaceType.GRAVEL:
+			return FootstepSurfaceDetector.SurfaceType.EXTERIOR_GRAVEL
+		return FootstepSurfaceDetector.SurfaceType.CONCRETE_DRY
 	if is_inside_tree():
 		var world: World3D = get_world_3d()
 		if world != null:
-			_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+			return FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	return FootstepSurfaceDetector.SurfaceType.CONCRETE_DRY
+
+
+func get_current_footstep_surface() -> String:
+	_current_surface = _resolve_current_footstep_surface()
 	return FootstepSurfaceDetector.surface_name(_current_surface)
+
+
+func _setup_cold_breath_vfx() -> void:
+	if Engine.is_editor_hint() or DisplayServer.get_name() == "headless" or _camera == null:
+		return
+	var sh_path: String = "res://shared/shaders/steam_plume_soft.gdshader"
+	if not ResourceLoader.exists(sh_path):
+		return
+	var sh: Shader = load(sh_path) as Shader
+	var btex: Texture2D = Sector84Volumetrics.load_steam_billow_tex()
+	if sh == null:
+		return
+	_cold_breath_mat = ShaderMaterial.new()
+	_cold_breath_mat.shader = sh
+	if btex != null:
+		_cold_breath_mat.set_shader_parameter("billow_tex", btex)
+	_cold_breath_mat.set_shader_parameter("steam_color_core", Color("#d4e4f4"))
+	_cold_breath_mat.set_shader_parameter("steam_color_edge", Color("#7b96b2"))
+	_cold_breath_mat.set_shader_parameter("ambient_floor_color", Color("#34495e"))
+	_cold_breath_mat.set_shader_parameter("density_multiplier", 0.36)
+	_cold_breath_mat.set_shader_parameter("max_alpha", 0.22)
+	_cold_breath_mat.set_shader_parameter("depth_fade_distance", 0.35)
+	_cold_breath_mat.set_shader_parameter("near_fade_start", 0.14)
+	_cold_breath_mat.set_shader_parameter("near_fade_end", 0.36)
+	_cold_breath_mat.set_shader_parameter("radial_softness", 2.4)
+
+	var b_grad: Gradient = Gradient.new()
+	b_grad.offsets = PackedFloat32Array([0.0, 0.16, 0.65, 1.0])
+	b_grad.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.0)])
+	var b_ramp: GradientTexture1D = GradientTexture1D.new()
+	b_ramp.gradient = b_grad
+
+	var b_quad: QuadMesh = QuadMesh.new()
+	b_quad.size = Vector2(0.18, 0.18)
+	b_quad.material = _cold_breath_mat
+
+	_cold_breath_vfx = GPUParticles3D.new()
+	_cold_breath_vfx.name = "PlayerColdBreathVFX"
+	_cold_breath_vfx.position = Vector3(0.06, -0.16, -0.44)
+	_cold_breath_vfx.amount = 10
+	_cold_breath_vfx.lifetime = 1.35
+	_cold_breath_vfx.one_shot = true
+	_cold_breath_vfx.explosiveness = 0.55
+	_cold_breath_vfx.local_coords = false
+	_cold_breath_vfx.emitting = false
+	_cold_breath_vfx.visible = false
+	_cold_breath_vfx.visibility_aabb = AABB(Vector3(-2.0, -1.5, -2.0), Vector3(4.0, 3.0, 4.0))
+
+	var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.03
+	pm.direction = Vector3(0.06, 0.14, -1.0).normalized()
+	pm.spread = 18.0
+	pm.initial_velocity_min = 0.55
+	pm.initial_velocity_max = 0.95
+	pm.gravity = Vector3(-0.35, 0.22, 0.14)
+	pm.damping_min = 0.85
+	pm.damping_max = 1.45
+	pm.scale_min = 0.65
+	pm.scale_max = 1.65
+	pm.color_ramp = b_ramp
+	_cold_breath_vfx.process_material = pm
+	_cold_breath_vfx.draw_pass_1 = b_quad
+	_camera.add_child(_cold_breath_vfx)
+
+
+func _update_cold_breath_vfx(delta: float, horiz_speed: float, is_sprinting: bool) -> void:
+	if not is_instance_valid(_cold_breath_vfx):
+		return
+	var is_outdoor_foot: bool = (global_position.x < -18.5 and not _in_vehicle and not _fly_mode)
+	if not is_outdoor_foot and not _qa_force_breath:
+		_cold_breath_vfx.emitting = false
+		_cold_breath_vfx.visible = false
+		return
+	_cold_breath_vfx.visible = true
+	if _qa_force_breath:
+		return
+	var exhale_interval: float = 1.75 if (is_sprinting and horiz_speed > 4.5) else (2.65 if horiz_speed > 0.5 else 3.55)
+	_cold_breath_timer -= delta
+	if _cold_breath_timer <= 0.0:
+		_cold_breath_timer = exhale_interval * _rng.randf_range(0.88, 1.15)
+		var pm: ParticleProcessMaterial = _cold_breath_vfx.process_material as ParticleProcessMaterial
+		if pm != null:
+			var speed_boost: float = clampf(horiz_speed, 0.0, 5.5) * 0.48
+			pm.initial_velocity_min = 0.55 + speed_boost
+			pm.initial_velocity_max = 0.95 + speed_boost * 1.15
+		_cold_breath_vfx.restart()
+		_cold_breath_vfx.emitting = true
 
 
 func _load_stream_list(paths: Array) -> Array[AudioStream]:
@@ -980,9 +1263,10 @@ func _pick_non_repeating_stream(shuffle_key: Variant, streams: Array) -> AudioSt
 
 
 func _play_surface_footstep(is_sprinting_step: bool, vol_offset_db: float = 0.0) -> void:
-	var world: World3D = get_world_3d()
-	if world != null:
-		_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	_current_surface = _resolve_current_footstep_surface()
+	if _current_surface == FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW and is_instance_valid(_exterior_compound):
+		_exterior_compound.notify_player_snow_footprint(global_position, rotation.y, _left_foot_next)
+		_left_foot_next = not _left_foot_next
 	if _footstep_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
 		return
 
@@ -995,6 +1279,11 @@ func _play_surface_footstep(is_sprinting_step: bool, vol_offset_db: float = 0.0)
 
 	var vol_db: float = _rng.randf_range(-3.5, -1.5)
 	var pitch: float = _rng.randf_range(0.94, 1.06)
+	if _current_surface == FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW:
+		vol_db -= 1.2
+		pitch = _rng.randf_range(0.86, 0.98)
+	elif _current_surface == FootstepSurfaceDetector.SurfaceType.EXTERIOR_GRAVEL:
+		pitch = _rng.randf_range(0.94, 1.08)
 	if _is_crouching:
 		vol_db -= 8.0
 		pitch = _rng.randf_range(0.88, 0.96)
@@ -1014,9 +1303,10 @@ func _play_surface_footstep(is_sprinting_step: bool, vol_offset_db: float = 0.0)
 
 
 func _play_landing_footstep(fall_speed: float) -> void:
-	var world: World3D = get_world_3d()
-	if world != null:
-		_current_surface = FootstepSurfaceDetector.detect_surface(world, global_position, get_rid())
+	_current_surface = _resolve_current_footstep_surface()
+	if _current_surface == FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW and is_instance_valid(_exterior_compound):
+		_exterior_compound.notify_player_snow_footprint(global_position, rotation.y, true)
+		_exterior_compound.notify_player_snow_footprint(global_position, rotation.y, false)
 	if _footstep_player == null or not TurbineHallAudioRig3D.is_audio_playback_supported():
 		return
 
@@ -1024,6 +1314,8 @@ func _play_landing_footstep(fall_speed: float) -> void:
 	match _current_surface:
 		FootstepSurfaceDetector.SurfaceType.CONCRETE_WET:
 			land_key = &"wet"
+		FootstepSurfaceDetector.SurfaceType.EXTERIOR_SNOW:
+			land_key = &"snow"
 		FootstepSurfaceDetector.SurfaceType.METAL_GRATE, FootstepSurfaceDetector.SurfaceType.CAST_IRON_ELENA, FootstepSurfaceDetector.SurfaceType.METAL_PLATE:
 			land_key = &"metal"
 		_:

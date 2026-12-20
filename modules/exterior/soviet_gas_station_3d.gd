@@ -25,9 +25,9 @@ const TRAY_LOCAL_OFFSETS: Array[Vector3] = [
 	Vector3(3.48, 0.18, 0.0),
 ]
 
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
 const PATH_BEAM_CONE_SHADER: String = "res://modules/exterior/shaders/searchlight_beam_cone.gdshader"
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 
 const PATH_BRICK_DIFF: String = "res://assets/materials/polyhaven/factory_brick/factory_brick_diff_2k.png"
 const PATH_BRICK_NOR: String = "res://assets/materials/polyhaven/factory_brick/factory_brick_nor_gl_2k.png"

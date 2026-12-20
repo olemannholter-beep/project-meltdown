@@ -18,8 +18,8 @@ const PATH_SWITCHGEAR_GLB: String = "res://assets/models/turbine_hall/hv_switchg
 const PATH_FUSE_STD_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_standard.glb"
 const PATH_FUSE_K500_GLB: String = "res://assets/models/shared/soviet_pk6_fuse_k500.glb"
 const PATH_CHUTE_GLB: String = "res://assets/models/shared/soviet_fuse_disposal_chute.glb"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
 const PATH_RUSTY_METAL_MAT: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet.tres"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
@@ -408,27 +408,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or GameState.qa_smoke_mode:
 		return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var ray_screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					ray_screen_pos = get_viewport().get_visible_rect().size * 0.5
-				var hit_body: Object = _raycast_switchgear(ray_screen_pos)
-				if hit_body == _knife_collider and is_door_open():
-					_begin_knife_drag()
-					get_viewport().set_input_as_handled()
-				elif hit_body == _door_collider:
-					_begin_door_drag()
-					get_viewport().set_input_as_handled()
-			else:
-				if _knife_dragging:
-					_end_knife_drag()
-					get_viewport().set_input_as_handled()
-				elif _door_dragging:
-					_end_door_drag()
-					get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var ray_screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit_body: Object = _raycast_switchgear(ray_screen_pos)
+		if hit_body == _knife_collider and is_door_open():
+			_begin_knife_drag()
+			get_viewport().set_input_as_handled()
+		elif hit_body == _door_collider:
+			_begin_door_drag()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_released("primary_action"):
+		if _knife_dragging:
+			_end_knife_drag()
+			get_viewport().set_input_as_handled()
+		elif _door_dragging:
+			_end_door_drag()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if _knife_dragging:
@@ -437,6 +432,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _door_dragging:
 			_update_door_drag(mm.relative)
 			get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _knife_dragging:
+		_update_knife_drag(delta_px)
+	elif _door_dragging:
+		_update_door_drag(delta_px)
 
 
 func _raycast_switchgear(screen_pos: Vector2) -> Object:
@@ -553,6 +555,7 @@ func _end_knife_drag() -> void:
 		_play_poly_sfx(clip, -1.0, _rng.randf_range(0.95, 1.06))
 	if was_isolated != _knife_isolated:
 		_trigger_electrical_arc_burst(false)
+		InputRouter.rumble(0.28, 0.48, 0.10)
 	GameState.set_hv_main_breaker_isolated(_knife_isolated)
 	set_all_fuses_visual_sync()
 

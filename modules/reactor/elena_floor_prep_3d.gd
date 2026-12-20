@@ -760,21 +760,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _state == null or _channel_socket == null:
 		return
 
-	if event is InputEventKey:
-		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and (ek.physical_keycode == KEY_G or ek.physical_keycode == KEY_Q):
-			if try_drop_held_item():
-				get_viewport().set_input_as_handled()
-				return
+	if event.is_action_pressed("drop_item"):
+		if try_drop_held_item():
+			get_viewport().set_input_as_handled()
+			return
 
 	if event.is_action_pressed("interact"):
 		if _dolly_pushing:
 			_stop_dolly_pushing()
 			get_viewport().set_input_as_handled()
 			return
-		var interact_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			interact_pos = get_viewport().get_mouse_position()
+		var interact_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		var interact_hit: Object = _raycast_floor_tools(interact_pos)
 		if try_interact_collider(interact_hit, true):
 			get_viewport().set_input_as_handled()
@@ -784,39 +780,39 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				if _dolly_pushing:
-					_stop_dolly_pushing()
-					get_viewport().set_input_as_handled()
-					return
-				var ray_screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					ray_screen_pos = get_viewport().get_visible_rect().size * 0.5
-				var hit_body: Object = _raycast_floor_tools(ray_screen_pos)
-				if try_interact_collider(hit_body, true):
-					get_viewport().set_input_as_handled()
-					return
-				if (
-					hit_body == null
-					and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED
-					and _state.wrench_equipped
-					and not _state.wrench_slotted
-				):
-					if try_drop_wrench_at_screen_pos(ray_screen_pos, true):
-						get_viewport().set_input_as_handled()
-						return
-			else:
-				if _wrench_dragging:
-					try_interact_collider(_wrench_interact_body, false)
-					get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		if _dolly_pushing:
+			_stop_dolly_pushing()
+			get_viewport().set_input_as_handled()
+			return
+		var ray_screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit_body: Object = _raycast_floor_tools(ray_screen_pos)
+		if try_interact_collider(hit_body, true):
+			get_viewport().set_input_as_handled()
+			return
+		if (
+			hit_body == null
+			and (Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or InputRouter.is_gamepad_mode())
+			and _state.wrench_equipped
+			and not _state.wrench_slotted
+		):
+			if try_drop_wrench_at_screen_pos(ray_screen_pos, true):
+				get_viewport().set_input_as_handled()
+				return
+	elif event.is_action_released("primary_action"):
+		if _wrench_dragging:
+			try_interact_collider(_wrench_interact_body, false)
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if _wrench_dragging:
 			_update_wrench_drag(mm.relative)
 			get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _wrench_dragging:
+		_update_wrench_drag(delta_px)
 
 
 func _attach_analytical_colliders() -> void:

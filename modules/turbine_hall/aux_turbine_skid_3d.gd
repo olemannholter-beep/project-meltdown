@@ -17,9 +17,9 @@ enum SkidVariant {
 
 const PATH_PTN_GLB: String = "res://assets/models/turbine_hall/aux_turbine_ptn.glb"
 const PATH_TGSN_GLB: String = "res://assets/models/turbine_hall/aux_turbine_tgsn.glb"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
-const PATH_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
+const PATH_PLINTH_MAT: String = "res://shared/materials/industrial_concrete_plinth.tres"
 const PATH_CONCRETE_WALL_MAT: String = "res://assets/materials/polyhaven/concrete_wall_007/concrete_wall_007.tres"
 const PATH_RUSTY_METAL_MAT: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet.tres"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
@@ -30,10 +30,9 @@ const PATH_RUSTY_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_
 const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
 const PATH_BLUE_NOR_GL: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_nor_gl_2k.png"
 const PATH_BLUE_ARM: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_arm_2k.png"
-const PATH_BLUE_ROUGH: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_rough_2k.png"
 const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_diff_2k.png"
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
-const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
+const PATH_FOIL_ARM: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_arm_2k.png"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_BEACON_CAD_GLB: String = "res://assets/models/shared/soviet_caged_crimson_beacon.glb"
 
@@ -396,10 +395,9 @@ func _init_materials() -> void:
 	var rusty_arm: Texture2D = load(PATH_RUSTY_ARM) as Texture2D
 	var blue_nor: Texture2D = load(PATH_BLUE_NOR_GL) as Texture2D
 	var blue_arm: Texture2D = load(PATH_BLUE_ARM) as Texture2D
-	var blue_rough: Texture2D = load(PATH_BLUE_ROUGH) as Texture2D
 	var foil_diff: Texture2D = load(PATH_FOIL_DIFF) as Texture2D
 	var foil_nor: Texture2D = load(PATH_FOIL_NOR_GL) as Texture2D
-	var foil_rough: Texture2D = load(PATH_FOIL_ROUGH) as Texture2D
+	var foil_arm: Texture2D = load(PATH_FOIL_ARM) as Texture2D
 
 	var plinth_res: Material = load(PATH_PLINTH_MAT) as Material
 	if plinth_res != null:
@@ -435,10 +433,10 @@ func _init_materials() -> void:
 	_mat_rusted_steel.metallic_texture = null
 	_mat_rusted_steel.roughness = 0.52
 
-	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_rough, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
 	_mat_polished_steel.uv1_triplanar = false
 	_mat_polished_steel.uv1_world_triplanar = false
-	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#b4bcc0", "#161718", 0.95, 1.35, 0.40, 0.78, 0.78, foil_diff, foil_nor, foil_rough, world_base_y + 0.30, 3.0)
+	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#b4bcc0", "#161718", 0.95, 1.35, 0.40, 0.78, 0.78, foil_diff, foil_nor, foil_arm, world_base_y + 0.30, 3.0)
 	_mat_copper_bus = _make_triplanar_pbr_mat("#b85d32", 1.15, 0.92, 0.28, blue_nor, 0.70, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
 	_mat_copper_bus.uv1_triplanar = false
 	_mat_copper_bus.uv1_world_triplanar = false

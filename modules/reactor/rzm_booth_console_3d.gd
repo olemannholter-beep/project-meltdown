@@ -21,15 +21,15 @@ signal active_channel_selected(channel_id: String)
 const GROUP_3D_INTERACTABLES: StringName = &"sector84_3d_interactables"
 const PATH_DESK_GLB: String = "res://assets/models/reactor/rzm_control_desk.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
 const PATH_GREEN_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
 const PATH_RUSTY_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_diff_2k.png"
 const PATH_RUSTY_NOR: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png"
 const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
-const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const MAT_DIR: String = "res://shared/materials/"
 
 const DESK_BOOTH_LOCAL_POS: Vector3 = Vector3(0.45, 0.0, 0.0)
 const DESK_BOOTH_LOCAL_ROT_DEG: Vector3 = Vector3(0.0, -90.0, 0.0)
@@ -1291,37 +1291,37 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or _is_qa_smoke_active():
 		return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					screen_pos = get_viewport().get_visible_rect().size * 0.5
-				var hit: Dictionary = _raycast_control_hit(screen_pos)
-				var kind: String = str(hit.get("kind", ""))
-				var cid: String = str(hit.get("id", ""))
-				if kind == "lever" and not cid.is_empty():
-					_begin_lever_drag(cid)
-					get_viewport().set_input_as_handled()
-				elif kind == "channel" and not cid.is_empty():
-					_select_channel_button(cid)
-					get_viewport().set_input_as_handled()
-				elif kind == "button" and not cid.is_empty():
-					_press_button(cid)
-					get_viewport().set_input_as_handled()
-			else:
-				if not _dragging_lever_id.is_empty():
-					_end_lever_drag()
-					get_viewport().set_input_as_handled()
-				elif not _held_btn_id.is_empty():
-					_release_button(_held_btn_id)
-					get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit: Dictionary = _raycast_control_hit(screen_pos)
+		var kind: String = str(hit.get("kind", ""))
+		var cid: String = str(hit.get("id", ""))
+		if kind == "lever" and not cid.is_empty():
+			_begin_lever_drag(cid)
+			get_viewport().set_input_as_handled()
+		elif kind == "channel" and not cid.is_empty():
+			_select_channel_button(cid)
+			get_viewport().set_input_as_handled()
+		elif kind == "button" and not cid.is_empty():
+			_press_button(cid)
+			get_viewport().set_input_as_handled()
+	elif event.is_action_released("primary_action"):
+		if not _dragging_lever_id.is_empty():
+			_end_lever_drag()
+			get_viewport().set_input_as_handled()
+		elif not _held_btn_id.is_empty():
+			_release_button(_held_btn_id)
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		if not _dragging_lever_id.is_empty():
 			var mm: InputEventMouseMotion = event as InputEventMouseMotion
 			_update_lever_drag(mm.relative.y)
 			get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if not _dragging_lever_id.is_empty():
+		_update_lever_drag(delta_px.y)
 
 
 func _raycast_control_hit(screen_pos: Vector2) -> Dictionary:

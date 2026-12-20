@@ -50,7 +50,7 @@ const CAB_ACCEL_MPS2: float = 3.00
 const CAB_JERK_MPS3: float = 12.0
 const INTERACT_RANGE_M: float = 4.20
 
-const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const MAT_DIR: String = "res://shared/materials/"
 const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_cage_lamp.glb"
 const PATH_ELEV_LANDING_PORTAL_GLB: String = "res://assets/models/shared/soviet_elevator_landing_portal.glb"
 const PATH_ELEV_DOOR_LEAF_GLB: String = "res://assets/models/shared/soviet_elevator_sliding_door_leaf.glb"
@@ -60,8 +60,8 @@ const PATH_SERVER_ROOM_SCENE: String = "res://modules/server_room/KomradServerRo
 const PATH_CONTROL_ROOM_SCENE: String = "res://modules/control_room/ControlRoomA3D.tscn"
 const PATH_LOBBY_SCENE: String = "res://modules/lobby/LobbyFloor13D.tscn"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
 const PATH_GREEN_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
@@ -1957,25 +1957,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = get_viewport().get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		var hit_id: String = _raycast_control_id(ray_pos)
 		if not hit_id.is_empty():
 			_activate_control(hit_id)
 			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var screen_pos: Vector2 = mb.position
-			if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-				screen_pos = get_viewport().get_visible_rect().size * 0.5
-			var hit_id: String = _raycast_control_id(screen_pos)
-			if not hit_id.is_empty():
-				_activate_control(hit_id)
-				get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit_id: String = _raycast_control_id(screen_pos)
+		if not hit_id.is_empty():
+			_activate_control(hit_id)
+			get_viewport().set_input_as_handled()
 
 
 func _raycast_control_id(screen_pos: Vector2) -> String:

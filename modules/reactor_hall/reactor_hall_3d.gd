@@ -99,7 +99,7 @@ const PATH_CONCRETE_WALL_009_ARM: String = "res://assets/materials/polyhaven/con
 const PATH_BALLAST_DIFF: String = "res://assets/materials/polyhaven/gravel_road/gravel_road_diff_2k.png"
 const PATH_BALLAST_NOR: String = "res://assets/materials/polyhaven/gravel_road/gravel_road_nor_gl_2k.png"
 const PATH_BALLAST_ARM: String = "res://assets/materials/polyhaven/gravel_road/gravel_road_arm_2k.png"
-const PATH_CONCRETE_GRIME_SHADER: String = "res://modules/turbine_hall/shaders/industrial_concrete_grime.gdshader"
+const PATH_CONCRETE_GRIME_SHADER: String = "res://shared/shaders/industrial_concrete_grime.gdshader"
 const PATH_CREOSOTE_WOOD_DIFF: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_diff_2k.png"
 const PATH_CREOSOTE_WOOD_NOR: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.png"
 const PATH_CREOSOTE_WOOD_ARM: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_arm_2k.png"
@@ -111,7 +111,7 @@ const PATH_LOUNGE_SOFA_GLB: String = "res://assets/models/control_room/bshu_sovi
 const PATH_FIDDLE_FIG_GLB: String = "res://assets/models/control_room/bshu_organic_fiddle_fig_planter.glb"
 const PATH_RUBBER_PLANT_GLB: String = "res://assets/models/server_room/komrad_organic_rubber_plant.glb"
 const PATH_JACKET_CHAIR_GLB: String = "res://assets/models/server_room/komrad_draped_operator_jacket_chair.glb"
-const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
+const PATH_LEAF_SHADER: String = "res://shared/shaders/lobby_botanical_leaf.gdshader"
 const PATH_HANGAR_FLOOR_DIFF: String = "res://assets/materials/polyhaven/hangar_concrete_floor/hangar_concrete_floor_diff_2k.png"
 const PATH_HANGAR_FLOOR_NOR: String = "res://assets/materials/polyhaven/hangar_concrete_floor/hangar_concrete_floor_nor_gl_2k.png"
 const PATH_HANGAR_FLOOR_ARM: String = "res://assets/materials/polyhaven/hangar_concrete_floor/hangar_concrete_floor_arm_2k.png"
@@ -134,15 +134,15 @@ const PATH_SOIL_DIFF: String = "res://assets/materials/polyhaven/park_dirt/park_
 const PATH_SOIL_NOR: String = "res://assets/materials/polyhaven/park_dirt/park_dirt_nor_gl_1k.png"
 const PATH_SOIL_ARM: String = "res://assets/materials/polyhaven/park_dirt/park_dirt_arm_1k.png"
 const PATH_WATER_SHADER: String = "res://modules/reactor_hall/shaders/cherenkov_pool_water.gdshader"
-const PATH_WET_FLOOR_MAT: String = "res://modules/turbine_hall/wet_turbine_floor.tres"
-const PATH_CONCRETE_WALL_MAT: String = "res://modules/turbine_hall/industrial_concrete_wall.tres"
-const PATH_CONCRETE_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
+const PATH_WET_FLOOR_MAT: String = "res://shared/materials/wet_turbine_floor.tres"
+const PATH_CONCRETE_WALL_MAT: String = "res://shared/materials/industrial_concrete_wall.tres"
+const PATH_CONCRETE_PLINTH_MAT: String = "res://shared/materials/industrial_concrete_plinth.tres"
 const PATH_DARK_STEEL_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
-const PATH_DIRTY_WIRE_GLASS_SHADER: String = "res://modules/turbine_hall/shaders/dirty_wire_glass.gdshader"
-const PATH_DUST_MOTE_SHADER: String = "res://modules/turbine_hall/shaders/dust_mote_soft.gdshader"
-const PATH_GODRAY_SHADER: String = "res://modules/turbine_hall/shaders/clerestory_godray_shaft.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
+const PATH_DIRTY_WIRE_GLASS_SHADER: String = "res://shared/shaders/dirty_wire_glass.gdshader"
+const PATH_DUST_MOTE_SHADER: String = "res://shared/shaders/dust_mote_soft.gdshader"
+const PATH_GODRAY_SHADER: String = "res://shared/shaders/clerestory_godray_shaft.gdshader"
 
 const PATH_PLATE_DIFF: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_diff_2k.png"
 const PATH_PLATE_NOR_GL: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_nor_gl_2k.png"
@@ -190,7 +190,7 @@ const AIRLOCK_INTERACT_RANGE_M: float = 4.4
 
 @export var use_external_north_hallway: bool = false
 
-const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const MAT_DIR: String = "res://shared/materials/"
 
 var _mat_wet_floor: Material
 var _mat_concrete_wall: Material
@@ -1044,9 +1044,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = get_viewport().get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		var rail_hit: String = _raycast_rail_console_target(ray_pos, RAIL_INTERACT_RANGE_M)
 		if rail_hit != "" and rail_hit != "lever":
 			if _handle_rail_console_click(rail_hit):
@@ -1058,36 +1056,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var screen_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					screen_pos = get_viewport().get_visible_rect().size * 0.5
-				var rail_hit_mb: String = _raycast_rail_console_target(screen_pos, RAIL_INTERACT_RANGE_M)
-				if rail_hit_mb == "lever":
-					_begin_rail_lever_drag(screen_pos.y)
-					get_viewport().set_input_as_handled()
-					return
-				if rail_hit_mb != "":
-					if _handle_rail_console_click(rail_hit_mb):
-						get_viewport().set_input_as_handled()
-						return
-				var hit_info: Vector2i = _raycast_airlock_door_info(screen_pos, AIRLOCK_INTERACT_RANGE_M)
-				if hit_info.x >= 0:
-					_begin_airlock_door_drag(hit_info.x, float(hit_info.y))
-					get_viewport().set_input_as_handled()
-					return
-			else:
-				if _dragging_rail_lever:
-					_end_rail_lever_drag()
-					get_viewport().set_input_as_handled()
-					return
-				if _dragging_door_idx >= 0:
-					_end_airlock_door_drag()
-					get_viewport().set_input_as_handled()
-					return
+	if event.is_action_pressed("primary_action"):
+		var screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var rail_hit_mb: String = _raycast_rail_console_target(screen_pos, RAIL_INTERACT_RANGE_M)
+		if rail_hit_mb == "lever":
+			_begin_rail_lever_drag(screen_pos.y)
+			get_viewport().set_input_as_handled()
+			return
+		if rail_hit_mb != "":
+			if _handle_rail_console_click(rail_hit_mb):
+				get_viewport().set_input_as_handled()
+				return
+		var hit_info: Vector2i = _raycast_airlock_door_info(screen_pos, AIRLOCK_INTERACT_RANGE_M)
+		if hit_info.x >= 0:
+			_begin_airlock_door_drag(hit_info.x, float(hit_info.y))
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("primary_action"):
+		if _dragging_rail_lever:
+			_end_rail_lever_drag()
+			get_viewport().set_input_as_handled()
+			return
+		if _dragging_door_idx >= 0:
+			_end_airlock_door_drag()
+			get_viewport().set_input_as_handled()
+			return
 	elif event is InputEventMouseMotion:
 		if _dragging_rail_lever:
 			var mm_r: InputEventMouseMotion = event as InputEventMouseMotion
@@ -1098,6 +1091,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			var mm: InputEventMouseMotion = event as InputEventMouseMotion
 			_update_airlock_door_drag(mm.relative)
 			get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _dragging_rail_lever:
+		_update_rail_lever_drag(delta_px.y)
+	elif _dragging_door_idx >= 0:
+		_update_airlock_door_drag(delta_px)
 
 
 func _raycast_airlock_door_info(screen_pos: Vector2, max_dist: float) -> Vector2i:
@@ -2562,7 +2562,7 @@ func _build_radiation_airlock() -> void:
 			d_entry["hinge_player"] = hp
 
 	# Subtle Analytical Gaussian Dust Motes Drifting Gently Inside the Spawn Airlock (zero square quads, zero Texture RIDs!)
-	var dust_sh: Shader = load("res://modules/turbine_hall/shaders/dust_mote_soft.gdshader") as Shader
+	var dust_sh: Shader = load("res://shared/shaders/dust_mote_soft.gdshader") as Shader
 	if dust_sh != null:
 		var mist: GPUParticles3D = GPUParticles3D.new()
 		mist.name = "AirlockAtmosphericMist"

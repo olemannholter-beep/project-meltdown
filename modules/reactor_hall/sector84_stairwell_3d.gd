@@ -61,7 +61,7 @@ const FLOOR_DEFS: Array[Dictionary] = [
 	{"index": 3, "code": "F3", "y": 15.00, "elev": "+15.000", "label": "FLOOR 3  •  K.O.M.R.A.D.-84"},
 ]
 
-const MAT_DIR: String = "res://modules/turbine_hall/materials/"
+const MAT_DIR: String = "res://shared/materials/"
 const PATH_DOOR_FRAME_GLB: String = "res://assets/models/shared/soviet_stairwell_fire_door_frame.glb"
 const PATH_DOOR_LEAF_GLB: String = "res://assets/models/shared/soviet_south_security_door_leaf.glb"
 const PATH_CARD_READER_GLB: String = "res://assets/models/shared/soviet_clearance_card_reader.glb"
@@ -69,9 +69,9 @@ const PATH_CAGE_LAMP_GLB: String = "res://assets/models/shared/soviet_bulkhead_c
 const PATH_BEACON_GLB: String = "res://assets/models/shared/soviet_caged_crimson_beacon.glb"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
-const PATH_GODRAY_SHADER: String = "res://modules/turbine_hall/shaders/clerestory_godray_shaft.gdshader"
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
+const PATH_GODRAY_SHADER: String = "res://shared/shaders/clerestory_godray_shaft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 const PATH_STAIR_ROOM_TONE_SFX: String = "res://assets/audio/reactor_hall/reactor_hall_room_tone_loop.wav"
 const PATH_STAIR_HUM_SFX: String = "res://assets/audio/reactor_hall/corridor_fluorescent_hum_50hz_loop.wav"
 const PATH_PLATE_DIFF: String = "res://assets/materials/polyhaven/metal_plate/metal_plate_diff_2k.png"
@@ -1953,9 +1953,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("interact"):
-		var ray_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_pos = get_viewport().get_mouse_position()
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		var hit_obj: Object = _raycast_target(ray_pos)
 		if hit_obj != null:
 			if hit_obj.has_meta("stair_card_reader"):
@@ -1967,30 +1965,30 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var sp: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					sp = get_viewport().get_visible_rect().size * 0.5
-				var hit_obj: Object = _raycast_target(sp)
-				if hit_obj != null:
-					if hit_obj.has_meta("stair_card_reader"):
-						interact_card_reader()
-						get_viewport().set_input_as_handled()
-						return
-					if hit_obj.has_meta("stair_door_idx"):
-						_begin_door_drag(int(hit_obj.get_meta("stair_door_idx")))
-						get_viewport().set_input_as_handled()
-						return
-			elif _dragging_door_idx >= 0:
-				_end_door_drag()
+	if event.is_action_pressed("primary_action"):
+		var sp: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		var hit_obj: Object = _raycast_target(sp)
+		if hit_obj != null:
+			if hit_obj.has_meta("stair_card_reader"):
+				interact_card_reader()
 				get_viewport().set_input_as_handled()
 				return
+			if hit_obj.has_meta("stair_door_idx"):
+				_begin_door_drag(int(hit_obj.get_meta("stair_door_idx")))
+				get_viewport().set_input_as_handled()
+				return
+	elif event.is_action_released("primary_action") and _dragging_door_idx >= 0:
+		_end_door_drag()
+		get_viewport().set_input_as_handled()
+		return
 	elif event is InputEventMouseMotion and _dragging_door_idx >= 0:
 		_update_door_drag((event as InputEventMouseMotion).relative)
 		get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _dragging_door_idx >= 0:
+		_update_door_drag(delta_px)
 
 
 func _raycast_target(screen_pos: Vector2) -> Object:

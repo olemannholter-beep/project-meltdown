@@ -596,11 +596,11 @@ def build_rbmk_fuel_pallet_box():
     grp_lid = b.make_empty("BoxNailedLid", (0.0, 0.695, 0.0))
     grp_rod = b.make_empty("BoxFreshFuelRod", (0.0, 0.440, 0.0))
 
-    # --- A. BoxBasePallet (3.80m L x 1.12m W x 0.67m H, twin 0.26m x 0.14m open fork pockets!) ---
-    # 1. Bottom skid rails (Y=0..0.025) + 9 heavy spacer blocks (Y=0.025..0.165) -> open tunnels at Z = +/-0.65 (width 0.26m, H=0.14m)
+    # --- A. BoxBasePallet (3.80m L x 1.12m W x 0.67m H, twin 0.38m x 0.14m open fork pockets!) ---
+    # 1. Bottom skid rails (Y=0..0.025) + 9 heavy spacer blocks (Y=0.025..0.165) -> open tunnels at Z = +/-0.65 (width 0.38m, H=0.14m)
     for rx in (-0.46, 0.0, 0.46):
         b.add_box_g(f"SkidBottomRail_{int(rx*100)}", (0.14, 0.025, 3.80), (rx, 0.0125, 0.0), mats["crate"], parent=grp_base, bevel=0.002)
-        for tag_b, bz, blen in (("S", -1.34, 1.12), ("C", 0.0, 1.04), ("N", 1.34, 1.12)):
+        for tag_b, bz, blen in (("S", -1.37, 1.06), ("C", 0.0, 0.92), ("N", 1.37, 1.06)):
             b.add_box_g(f"SkidRunner_{tag_b}_{int(rx*100)}", (0.14, 0.14, blen), (rx, 0.095, bz), mats["crate"], parent=grp_base, bevel=0.0025)
 
     # 2. Crate planked floor deck (Y=0.165..0.205)
@@ -628,7 +628,7 @@ def build_rbmk_fuel_pallet_box():
             b.add_box_g(f"SideCenterRail_{int(sx)}_{int(c_rail_y*100)}", (0.028, 0.065, 1.74), (sx * 0.555, c_rail_y, 0.0), mats["crate"], parent=grp_base, bevel=0.002)
         # Yellow fork pocket chevrons & unobstructed stencil backing plate
         for fz in (-0.65, 0.65):
-            b.add_box_g(f"ForkPocketTag_{int(sx)}_{int(fz*100)}", (0.02, 0.032, 0.24), (sx * 0.548, 0.185, fz), mats["yellow"], parent=grp_base, bevel=0.001)
+            b.add_box_g(f"ForkPocketTag_{int(sx)}_{int(fz*100)}", (0.02, 0.032, 0.34), (sx * 0.548, 0.185, fz), mats["yellow"], parent=grp_base, bevel=0.001)
         b.add_box_g(f"CrateSideStencilPlate_{int(sx)}", (0.020, 0.17, 0.74), (sx * 0.552, 0.44, 0.0), mats["plaque"], parent=grp_base, bevel=0.0015)
 
     for sz in (-1.0, 1.0):

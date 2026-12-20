@@ -19,6 +19,15 @@ func _ready() -> void:
 	_update_klaxon_state()
 
 
+func _exit_tree() -> void:
+	if SignalBus.facility_flicker_changed.is_connected(_on_facility_flicker_changed):
+		SignalBus.facility_flicker_changed.disconnect(_on_facility_flicker_changed)
+	if SignalBus.power_distribution_changed.is_connected(_on_power_distribution_changed):
+		SignalBus.power_distribution_changed.disconnect(_on_power_distribution_changed)
+	if SignalBus.core_temp_changed.is_connected(_on_core_temp_changed):
+		SignalBus.core_temp_changed.disconnect(_on_core_temp_changed)
+
+
 func _process(delta: float) -> void:
 	if _klaxon_active and klaxon_alarm_light != null:
 		_klaxon_phase += delta * 6.0

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dlgw4yvxh5whx"
+path="res://.godot/imported/water.glsl-8a1d1e68a1056250bf3353f174227042.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/water.glsl"
+dest_files=["res://.godot/imported/water.glsl-8a1d1e68a1056250bf3353f174227042.res"]
+
+[params]
+

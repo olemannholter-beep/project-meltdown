@@ -1293,18 +1293,38 @@ def build_lada_steering_wheel(out_path: str) -> int:
     b = CADBuilder("Lada2106SteeringWheel")
     m = lada_mats(b)
 
-    b.add_torus("SteeringGripRim", 0.162, 0.015, g2b(0.0, 0.0, 0.0), m["lada_bakelite"], rot=(0.0, 0.0, 0.0), major_segs=32, minor_segs=10)
-    b.add_cyl("SteeringCenterHub", 0.046, 0.048, g2b(0.0, 0.0, 0.012), m["lada_bakelite"], rot=rot_g2b(90.0, 0.0, 0.0), verts=20)
-    b.add_box("SteeringHornPad", (0.076, 0.046, 0.020), g2b(0.0, 0.0, 0.036), m["lada_bakelite"], bevel=0.004)
-    b.add_box("SteeringBadgeFrame", (0.024, 0.028, 0.008), g2b(0.0, 0.0, 0.046), m["lada_chrome"], bevel=0.002)
-    b.add_box("SteeringSpokeL", (0.132, 0.024, 0.012), g2b(-0.088, -0.010, 0.006), m["lada_chrome"], rot=rot_g2b(0.0, 0.0, 8.0), bevel=0.003)
-    b.add_box("SteeringSpokeR", (0.132, 0.024, 0.012), g2b(0.088, -0.010, 0.006), m["lada_chrome"], rot=rot_g2b(0.0, 0.0, -8.0), bevel=0.003)
-    b.add_box("SteeringSpokeB", (0.026, 0.132, 0.012), g2b(0.0, -0.088, 0.006), m["lada_chrome"], bevel=0.003)
-    for bi in range(4):
-        ang = math.tau * bi / 4.0
-        b.add_hex_bolt(f"HubScrew_{bi}", 0.004, 0.008, g2b(math.cos(ang) * 0.028, math.sin(ang) * 0.028, 0.038), m["lada_chrome"], rot=(math.pi * 0.5, 0.0, 0.0))
+    # Vertical XY-plane torus rim (rot_g2b(90, 0, 0) aligns torus plane perpendicular to Z steering shaft!)
+    b.add_torus("SteeringGripRim", 0.164, 0.0155, g2b(0.0, 0.0, 0.0), m["lada_bakelite"], rot=rot_g2b(90.0, 0.0, 0.0), major_segs=48, minor_segs=14)
+    # Molded inner finger-grip ridges around the Bakelite rim (authentic 1984 VAZ-2106 tactile contour)
+    for gi in range(16):
+        ang = math.tau * gi / 16.0
+        gx = math.cos(ang) * 0.151
+        gy = math.sin(ang) * 0.151
+        b.add_box(f"RimGripNotch_{gi}", (0.010, 0.018, 0.022), g2b(gx, gy, -0.004), m["lada_bakelite"], rot=rot_g2b(0.0, 0.0, math.degrees(ang)), bevel=0.002)
 
-    res = export_lada_glb(b, out_path, "Lada2106SteeringWheel", min_parts=10)
+    # Classic VAZ-2106 chrome inner horn ring & 3 standoff posts
+    b.add_torus("ChromeHornRing", 0.106, 0.0048, g2b(0.0, 0.0, 0.018), m["lada_chrome"], rot=rot_g2b(90.0, 0.0, 0.0), major_segs=36, minor_segs=10)
+
+    # Center steering hub boss, chrome collar, cushioned Bakelite horn pad & red Zhiguli emblem
+    b.add_cyl("SteeringCenterHub", 0.048, 0.056, g2b(0.0, 0.0, 0.008), m["lada_bakelite"], rot=rot_g2b(90.0, 0.0, 0.0), verts=28)
+    b.add_cyl("SteeringHubChromeRing", 0.050, 0.010, g2b(0.0, 0.0, 0.032), m["lada_chrome"], rot=rot_g2b(90.0, 0.0, 0.0), verts=28)
+    b.add_box("SteeringHornPad", (0.078, 0.048, 0.022), g2b(0.0, 0.0, 0.040), m["lada_bakelite"], bevel=0.005)
+    b.add_box("SteeringBadgeFrame", (0.026, 0.030, 0.008), g2b(0.0, 0.0, 0.050), m["lada_chrome"], bevel=0.002)
+    b.add_box("SteeringBadgeRedCore", (0.018, 0.022, 0.006), g2b(0.0, 0.0, 0.053), m["lada_badge_red"], bevel=0.001)
+
+    # 3 recessed-slot brushed chrome VAZ-2106 spokes bridging hub (r=0.044) cleanly into outer rim (r=0.160)
+    b.add_box("SteeringSpokeL", (0.122, 0.026, 0.012), g2b(-0.098, -0.012, 0.004), m["lada_chrome"], rot=rot_g2b(0.0, 0.0, 7.0), bevel=0.003)
+    b.add_box("SteeringSpokeLSlot", (0.046, 0.010, 0.014), g2b(-0.104, -0.013, 0.004), m["lada_bakelite"], rot=rot_g2b(0.0, 0.0, 7.0), bevel=0.001)
+    b.add_box("SteeringSpokeR", (0.122, 0.026, 0.012), g2b(0.098, -0.012, 0.004), m["lada_chrome"], rot=rot_g2b(0.0, 0.0, -7.0), bevel=0.003)
+    b.add_box("SteeringSpokeRSlot", (0.046, 0.010, 0.014), g2b(0.104, -0.013, 0.004), m["lada_bakelite"], rot=rot_g2b(0.0, 0.0, -7.0), bevel=0.001)
+    b.add_box("SteeringSpokeB", (0.028, 0.122, 0.012), g2b(0.0, -0.098, 0.004), m["lada_chrome"], bevel=0.003)
+    b.add_box("SteeringSpokeBSlot", (0.011, 0.048, 0.014), g2b(0.0, -0.104, 0.004), m["lada_bakelite"], bevel=0.001)
+
+    for bi in range(4):
+        ang = math.tau * bi / 4.0 + math.pi * 0.25
+        b.add_hex_bolt(f"HubScrew_{bi}", 0.0045, 0.008, g2b(math.cos(ang) * 0.030, math.sin(ang) * 0.030, 0.042), m["lada_chrome"], rot=rot_g2b(90.0, 0.0, 0.0))
+
+    res = export_lada_glb(b, out_path, "Lada2106SteeringWheel", min_parts=24)
     print(f"[FORGE_LADA] steering_wheel parts={b.part_count} verify={res}")
     return b.part_count
 

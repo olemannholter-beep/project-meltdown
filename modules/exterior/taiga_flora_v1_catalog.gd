@@ -4,7 +4,7 @@ extends RefCounted
 ## Reusable Sector 84 Siberian Taiga Flora v1 Catalog (Godot 4.7 Forward+ / Jolt Physics 3D).
 ## - Loads and caches extracted GLB Mesh surfaces ONCE per species/LOD (zero per-chunk PackedScene.instantiate()).
 ## - Spawns 64m x 64m spatial MultiMeshInstance3D chunks with 3-tier visibility_range + VISIBILITY_RANGE_FADE_SELF
-##   (LOD0 0-150m, LOD1 130-300m, LOD2 270-950m) and selective cast_shadow = ON on near-road LOD0 trunks only.
+##   (LOD0 0–165m, LOD1 120–360m, LOD2 260–1450m) and selective cast_shadow = ON on near-road LOD0 trunks only.
 ## - Exposes a shared analytical CylinderShape3D trunk collider factory (0 runtime trimeshes).
 ## - 100% static GDScript typing and zero-leak dispose() cleanup.
 
@@ -104,26 +104,26 @@ static func get_impostor_species_ids() -> PackedStringArray:
 static func get_species_spec(species_id: String) -> Dictionary:
 	match species_id:
 		SPECIES_SPRUCE_OLDGROWTH_18M:
-			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_pine", "trunk_radius": 0.30, "trunk_height": 14.0, "lod0_end": 82.0, "lod1_end": 195.0, "lod2_end": 1450.0}
+			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_pine", "trunk_radius": 0.30, "trunk_height": 14.0, "lod0_end": 112.0, "lod1_end": 270.0, "lod2_end": 1450.0}
 		SPECIES_SPRUCE_MEDIUM_12M:
-			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_pine", "trunk_radius": 0.21, "trunk_height": 10.0, "lod0_end": 78.0, "lod1_end": 190.0, "lod2_end": 1450.0}
+			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_pine", "trunk_radius": 0.21, "trunk_height": 10.0, "lod0_end": 106.0, "lod1_end": 255.0, "lod2_end": 1450.0}
 		SPECIES_PINE_WINDSCOURED_15M:
-			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_scots_pine", "trunk_radius": 0.25, "trunk_height": 12.0, "lod0_end": 80.0, "lod1_end": 192.0, "lod2_end": 1450.0}
+			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_scots_pine", "trunk_radius": 0.25, "trunk_height": 12.0, "lod0_end": 110.0, "lod1_end": 265.0, "lod2_end": 1450.0}
 		SPECIES_BIRCH_WINTER_13M:
-			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_birch", "trunk_radius": 0.17, "trunk_height": 10.5, "lod0_end": 80.0, "lod1_end": 190.0, "lod2_end": 1450.0}
+			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_birch", "trunk_radius": 0.17, "trunk_height": 10.5, "lod0_end": 108.0, "lod1_end": 255.0, "lod2_end": 1450.0}
 		SPECIES_SPRUCE_SAPLING_4M:
-			return {"has_lod1": true, "has_lod2": false, "bark_key": "bark_pine", "trunk_radius": 0.10, "trunk_height": 3.4, "lod0_end": 58.0, "lod1_end": 135.0, "lod2_end": 0.0}
+			return {"has_lod1": true, "has_lod2": false, "bark_key": "bark_pine", "trunk_radius": 0.10, "trunk_height": 3.4, "lod0_end": 80.0, "lod1_end": 180.0, "lod2_end": 0.0}
 		SPECIES_DEAD_SNAG_11M:
-			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_deadwood", "trunk_radius": 0.22, "trunk_height": 9.5, "lod0_end": 78.0, "lod1_end": 190.0, "lod2_end": 1450.0}
+			return {"has_lod1": true, "has_lod2": true, "bark_key": "bark_deadwood", "trunk_radius": 0.22, "trunk_height": 9.5, "lod0_end": 106.0, "lod1_end": 250.0, "lod2_end": 1450.0}
 		SPECIES_FALLEN_NURSELOG_8M:
-			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_log", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 110.0, "lod1_end": 0.0, "lod2_end": 0.0}
+			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_log", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 175.0, "lod1_end": 0.0, "lod2_end": 0.0}
 		SPECIES_ROADSIDE_BRUSH_A, SPECIES_ROADSIDE_BRUSH_B:
-			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_deadwood", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 82.0, "lod1_end": 0.0, "lod2_end": 0.0}
+			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_deadwood", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 95.0, "lod1_end": 0.0, "lod2_end": 0.0}
 		SPECIES_GRANITE_BOULDER_A, SPECIES_GRANITE_BOULDER_B:
-			return {"has_lod1": false, "has_lod2": false, "bark_key": "rock_granite", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 185.0, "lod1_end": 0.0, "lod2_end": 0.0}
+			return {"has_lod1": false, "has_lod2": false, "bark_key": "rock_granite", "trunk_radius": 0.0, "trunk_height": 0.0, "lod0_end": 290.0, "lod1_end": 0.0, "lod2_end": 0.0}
 		SPECIES_CUT_STUMP_A, SPECIES_CUT_STUMP_B:
-			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_stump", "trunk_radius": 0.36, "trunk_height": 0.95, "lod0_end": 92.0, "lod1_end": 0.0, "lod2_end": 0.0}
-	return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_pine", "trunk_radius": 0.20, "trunk_height": 8.0, "lod0_end": 96.0, "lod1_end": 0.0, "lod2_end": 0.0}
+			return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_stump", "trunk_radius": 0.36, "trunk_height": 0.95, "lod0_end": 165.0, "lod1_end": 0.0, "lod2_end": 0.0}
+	return {"has_lod1": false, "has_lod2": false, "bark_key": "bark_pine", "trunk_radius": 0.20, "trunk_height": 8.0, "lod0_end": 180.0, "lod1_end": 0.0, "lod2_end": 0.0}
 
 
 func ensure_initialized() -> void:
@@ -173,6 +173,12 @@ func _build_shared_materials() -> void:
 	m_fol.set_shader_parameter("arm_tex", load(ATLAS_ARM_PATH) as Texture2D)
 	m_fol.set_shader_parameter("alpha_scissor", 0.42)
 	m_fol.set_shader_parameter("distance_alpha_compensation", 0.16)
+	m_fol.set_shader_parameter("wind_dir", Vector2(-0.93, 0.37).normalized())
+	m_fol.set_shader_parameter("wind_gust_strength", 1.0)
+	m_fol.set_shader_parameter("gust_travel_speed", 0.52)
+	m_fol.set_shader_parameter("wind_speed", 1.15)
+	m_fol.set_shader_parameter("trunk_sway_amp", 0.58)
+	m_fol.set_shader_parameter("branch_flutter_amp", 0.20)
 	m_fol.set_shader_parameter("backlight_strength", 0.56)
 	m_fol.set_shader_parameter("snow_amount", _snow_amount)
 	_materials["foliage"] = m_fol
@@ -185,7 +191,12 @@ func _build_shared_materials() -> void:
 	m_imp.set_shader_parameter("arm_tex", load(IMP_ARM_PATH) as Texture2D)
 	m_imp.set_shader_parameter("alpha_scissor", 0.38)
 	m_imp.set_shader_parameter("distance_alpha_compensation", 0.14)
-	m_imp.set_shader_parameter("branch_flutter_amp", 0.020)
+	m_imp.set_shader_parameter("wind_dir", Vector2(-0.93, 0.37).normalized())
+	m_imp.set_shader_parameter("wind_gust_strength", 1.0)
+	m_imp.set_shader_parameter("gust_travel_speed", 0.52)
+	m_imp.set_shader_parameter("wind_speed", 1.15)
+	m_imp.set_shader_parameter("trunk_sway_amp", 0.58)
+	m_imp.set_shader_parameter("branch_flutter_amp", 0.045)
 	m_imp.set_shader_parameter("backlight_strength", 0.28)
 	m_imp.set_shader_parameter("albedo_gain", 1.0)
 	m_imp.set_shader_parameter("snow_amount", _snow_amount)
@@ -218,16 +229,18 @@ func _build_shared_materials() -> void:
 	m_birch.set_shader_parameter("normal_strength", 1.10)
 	_materials["bark_birch"] = m_birch
 
-	# 6. Lightning-shattered dead snag bleached silver-grey deadwood
+	# 6. Lightning-shattered dead snag bleached silver-grey deadwood (stiffer dry timber)
 	var m_dead: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
 	m_dead.set_shader_parameter("albedo_tint", Color(0.76, 0.76, 0.75, 1.0))
 	m_dead.set_shader_parameter("deadwood_bleach", 0.76)
 	m_dead.set_shader_parameter("deadwood_color", Color(0.42, 0.44, 0.47, 1.0))
 	m_dead.set_shader_parameter("collar_height", 0.75)
 	m_dead.set_shader_parameter("collar_strength", 0.55)
+	m_dead.set_shader_parameter("trunk_sway_amp", 0.32)
+	m_dead.set_shader_parameter("branch_flutter_amp", 0.08)
 	_materials["bark_deadwood"] = m_dead
 
-	# 7. Fallen windthrow nurse log (static, stronger upward snow-drift pocket accumulation along log crest)
+	# 7. Fallen windthrow nurse log (static ground prop, zero wind sway)
 	var m_log: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
 	m_log.set_shader_parameter("albedo_tint", Color(0.76, 0.72, 0.66, 1.0))
 	m_log.set_shader_parameter("deadwood_bleach", 0.24)
@@ -236,9 +249,11 @@ func _build_shared_materials() -> void:
 	m_log.set_shader_parameter("snow_slope_min", 0.45)
 	m_log.set_shader_parameter("snow_slope_max", 0.80)
 	m_log.set_shader_parameter("snow_low_boost", 0.45)
+	m_log.set_shader_parameter("trunk_sway_amp", 0.0)
+	m_log.set_shader_parameter("branch_flutter_amp", 0.0)
 	_materials["bark_log"] = m_log
 
-	# 8. Cut logging stump (Poly Haven pine_bark, generous snow cap on flat cut heartwood top)
+	# 8. Cut logging stump (Poly Haven pine_bark, generous snow cap, zero wind sway)
 	var m_stump: ShaderMaterial = _make_bark_mat(bark_sh, pine_diff, pine_nrm, pine_arm)
 	m_stump.set_shader_parameter("albedo_tint", Color(0.86, 0.79, 0.70, 1.0))
 	m_stump.set_shader_parameter("collar_height", 0.45)
@@ -246,9 +261,11 @@ func _build_shared_materials() -> void:
 	m_stump.set_shader_parameter("snow_slope_min", 0.52)
 	m_stump.set_shader_parameter("snow_slope_max", 0.84)
 	m_stump.set_shader_parameter("snow_low_boost", 0.45)
+	m_stump.set_shader_parameter("trunk_sway_amp", 0.0)
+	m_stump.set_shader_parameter("branch_flutter_amp", 0.0)
 	_materials["bark_stump"] = m_stump
 
-	# 9. Sculpted Siberian granite boulder (Poly Haven 2K tiger_rock cooled toward sub-Arctic grey granite + snow caps)
+	# 9. Sculpted Siberian granite boulder (Poly Haven 2K tiger_rock cooled toward sub-Arctic grey granite, zero wind sway)
 	var m_rock: ShaderMaterial = _make_bark_mat(bark_sh, rock_diff, rock_nrm, rock_arm)
 	m_rock.set_shader_parameter("albedo_tint", Color(0.62, 0.68, 0.76, 1.0))
 	m_rock.set_shader_parameter("deadwood_bleach", 0.36)
@@ -260,6 +277,8 @@ func _build_shared_materials() -> void:
 	m_rock.set_shader_parameter("snow_slope_min", 0.50)
 	m_rock.set_shader_parameter("snow_slope_max", 0.82)
 	m_rock.set_shader_parameter("snow_low_boost", 0.42)
+	m_rock.set_shader_parameter("trunk_sway_amp", 0.0)
+	m_rock.set_shader_parameter("branch_flutter_amp", 0.0)
 	_materials["rock_granite"] = m_rock
 
 
@@ -270,6 +289,12 @@ func _make_bark_mat(sh: Shader, diff: Texture2D, nrm: Texture2D, arm: Texture2D)
 	m.set_shader_parameter("normal_tex", nrm)
 	m.set_shader_parameter("arm_tex", arm)
 	m.set_shader_parameter("snow_amount", _snow_amount)
+	m.set_shader_parameter("wind_dir", Vector2(-0.93, 0.37).normalized())
+	m.set_shader_parameter("wind_gust_strength", 1.0)
+	m.set_shader_parameter("gust_travel_speed", 0.52)
+	m.set_shader_parameter("wind_speed", 1.15)
+	m.set_shader_parameter("trunk_sway_amp", 0.58)
+	m.set_shader_parameter("branch_flutter_amp", 0.20)
 	return m
 
 
@@ -287,18 +312,57 @@ func set_snow_amount(amount: float) -> void:
 			mat.set_shader_parameter("snow_amount", _snow_amount)
 
 
+func set_wind_state(wind_dir: Vector2, gust_strength: float) -> void:
+	ensure_initialized()
+	var wd_norm: Vector2 = wind_dir.normalized() if wind_dir.length_squared() > 0.0001 else Vector2(-0.93, 0.37).normalized()
+	for key: Variant in _materials.keys():
+		var kstr: String = str(key)
+		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite":
+			continue
+		var mat: ShaderMaterial = _materials[key] as ShaderMaterial
+		if mat == null:
+			continue
+		mat.set_shader_parameter("wind_dir", wd_norm)
+		var g_val: float = gust_strength * (0.55 if kstr == "bark_deadwood" else 1.0)
+		mat.set_shader_parameter("wind_gust_strength", g_val)
+
+
 func set_wind_params(wind_speed: float, trunk_sway_amp: float, branch_flutter_amp: float) -> void:
 	ensure_initialized()
 	for key: Variant in _materials.keys():
+		var kstr: String = str(key)
+		if kstr == "bark_log" or kstr == "bark_stump" or kstr == "rock_granite":
+			continue
 		var mat: ShaderMaterial = _materials[key] as ShaderMaterial
 		if mat == null:
 			continue
 		mat.set_shader_parameter("wind_speed", wind_speed)
-		mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp)
-		if str(key) == "impostor":
-			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 0.36)
+		if kstr == "bark_deadwood":
+			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp * 0.55)
+			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 0.40)
+		elif kstr == "impostor":
+			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp)
+			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp * 0.22)
 		else:
+			mat.set_shader_parameter("trunk_sway_amp", trunk_sway_amp)
 			mat.set_shader_parameter("branch_flutter_amp", branch_flutter_amp)
+
+
+func set_brush_contact_state(
+	pos_amp_0: Vector4,
+	dir_rad_0: Vector4,
+	pos_amp_1: Vector4,
+	dir_rad_1: Vector4
+) -> void:
+	ensure_initialized()
+	for kstr: String in ["foliage", "bark_pine", "bark_deadwood"]:
+		var mat: ShaderMaterial = _materials.get(kstr, null) as ShaderMaterial
+		if mat == null:
+			continue
+		mat.set_shader_parameter("brush_contact_0", pos_amp_0)
+		mat.set_shader_parameter("brush_contact_dir_0", dir_rad_0)
+		mat.set_shader_parameter("brush_contact_1", pos_amp_1)
+		mat.set_shader_parameter("brush_contact_dir_1", dir_rad_1)
 
 
 func get_lod_pack(species_id: String, lod_level: int) -> CachedLODPack:
@@ -435,12 +499,13 @@ func spawn_chunked_forest(
 		var is_near: bool = bool(entry.get("near_road", false))
 		var spec: Dictionary = get_species_spec(species_id)
 
-		# LOD0 & LOD1 share exact same chunk grid & origin: 64m for hero canopy, 128m for saplings/ground/understory
+		# LOD0 & LOD1 share exact same chunk grid & origin: 64m for hero canopy + 4m saplings, 128m for ground/understory
 		var is_canopy: bool = bool(spec["has_lod2"])
-		var c0_size: float = CHUNK_SIZE_M if is_canopy else macro_chunk_m
+		var use_fine_chunk: bool = bool(spec["has_lod1"])
+		var c0_size: float = CHUNK_SIZE_M if use_fine_chunk else macro_chunk_m
 		var cx0: int = int(floor(xf.origin.x / c0_size))
 		var cz0: int = int(floor(xf.origin.z / c0_size))
-		var c0_prefix: String = "Chunk" if is_canopy else "ChunkG"
+		var c0_prefix: String = "Chunk" if use_fine_chunk else "ChunkG"
 		var c0_id: String = "%s_%d_%d" % [c0_prefix, cx0, cz0]
 		y_sums_0[c0_id] = float(y_sums_0.get(c0_id, 0.0)) + xf.origin.y
 		y_cnts_0[c0_id] = int(y_cnts_0.get(c0_id, 0)) + 1
@@ -514,7 +579,7 @@ func spawn_chunked_forest(
 
 		var pack0: CachedLODPack = get_lod_pack(species_id, 0)
 		if pack0 != null:
-			var lod0_margin: float = 22.0 if has_lod1 else 25.0
+			var lod0_margin: float = 36.0 if has_lod1 else 45.0
 			if not near_xforms.is_empty() and pack0.bark_mesh != null:
 				_add_chunk_mm(
 					chunk_node, "%s_LOD0_NearBark" % species_id, pack0.bark_mesh,
@@ -544,11 +609,11 @@ func spawn_chunked_forest(
 			var pack1: CachedLODPack = get_lod_pack(species_id, 1)
 			if pack1 != null and pack1.combined_mesh != null:
 				var lod1_end: float = float(spec["lod1_end"])
-				var lod1_begin: float = maxf(0.0, lod0_end - 22.0)
-				var lod1_end_margin: float = 28.0 if has_lod2 else 25.0
+				var lod1_begin: float = maxf(0.0, lod0_end - 36.0)
+				var lod1_end_margin: float = 48.0 if has_lod2 else 45.0
 				_add_chunk_mm(
 					chunk_node, "%s_LOD1" % species_id, pack1.combined_mesh,
-					all_xforms, chunk_origin, lod1_begin, 22.0, lod1_end, lod1_end_margin, false
+					all_xforms, chunk_origin, lod1_begin, 36.0, lod1_end, lod1_end_margin, false
 				)
 				multimesh_count += 1
 
@@ -578,10 +643,10 @@ func spawn_chunked_forest(
 		var spec2: Dictionary = get_species_spec(sp2)
 		var lod1_end2: float = float(spec2["lod1_end"])
 		var lod2_end2: float = float(spec2["lod2_end"])
-		var lod2_begin: float = maxf(0.0, lod1_end2 - 66.0)
+		var lod2_begin: float = maxf(0.0, lod1_end2 - 90.0)
 		_add_chunk_mm(
 			node2, "%s_LOD2" % sp2, pack2.impostor_mesh,
-			xfs2, orig2, lod2_begin, 26.0, lod2_end2, 70.0, false
+			xfs2, orig2, lod2_begin, 48.0, lod2_end2, 90.0, false
 		)
 		multimesh_count += 1
 
@@ -619,6 +684,7 @@ func _add_chunk_mm(
 	mmi.name = mm_name
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.extra_cull_margin = 2.0
 	mmi.visibility_range_begin = vis_begin
 	mmi.visibility_range_begin_margin = vis_begin_margin
 	mmi.visibility_range_end = vis_end

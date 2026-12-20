@@ -15,7 +15,7 @@ enum ChannelState {
 }
 
 const CAP_SHADER_UNIFORM_FUEL_CODE: float = 0.2
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 const COLLAR_TOP_Y: float = -0.004
 const SLEEVE_TOP_Y: float = -0.006
 const SLEEVE_BOT_Y: float = -0.520

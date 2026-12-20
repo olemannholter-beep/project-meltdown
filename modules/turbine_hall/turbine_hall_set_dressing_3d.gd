@@ -13,14 +13,13 @@ extends Node3D
 ##   3. Wall-Mounted Perforated Galvanized Cable Trays + HV Switchgear Drop Branch
 ##   4. Grounded Maintenance Clutter (2x 200L Lube Drums, Mechanic's Cart, Wall Coiled Hose)
 
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_METAL_PLATE_MAT: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02.tres"
 const PATH_RUSTY_METAL_MAT: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet.tres"
 const PATH_CORRUGATED_MAT: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02.tres"
 
 const PATH_METAL_NOR_GL: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_nor_gl_2k.png"
-const PATH_METAL_ROUGH: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_rough_2k.png"
 const PATH_METAL_ARM: String = "res://assets/materials/polyhaven/metal_plate_02/metal_plate_02_arm_2k.png"
 const PATH_RUSTY_DIFF: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_diff_2k.png"
 const PATH_RUSTY_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_nor_gl_2k.png"
@@ -32,7 +31,7 @@ const PATH_RUSTY_SHEET_NOR_GL: String = "res://assets/materials/polyhaven/rusty_
 const PATH_RUSTY_SHEET_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
 const PATH_CORR_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_diff_2k.png"
 const PATH_CORR_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
-const PATH_CORR_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
+const PATH_CORR_ARM: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_arm_2k.png"
 
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_TASH_PHONE_GLB: String = "res://assets/models/shared/soviet_tash1319_wall_phone.glb"
@@ -52,10 +51,10 @@ const PATH_DRAPED_CHAIR_GLB: String = "res://assets/models/server_room/komrad_dr
 const PATH_RUBBER_PLANT_GLB: String = "res://assets/models/server_room/komrad_organic_rubber_plant.glb"
 const PATH_HESSIAN_TARP_MAT: String = "res://assets/materials/polyhaven/hessian_230/hessian_230.tres"
 const PATH_OAK_VENEER_MAT: String = "res://assets/materials/polyhaven/oak_veneer_01/oak_veneer_01.tres"
-const PATH_CONCRETE_PLINTH_MAT: String = "res://modules/turbine_hall/industrial_concrete_plinth.tres"
+const PATH_CONCRETE_PLINTH_MAT: String = "res://shared/materials/industrial_concrete_plinth.tres"
 const PATH_BROWN_LEATHER_MAT: String = "res://assets/materials/polyhaven/brown_leather/brown_leather.tres"
 const PATH_PARK_DIRT_MAT: String = "res://assets/materials/polyhaven/park_dirt/park_dirt.tres"
-const PATH_LEAF_SHADER: String = "res://modules/lobby/shaders/lobby_botanical_leaf.gdshader"
+const PATH_LEAF_SHADER: String = "res://shared/shaders/lobby_botanical_leaf.gdshader"
 
 const HALL_HALF_W: float = 12.0
 const HALL_Z_NORTH: float = -30.0
@@ -258,7 +257,6 @@ func _init_materials() -> void:
 	var base_rust: StandardMaterial3D = load(PATH_RUSTY_METAL_MAT) as StandardMaterial3D
 
 	var metal_nor: Texture2D = load(PATH_METAL_NOR_GL) as Texture2D
-	var metal_rough: Texture2D = load(PATH_METAL_ROUGH) as Texture2D
 	var metal_arm: Texture2D = load(PATH_METAL_ARM) as Texture2D
 	var rusty_diff: Texture2D = load(PATH_RUSTY_DIFF) as Texture2D
 	var rusty_nor: Texture2D = load(PATH_RUSTY_NOR_GL) as Texture2D
@@ -270,7 +268,7 @@ func _init_materials() -> void:
 	var rusty_sheet_arm: Texture2D = load(PATH_RUSTY_SHEET_ARM) as Texture2D
 	var corr_diff: Texture2D = load(PATH_CORR_DIFF) as Texture2D
 	var corr_nor: Texture2D = load(PATH_CORR_NOR_GL) as Texture2D
-	var corr_rough: Texture2D = load(PATH_CORR_ROUGH) as Texture2D
+	var corr_arm: Texture2D = load(PATH_CORR_ARM) as Texture2D
 
 	# Peeling weathered crimson sheet-metal propaganda banner
 	_mat_crimson_enamel = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_sheet_diff, "#521513", 0.66, 0.14, 0.68, 0.62, 6.5, 9.0, 0.55, 0.62)
@@ -283,8 +281,8 @@ func _init_materials() -> void:
 	_mat_crimson_seam.albedo_color = Color("#46110f")
 	_mat_crimson_seam.metallic = 0.22
 	_mat_crimson_seam.roughness = 0.72
-	_mat_crimson_seam.roughness_texture = metal_rough
-	_mat_crimson_seam.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_mat_crimson_seam.roughness_texture = metal_arm
+	_mat_crimson_seam.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	_mat_crimson_seam.normal_enabled = true
 	_mat_crimson_seam.normal_texture = metal_nor
 	_mat_crimson_seam.normal_scale = 0.90
@@ -328,7 +326,7 @@ func _init_materials() -> void:
 	_mat_lamp_bulb.emission_energy_multiplier = 0.80
 
 	# Weathered & soot-stained galvanized steel cable trays
-	_mat_galvanized_steel = _make_weathered_metal_mat(weathered_shader, 2, "#788086", "#161718", 1.15, 0.85, 0.46, 0.78, 0.72, corr_diff, corr_nor, corr_rough, 0.55, 4.0)
+	_mat_galvanized_steel = _make_weathered_metal_mat(weathered_shader, 2, "#788086", "#161718", 1.15, 0.85, 0.46, 0.78, 0.72, corr_diff, corr_nor, corr_arm, 0.55, 4.0)
 
 	# Matte #141414 rubber (cables, coiled pendant cord, tires, hose, bumper boot)
 	_mat_rubber_black = StandardMaterial3D.new()

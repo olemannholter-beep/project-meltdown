@@ -406,23 +406,10 @@ class ForkliftCADBuilder:
         obj.parent = parent
         return self.finalize_obj(obj, mat, bevel_width=0.0, segments=1)
 
-    def add_forged_tine(self, name, gx_offset, mat, parent):
-        """Build 1.25m forged L-profile steel fork tine with tapered tip & heel curve."""
+    def _extrude_side_profile_x(self, name, gx_offset, hw, pts_side, mat, parent, bevel=0.003):
+        """Extrude a closed 2D (z, y) profile symmetrically across X = gx_offset +/- hw."""
         mesh = bpy.data.meshes.new(name)
         bm = bmesh.new()
-        hw = 0.066  # 132mm wide tine
-        pts_side = [
-            (-0.170, 0.480),
-            (-0.222, 0.480),
-            (-0.222, 0.056),
-            (-0.260, 0.048),
-            (-1.320, 0.046),
-            (-1.620, 0.020),
-            (-1.620, 0.002),
-            (-0.220, 0.002),
-            (-0.175, 0.018),
-            (-0.170, 0.062),
-        ]
         front_verts = [bm.verts.new(g2b(gx_offset - hw, y, z)) for (z, y) in pts_side]
         back_verts = [bm.verts.new(g2b(gx_offset + hw, y, z)) for (z, y) in pts_side]
         bm.faces.new(list(reversed(front_verts)))
@@ -437,7 +424,31 @@ class ForkliftCADBuilder:
         obj = bpy.data.objects.new(name, mesh)
         self.col.objects.link(obj)
         obj.parent = parent
-        return self.finalize_obj(obj, mat, bevel_width=0.003, segments=2)
+        return self.finalize_obj(obj, mat, bevel_width=bevel, segments=2)
+
+    def add_forged_tine(self, name, gx_offset, mat_steel, mat_tip, parent):
+        """Build 1.25m forged L-profile steel fork tine with high-vis yellow safety tip & heel collar."""
+        hw = 0.066  # 132mm wide tine
+        pts_rear = [
+            (-0.170, 0.480),
+            (-0.222, 0.480),
+            (-0.222, 0.056),
+            (-0.260, 0.048),
+            (-1.140, 0.046),
+            (-1.140, 0.002),
+            (-0.220, 0.002),
+            (-0.175, 0.018),
+            (-0.170, 0.062),
+        ]
+        pts_tip = [
+            (-1.141, 0.046),
+            (-1.320, 0.046),
+            (-1.620, 0.020),
+            (-1.620, 0.002),
+            (-1.141, 0.002),
+        ]
+        self._extrude_side_profile_x(f"{name}_RearBlade", gx_offset, hw, pts_rear, mat_steel, parent, bevel=0.003)
+        self._extrude_side_profile_x(f"{name}_SafetyTip", gx_offset, hw, pts_tip, mat_tip, parent, bevel=0.0025)
 
     def _join_direct_children_by_mat(self, pivot_node):
         direct_meshes = [ch for ch in pivot_node.children if ch.type == "MESH"]
@@ -672,6 +683,8 @@ def build_balkancar_dv1792():
         "leather_seat": b.make_mat("leather_seat", (0.210, 0.168, 0.138, 1.0), metallic=0.02, roughness=0.74),
         "brass": b.make_mat("brass", (0.680, 0.520, 0.210, 1.0), metallic=0.88, roughness=0.30),
         "plaque_plate": b.make_mat("plaque_plate", (0.085, 0.095, 0.090, 1.0), metallic=0.44, roughness=0.68),
+        "fork_steel": b.make_mat("fork_steel", (0.62, 0.66, 0.70, 1.0), metallic=0.78, roughness=0.42),
+        "fork_tip_hazard": b.make_mat("fork_tip_hazard", (0.95, 0.65, 0.08, 1.0), metallic=0.16, roughness=0.46),
         "headlight_lens": b.make_mat("headlight_lens", (0.95, 0.90, 0.72, 1.0), metallic=0.05, roughness=0.14, emission=(1.0, 0.88, 0.62, 1.0), emission_strength=0.18),
         "amber_beacon": b.make_mat("amber_beacon", (0.95, 0.54, 0.06, 1.0), metallic=0.04, roughness=0.18, alpha=0.82, emission=(1.0, 0.56, 0.08, 1.0), emission_strength=0.28),
         "tail_red": b.make_mat("tail_red", (0.72, 0.10, 0.08, 1.0), metallic=0.08, roughness=0.22, emission=(0.95, 0.15, 0.10, 1.0), emission_strength=0.16),
@@ -940,65 +953,77 @@ def build_balkancar_dv1792():
         ws = b.make_pivot(spin_name, (0.0, 0.0, 0.0), parent=wp)
         build_wheel_assembly(b, m, wp, ws, wrad, wwid, is_fr, s_sign)
 
-    # 8. Dual-Stage Lifting Mast, Hose Sheaves, Stacked Leaf Hoist Chains & Forged Carriage
+    # 8. Wide-View Duplex Lifting Mast ("Свободный обзор"), Twin Outboard Cylinders, Clear Center Sight Window & High-Vis Forks
     mast_outer = b.make_pivot("MastOuterPivot", (0.0, 0.36, -0.96), parent=chassis)
     for sx in (-1.0, 1.0):
         stag = "L" if sx < 0.0 else "R"
-        b.add_box_g(f"MastOuterWeb_{stag}", (0.036, 1.84, 0.145), (sx * 0.405, 0.86, -0.04), m["olive_steel"], parent=mast_outer, bevel=0.0025)
-        b.add_box_g(f"MastOuterFlangeF_{stag}", (0.088, 1.84, 0.026), (sx * 0.378, 0.86, -0.105), m["oiled_steel"], parent=mast_outer, bevel=0.002)
-        b.add_box_g(f"MastOuterFlangeB_{stag}", (0.088, 1.84, 0.026), (sx * 0.378, 0.86, 0.025), m["olive_steel"], parent=mast_outer, bevel=0.002)
+        b.add_box_g(f"MastOuterWeb_{stag}", (0.030, 1.88, 0.140), (sx * 0.415, 0.90, -0.04), m["olive_steel"], parent=mast_outer, bevel=0.0025)
+        b.add_box_g(f"MastOuterFlangeF_{stag}", (0.078, 1.88, 0.024), (sx * 0.390, 0.90, -0.102), m["oiled_steel"], parent=mast_outer, bevel=0.002)
+        b.add_box_g(f"MastOuterFlangeB_{stag}", (0.078, 1.88, 0.024), (sx * 0.390, 0.90, 0.022), m["olive_steel"], parent=mast_outer, bevel=0.002)
         b.add_box_g(f"MastTiltLug_{stag}", (0.065, 0.15, 0.11), (sx * 0.43, 0.58, 0.02), m["cast_iron"], parent=mast_outer, bevel=0.003)
         b.add_cyl_g(f"MastTiltLugPin_{stag}", 0.022, 0.095, (sx * 0.43, 0.58, 0.02), m["brass"], rot_deg=(0.0, 0.0, 90.0), verts=14, parent=mast_outer)
-        b.add_cyl_g(f"MastHosePulley_{stag}", 0.048, 0.024, (sx * 0.24, 1.66, -0.01), m["brass"], rot_deg=(0.0, 0.0, 90.0), verts=18, parent=mast_outer)
+        # Twin outboard hydraulic lift cylinders tucked behind mast channels (clear central sight window X in [-0.295, +0.295])
+        b.add_cyl_g(f"LiftCylBarrel_{stag}", 0.036, 1.56, (sx * 0.345, 0.79, 0.026), m["olive_steel"], verts=22, parent=mast_outer)
+        b.add_cyl_g(f"LiftCylGlandNut_{stag}", 0.041, 0.048, (sx * 0.345, 1.57, 0.026), m["brass"], verts=18, parent=mast_outer)
+        b.add_box_g(f"LiftCylBaseFoot_{stag}", (0.074, 0.055, 0.084), (sx * 0.345, 0.02, 0.026), m["cast_iron"], parent=mast_outer, bevel=0.002)
+        b.add_box_g(f"LiftCylClamp_{stag}", (0.088, 0.040, 0.076), (sx * 0.376, 1.48, 0.026), m["cast_iron"], parent=mast_outer, bevel=0.002)
+        # Outboard hydraulic hose sheaves & routed lines along outer mast webs
+        b.add_cyl_g(f"MastHosePulley_{stag}", 0.040, 0.022, (sx * 0.432, 1.66, -0.03), m["brass"], rot_deg=(0.0, 0.0, 90.0), verts=18, parent=mast_outer)
         b.add_swept_tube_g(
             f"MastHydHose_{stag}",
-            [(sx * 0.24, 0.04, 0.02), (sx * 0.24, 0.80, 0.01), (sx * 0.24, 1.66, -0.02), (sx * 0.14, 1.66, -0.06), (sx * 0.08, 1.54, -0.06)],
-            0.013, m["tire_rubber"], sides=8, parent=mast_outer,
+            [(sx * 0.432, 0.06, 0.01), (sx * 0.432, 0.85, 0.01), (sx * 0.432, 1.66, -0.03), (sx * 0.39, 1.64, 0.00), (sx * 0.355, 1.54, 0.02)],
+            0.012, m["tire_rubber"], sides=8, parent=mast_outer,
         )
-    for my_t, mtag in ((-0.02, "Bot"), (0.86, "Mid"), (1.74, "Top")):
-        b.add_box_g(f"MastOuterCrossTie_{mtag}", (0.78, 0.11, 0.055), (0.0, my_t, 0.015), m["olive_steel"], parent=mast_outer, bevel=0.003)
-
-    b.add_cyl_g("MainLiftCylBarrel", 0.054, 1.54, (0.0, 0.78, -0.02), m["olive_steel"], verts=24, parent=mast_outer)
-    b.add_cyl_g("MainLiftCylGlandNut", 0.060, 0.055, (0.0, 1.54, -0.02), m["brass"], verts=20, parent=mast_outer)
+    b.add_box_g("MastOuterCrossTie_Bot", (0.80, 0.095, 0.055), (0.0, -0.02, 0.015), m["olive_steel"], parent=mast_outer, bevel=0.003)
+    b.add_box_g("MastOuterCrossTie_Top", (0.82, 0.080, 0.052), (0.0, 1.80, 0.015), m["olive_steel"], parent=mast_outer, bevel=0.003)
+    b.add_cyl_g("MastHydEqualizerPipe", 0.012, 0.68, (0.0, 0.04, 0.046), m["oiled_steel"], rot_deg=(0.0, 0.0, 90.0), verts=14, parent=mast_outer)
 
     mast_inner = b.make_pivot("MastInnerStage", (0.0, 0.0, 0.0), parent=mast_outer)
     for sx in (-1.0, 1.0):
         stag = "L" if sx < 0.0 else "R"
-        b.add_box_g(f"MastInnerRail_{stag}", (0.044, 1.76, 0.105), (sx * 0.305, 0.90, -0.04), m["oiled_steel"], parent=mast_inner, bevel=0.002)
-        b.add_box_g(f"MastRollerGuide_{stag}", (0.055, 0.09, 0.09), (sx * 0.335, 0.10, -0.04), m["cast_iron"], parent=mast_inner, bevel=0.002)
-        b.add_cyl_g(f"ChainSheave_{stag}", 0.074, 0.044, (sx * 0.16, 1.78, -0.04), m["cast_iron"], rot_deg=(0.0, 0.0, 90.0), verts=22, parent=mast_inner)
-        b.add_cyl_g(f"ChainSheavePin_{stag}", 0.024, 0.078, (sx * 0.16, 1.78, -0.04), m["brass"], rot_deg=(0.0, 0.0, 90.0), verts=14, parent=mast_inner)
-        # Articulated multi-link leaf hoist chain runs (rear fixed + front carriage)
+        b.add_box_g(f"MastInnerRail_{stag}", (0.036, 1.80, 0.096), (sx * 0.352, 0.92, -0.045), m["oiled_steel"], parent=mast_inner, bevel=0.002)
+        b.add_box_g(f"MastRollerGuide_{stag}", (0.048, 0.085, 0.085), (sx * 0.368, 0.10, -0.045), m["cast_iron"], parent=mast_inner, bevel=0.002)
+        b.add_cyl_g(f"LiftPistonRod_{stag}", 0.022, 1.54, (sx * 0.345, 1.00, 0.026), m["chrome_rod"], verts=18, parent=mast_inner)
+        b.add_cyl_g(f"ChainSheave_{stag}", 0.054, 0.034, (sx * 0.318, 1.79, -0.045), m["cast_iron"], rot_deg=(0.0, 0.0, 90.0), verts=22, parent=mast_inner)
+        b.add_cyl_g(f"ChainSheavePin_{stag}", 0.018, 0.062, (sx * 0.318, 1.79, -0.045), m["brass"], rot_deg=(0.0, 0.0, 90.0), verts=14, parent=mast_inner)
+        # Articulated multi-link leaf hoist chain runs tucked cleanly behind inner rails (X = +/-0.318)
         for ci in range(13):
             cy_l = 0.26 + ci * 0.12
-            w_l = 0.030 if ci % 2 == 0 else 0.022
-            b.add_box_g(f"HoistChainLinkR_{stag}_{ci}", (w_l, 0.112, 0.020), (sx * 0.16, cy_l, 0.018), m["cast_iron"], parent=mast_inner, bevel=0.001)
-            b.add_box_g(f"HoistChainLinkF_{stag}_{ci}", (w_l, 0.112, 0.020), (sx * 0.16, cy_l + 0.04, -0.098), m["cast_iron"], parent=mast_inner, bevel=0.001)
-    b.add_box_g("MastInnerTopCrossHead", (0.66, 0.10, 0.11), (0.0, 1.74, -0.03), m["cast_iron"], parent=mast_inner, bevel=0.003)
-    b.add_cyl_g("MainLiftPistonRod", 0.034, 1.52, (0.0, 0.98, -0.02), m["chrome_rod"], verts=20, parent=mast_inner)
+            w_l = 0.024 if ci % 2 == 0 else 0.018
+            b.add_box_g(f"HoistChainLinkR_{stag}_{ci}", (w_l, 0.112, 0.018), (sx * 0.318, cy_l, 0.014), m["cast_iron"], parent=mast_inner, bevel=0.001)
+            b.add_box_g(f"HoistChainLinkF_{stag}_{ci}", (w_l, 0.112, 0.018), (sx * 0.318, cy_l + 0.04, -0.098), m["cast_iron"], parent=mast_inner, bevel=0.001)
+    b.add_box_g("MastInnerTopCrossHead", (0.70, 0.072, 0.095), (0.0, 1.80, -0.035), m["cast_iron"], parent=mast_inner, bevel=0.003)
 
     carriage = b.make_pivot("ForkCarriage", (0.0, -0.325, 0.0), parent=mast_outer)
-    b.add_box_g("CarriageBarUpper", (1.44, 0.095, 0.055), (0.0, 0.44, -0.145), m["cast_iron"], parent=carriage, bevel=0.003)
+    b.add_box_g("CarriageBarUpper", (1.44, 0.074, 0.054), (0.0, 0.43, -0.145), m["cast_iron"], parent=carriage, bevel=0.003)
     b.add_box_g("CarriageBarLower", (1.44, 0.095, 0.055), (0.0, 0.10, -0.145), m["cast_iron"], parent=carriage, bevel=0.003)
+    # Compact Carriage-Mounted Caged Fork Work Lamp (illuminates fork tips without obstructing X = +/-0.30 sightlines)
+    b.add_box_g("CarriageLampBracket", (0.055, 0.042, 0.045), (0.0, 0.43, -0.172), m["cast_iron"], parent=carriage, bevel=0.002)
+    b.add_cyl_g("CarriageLampCan", 0.046, 0.062, (0.0, 0.425, -0.205), m["cast_iron"], rot_deg=(68.0, 0.0, 0.0), verts=18, parent=carriage)
+    b.add_cyl_g("CarriageLampLens", 0.038, 0.012, (0.0, 0.413, -0.236), m["headlight_lens"], rot_deg=(68.0, 0.0, 0.0), verts=18, parent=carriage)
+    for gi in (-0.018, 0.018):
+        b.add_box_g(f"CarriageLampGuard_{int(gi*1000)}", (0.088, 0.007, 0.007), (0.0, 0.408 + gi * 0.55, -0.244), m["oiled_steel"], rot_deg=(68.0, 0.0, 0.0), parent=carriage, bevel=0.0)
     # Center side-shift hydraulic actuator cylinder mounted behind carriage plate
     b.add_cyl_g("SideShiftCylBarrel", 0.028, 0.44, (0.0, 0.27, -0.105), m["olive_steel"], rot_deg=(0.0, 0.0, 90.0), verts=16, parent=carriage)
     b.add_cyl_g("SideShiftCylRod", 0.018, 0.62, (0.0, 0.27, -0.105), m["chrome_rod"], rot_deg=(0.0, 0.0, 90.0), verts=14, parent=carriage)
     for sx in (-1.0, 1.0):
         stag = "L" if sx < 0.0 else "R"
-        b.add_box_g(f"CarriageSidePlate_{stag}", (0.065, 0.44, 0.075), (sx * 0.30, 0.27, -0.125), m["olive_steel"], parent=carriage, bevel=0.002)
-        b.add_cyl_g(f"CarriageRoller_{stag}", 0.044, 0.042, (sx * 0.30, 0.27, -0.065), m["oiled_steel"], rot_deg=(0.0, 0.0, 90.0), verts=16, parent=carriage)
+        b.add_box_g(f"CarriageSidePlate_{stag}", (0.062, 0.42, 0.072), (sx * 0.35, 0.27, -0.125), m["olive_steel"], parent=carriage, bevel=0.002)
+        b.add_cyl_g(f"CarriageRoller_{stag}", 0.042, 0.040, (sx * 0.35, 0.27, -0.065), m["oiled_steel"], rot_deg=(0.0, 0.0, 90.0), verts=16, parent=carriage)
 
     backrest = b.make_pivot("BackrestGuard", (0.0, 0.0, 0.0), parent=carriage)
-    b.add_box_g("BackrestTopRail", (1.46, 0.045, 0.036), (0.0, 0.90, -0.158), m["cast_iron"], parent=backrest, bevel=0.003)
-    b.add_box_g("BackrestMidRail", (1.46, 0.036, 0.032), (0.0, 0.66, -0.158), m["cast_iron"], parent=backrest, bevel=0.002)
-    for bi in range(7):
-        bx_r = -0.66 + bi * 0.22
-        b.add_box_g(f"BackrestVertBar_{bi}", (0.028, 0.80, 0.028), (bx_r, 0.50, -0.158), m["cast_iron"], parent=backrest, bevel=0.002)
+    b.add_box_g("BackrestTopRail", (1.44, 0.034, 0.030), (0.0, 0.86, -0.158), m["cast_iron"], parent=backrest, bevel=0.003)
+    for sx in (-1.0, 1.0):
+        stag = "L" if sx < 0.0 else "R"
+        b.add_box_g(f"BackrestSideMid_{stag}", (0.24, 0.028, 0.026), (sx * 0.54, 0.64, -0.158), m["cast_iron"], parent=backrest, bevel=0.002)
+    for bi, bx_r in enumerate((-0.66, -0.42, 0.42, 0.66)):
+        b.add_box_g(f"BackrestVertBar_{bi}", (0.028, 0.76, 0.028), (bx_r, 0.48, -0.158), m["cast_iron"], parent=backrest, bevel=0.002)
 
     for fx, fname in ((-0.65, "ForkLeft"), (0.65, "ForkRight")):
         f_piv = b.make_pivot(fname, (0.0, 0.0, 0.0), parent=carriage)
-        b.add_forged_tine(f"{fname}_ForgedTine", fx, m["oiled_steel"], f_piv)
+        b.add_forged_tine(f"{fname}_ForgedTine", fx, m["fork_steel"], m["fork_tip_hazard"], f_piv)
         b.add_box_g(f"{fname}_LockPinHook", (0.145, 0.055, 0.045), (fx, 0.485, -0.175), m["cast_iron"], parent=f_piv, bevel=0.002)
+        b.add_box_g(f"{fname}_HeelSightStripe", (0.138, 0.036, 0.056), (fx, 0.482, -0.196), m["fork_tip_hazard"], parent=f_piv, bevel=0.002)
         b.add_cyl_g(f"{fname}_IndexLatchPin", 0.014, 0.075, (fx, 0.52, -0.175), m["brass"], verts=12, parent=f_piv)
 
     res = b.finalize_and_export(OUT_GLB, cube_size=0.85)

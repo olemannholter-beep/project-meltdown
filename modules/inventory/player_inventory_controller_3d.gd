@@ -323,8 +323,11 @@ func set_satchel_open(open_on: bool) -> void:
 	_satchel_open = open_on
 	_q_held = false
 	_q_hold_sec = 0.0
+	InputRouter.set_satchel_mode(open_on)
 	if _satchel != null:
 		_satchel.set_open(open_on)
+		if open_on and InputRouter.is_gamepad_mode():
+			_satchel.focus_default_slot(active_belt_slot)
 	if _player != null:
 		_player.set_satchel_open_mode(open_on)
 	_refresh_viewmodel()
@@ -511,6 +514,25 @@ func consume_active_held_one() -> InventoryItemData:
 	return item_ref
 
 
+func get_viewmodel_pivot() -> Node3D:
+	return _viewmodel_pivot
+
+
+func remove_one_item_by_id(item_id: String) -> bool:
+	var active: InventoryItemData = get_active_held_item()
+	if active != null and active.id == item_id:
+		return consume_active_held_one() != null
+	if belt_container != null:
+		var b_idx: int = belt_container.find_first_slot_with_item(item_id)
+		if b_idx >= 0 and belt_container.remove_at(b_idx, 1) > 0:
+			return true
+	if satchel_container != null:
+		var s_idx: int = satchel_container.find_first_slot_with_item(item_id)
+		if s_idx >= 0 and satchel_container.remove_at(s_idx, 1) > 0:
+			return true
+	return false
+
+
 func drop_active_item(
 	is_throw: bool = false,
 	charge_norm: float = 0.0,
@@ -674,15 +696,13 @@ func _update_viewmodel_transform(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _vehicle_stowed:
+	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _vehicle_stowed or InputRouter.is_vehicle_mode():
 		return
-	if event is InputEventKey:
-		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and ek.physical_keycode == KEY_I:
-			if _satchel_open or (_player != null and _player.is_controls_enabled()):
-				toggle_satchel()
-				get_viewport().set_input_as_handled()
-				return
+	if event.is_action_pressed("toggle_satchel"):
+		if _satchel_open or (_player != null and _player.is_controls_enabled()):
+			toggle_satchel()
+			get_viewport().set_input_as_handled()
+			return
 	if _satchel_open and event.is_action_pressed("toggle_mouse"):
 		set_satchel_open(false)
 		get_viewport().set_input_as_handled()
@@ -696,28 +716,37 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _player != null and not _player.is_controls_enabled():
 		return
 
+	if event.is_action_pressed("drop_item"):
+		if get_active_held_item() != null:
+			_q_held = true
+			_q_hold_sec = 0.0
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("drop_item"):
+		if _q_held:
+			var hold_t: float = _q_hold_sec
+			_q_held = false
+			_q_hold_sec = 0.0
+			if hold_t >= THROW_HOLD_THRESHOLD_SEC:
+				var cn: float = clampf((hold_t - THROW_HOLD_THRESHOLD_SEC) / (THROW_FULL_CHARGE_SEC - THROW_HOLD_THRESHOLD_SEC), 0.0, 1.0)
+				drop_active_item(true, cn)
+			else:
+				drop_active_item(false, 0.0)
+			get_viewport().set_input_as_handled()
+			return
+
+	if event.is_action_pressed("belt_prev"):
+		cycle_belt_slot(-1)
+		get_viewport().set_input_as_handled()
+		return
+	elif event.is_action_pressed("belt_next"):
+		cycle_belt_slot(1)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
-		if ek.physical_keycode == KEY_Q and not ek.echo:
-			if ek.pressed:
-				if get_active_held_item() != null:
-					_q_held = true
-					_q_hold_sec = 0.0
-					get_viewport().set_input_as_handled()
-					return
-			else:
-				if _q_held:
-					var hold_t: float = _q_hold_sec
-					_q_held = false
-					_q_hold_sec = 0.0
-					if hold_t >= THROW_HOLD_THRESHOLD_SEC:
-						var cn: float = clampf((hold_t - THROW_HOLD_THRESHOLD_SEC) / (THROW_FULL_CHARGE_SEC - THROW_HOLD_THRESHOLD_SEC), 0.0, 1.0)
-						drop_active_item(true, cn)
-					else:
-						drop_active_item(false, 0.0)
-					get_viewport().set_input_as_handled()
-					return
-		elif ek.pressed and not ek.echo:
+		if ek.pressed and not ek.echo:
 			match ek.physical_keycode:
 				KEY_1:
 					select_belt_slot(0)
@@ -736,20 +765,18 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					return
 
+	if event.is_action_pressed("primary_action"):
+		var scr_lmb: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		if _try_interact_at_screen_pos(scr_lmb, true):
+			get_viewport().set_input_as_handled()
+			return
+	elif event.is_action_released("primary_action"):
+		if _fuel_hold_active and _fuel_hold_via_lmb:
+			_fuel_hold_active = false
+			_is_pouring_now = false
+
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var scr_lmb: Vector2 = get_viewport().get_visible_rect().size * 0.5
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-					scr_lmb = mb.position
-				if _try_interact_at_screen_pos(scr_lmb, true):
-					get_viewport().set_input_as_handled()
-					return
-			else:
-				if _fuel_hold_active and _fuel_hold_via_lmb:
-					_fuel_hold_active = false
-					_is_pouring_now = false
 		if mb.pressed and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				cycle_belt_slot(-1)
@@ -761,9 +788,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 	if event.is_action_pressed("interact"):
-		var ray_screen_pos: Vector2 = get_viewport().get_visible_rect().size * 0.5
-		if Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE:
-			ray_screen_pos = get_viewport().get_mouse_position()
+		var ray_screen_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
 		if _try_interact_at_screen_pos(ray_screen_pos, false):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_released("interact"):

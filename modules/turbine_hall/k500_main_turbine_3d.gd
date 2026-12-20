@@ -14,8 +14,8 @@ extends Node3D
 ##   - 100% analytical Jolt BoxShape3D / CylinderShape3D collision proxies (ZERO trimesh!)
 
 const PATH_TURBINE_GLB: String = "res://assets/models/turbine_hall/rbmk_k500_turbogenerator.glb"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_METAL_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_METAL_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_GREEN_DIFF: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_diff_2k.png"
 const PATH_GREEN_NOR_GL: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_nor_gl_2k.png"
 const PATH_GREEN_ARM: String = "res://assets/materials/polyhaven/green_metal_rust/green_metal_rust_arm_2k.png"
@@ -24,10 +24,9 @@ const PATH_RUSTY_NOR_GL: String = "res://assets/materials/polyhaven/rusty_metal_
 const PATH_RUSTY_ARM: String = "res://assets/materials/polyhaven/rusty_metal_sheet/rusty_metal_sheet_arm_2k.png"
 const PATH_BLUE_NOR_GL: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_nor_gl_2k.png"
 const PATH_BLUE_ARM: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_arm_2k.png"
-const PATH_BLUE_ROUGH: String = "res://assets/materials/polyhaven/blue_metal_plate/blue_metal_plate_rough_2k.png"
 const PATH_FOIL_DIFF: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_diff_2k.png"
 const PATH_FOIL_NOR_GL: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.png"
-const PATH_FOIL_ROUGH: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_rough_2k.png"
+const PATH_FOIL_ARM: String = "res://assets/materials/polyhaven/corrugated_iron_02/corrugated_iron_02_arm_2k.png"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 const PATH_BEACON_CAD_GLB: String = "res://assets/models/shared/soviet_caged_crimson_beacon.glb"
 const PATH_TRIP_LEVER_CAD_GLB: String = "res://assets/models/shared/soviet_emergency_trip_lever.glb"
@@ -254,23 +253,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or GameState.qa_smoke_mode or _trip_collider == null:
 		return
 
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var ray_pos: Vector2 = mb.position
-				if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-					ray_pos = get_viewport().get_visible_rect().size * 0.5
-				if _raycast_hits_trip_lever(ray_pos):
-					_begin_trip_drag()
-					get_viewport().set_input_as_handled()
-			elif not mb.pressed and _trip_dragging:
-				_end_trip_drag()
-				get_viewport().set_input_as_handled()
+	if event.is_action_pressed("primary_action"):
+		var ray_pos: Vector2 = InputRouter.get_aim_screen_pos(get_viewport(), event)
+		if _raycast_hits_trip_lever(ray_pos):
+			_begin_trip_drag()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_released("primary_action") and _trip_dragging:
+		_end_trip_drag()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _trip_dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		_update_trip_drag(mm.relative.y)
 		get_viewport().set_input_as_handled()
+
+
+func apply_gamepad_drag_delta(delta_px: Vector2) -> void:
+	if _trip_dragging:
+		_update_trip_drag(delta_px.y)
 
 
 func _raycast_hits_trip_lever(screen_pos: Vector2) -> bool:
@@ -460,10 +459,9 @@ func _init_materials() -> void:
 	var rusty_arm: Texture2D = load(PATH_RUSTY_ARM) as Texture2D
 	var blue_nor: Texture2D = load(PATH_BLUE_NOR_GL) as Texture2D
 	var blue_arm: Texture2D = load(PATH_BLUE_ARM) as Texture2D
-	var blue_rough: Texture2D = load(PATH_BLUE_ROUGH) as Texture2D
 	var foil_diff: Texture2D = load(PATH_FOIL_DIFF) as Texture2D
 	var foil_nor: Texture2D = load(PATH_FOIL_NOR_GL) as Texture2D
-	var foil_rough: Texture2D = load(PATH_FOIL_ROUGH) as Texture2D
+	var foil_arm: Texture2D = load(PATH_FOIL_ARM) as Texture2D
 
 	# 1. Heavy Weathered Soviet Machinery Olive-Green (#374a34, peeling paint, real 2K rust & vertical oil leaks)
 	_mat_soviet_olive = _make_enamel_shader_mat(enamel_shader, green_diff, green_nor, green_arm, rusty_diff, "#374a34", 0.38, 0.25, 0.76, 0.72, 1.40, 4.55, 0.92, 0.65)
@@ -479,12 +477,12 @@ func _init_materials() -> void:
 	_mat_dark_steel = _make_weathered_metal_mat(weathered_shader, 3, "#23282d", "#4d2212", 0.95, 1.65, 0.52, 0.80, 0.82, rusty_diff, rusty_nor, rusty_arm, 1.85, 4.0)
 
 	# 5. Bright Machined Rotor Steel (#b8c2c7, metallic=0.96, roughness=0.16)
-	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_rough, BaseMaterial3D.TEXTURE_CHANNEL_RED)
+	_mat_polished_steel = _make_triplanar_pbr_mat("#b8c2c7", 1.25, 0.96, 0.16, blue_nor, 0.32, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)
 	_mat_polished_steel.uv1_triplanar = false
 	_mat_polished_steel.uv1_world_triplanar = false
 
 	# 6. Heat-Discolored & Soot-Stained Sheet-Aluminum Thermal Lagging (toned to prevent sodium highlight clip)
-	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#a8b0b5", "#161718", 0.90, 1.35, 0.42, 0.78, 0.78, foil_diff, foil_nor, foil_rough, 1.62, 4.0)
+	_mat_thermal_foil = _make_weathered_metal_mat(weathered_shader, 2, "#a8b0b5", "#161718", 0.90, 1.35, 0.42, 0.78, 0.78, foil_diff, foil_nor, foil_arm, 1.62, 4.0)
 
 	# 7-9. Oxidized Copper (#b85d32), Heavily Aged/Grimy Brass (#88662a), Weathered Matte Aluminum (#86887f)
 	_mat_copper_bus = _make_triplanar_pbr_mat("#b85d32", 1.15, 0.92, 0.28, blue_nor, 0.70, null, blue_arm, BaseMaterial3D.TEXTURE_CHANNEL_GREEN, blue_arm)

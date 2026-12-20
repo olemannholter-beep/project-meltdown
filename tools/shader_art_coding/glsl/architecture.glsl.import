@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dr5bot4fndcof"
+path="res://.godot/imported/architecture.glsl-e1003eacfb8b4e84e70b3c19a93b2923.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/architecture.glsl"
+dest_files=["res://.godot/imported/architecture.glsl-e1003eacfb8b4e84e70b3c19a93b2923.res"]
+
+[params]
+

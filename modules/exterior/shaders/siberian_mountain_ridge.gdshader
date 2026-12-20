@@ -75,17 +75,25 @@ void fragment() {
 		vec2 uv_ry_m = (rot37 * rp.xz) / (mac_tile * 1.15) - warp_r * 0.7;
 		vec2 uv_rz_m = (rot_m23 * vec2(rp.x, rp.y * 1.24)) / mac_tile + warp_r.yx;
 
-		vec3 r_alb_mac = texture(rock_albedo_tex, uv_rx_m).rgb * bw.x
-			+ texture(rock_albedo_tex, uv_ry_m).rgb * bw.y
-			+ texture(rock_albedo_tex, uv_rz_m).rgb * bw.z;
-		vec3 r_nrm_mac = normalize(
-			(texture(rock_normal_tex, uv_rx_m).rgb * 2.0 - 1.0) * bw.x
-			+ (texture(rock_normal_tex, uv_ry_m).rgb * 2.0 - 1.0) * bw.y
-			+ (texture(rock_normal_tex, uv_rz_m).rgb * 2.0 - 1.0) * bw.z
-		);
-		vec3 r_arm_mac = texture(rock_arm_tex, uv_rx_m).rgb * bw.x
-			+ texture(rock_arm_tex, uv_ry_m).rgb * bw.y
-			+ texture(rock_arm_tex, uv_rz_m).rgb * bw.z;
+		vec3 r_alb_mac = vec3(0.0);
+		vec3 r_nrm_mac_acc = vec3(0.0);
+		vec3 r_arm_mac = vec3(0.0);
+		if (bw.x > 0.02) {
+			r_alb_mac += texture(rock_albedo_tex, uv_rx_m).rgb * bw.x;
+			r_nrm_mac_acc += (texture(rock_normal_tex, uv_rx_m).rgb * 2.0 - 1.0) * bw.x;
+			r_arm_mac += texture(rock_arm_tex, uv_rx_m).rgb * bw.x;
+		}
+		if (bw.y > 0.02) {
+			r_alb_mac += texture(rock_albedo_tex, uv_ry_m).rgb * bw.y;
+			r_nrm_mac_acc += (texture(rock_normal_tex, uv_ry_m).rgb * 2.0 - 1.0) * bw.y;
+			r_arm_mac += texture(rock_arm_tex, uv_ry_m).rgb * bw.y;
+		}
+		if (bw.z > 0.02) {
+			r_alb_mac += texture(rock_albedo_tex, uv_rz_m).rgb * bw.z;
+			r_nrm_mac_acc += (texture(rock_normal_tex, uv_rz_m).rgb * 2.0 - 1.0) * bw.z;
+			r_arm_mac += texture(rock_arm_tex, uv_rz_m).rgb * bw.z;
+		}
+		vec3 r_nrm_mac = (dot(r_nrm_mac_acc, r_nrm_mac_acc) > 1e-5) ? normalize(r_nrm_mac_acc) : vec3(0.0, 0.0, 1.0);
 
 		float view_dist = length(VERTEX);
 		float detail_w = (1.0 - smoothstep(115.0, 320.0, view_dist)) * 0.58;
@@ -96,17 +104,25 @@ void fragment() {
 			vec2 uv_rx_d = vec2(rp.z, rp.y * 1.22 + rp.z * 0.14) / rock_tile_m + (n_mid.rg - 0.5) * 0.18;
 			vec2 uv_ry_d = (rot37 * rp.xz) / (rock_tile_m * 1.15) + (n_mid.ba - 0.5) * 0.18;
 			vec2 uv_rz_d = vec2(rp.x, rp.y * 1.22 - rp.x * 0.14) / rock_tile_m + (n_mid.gr - 0.5) * 0.18;
-			vec3 r_alb_det = texture(rock_albedo_tex, uv_rx_d).rgb * bw.x
-				+ texture(rock_albedo_tex, uv_ry_d).rgb * bw.y
-				+ texture(rock_albedo_tex, uv_rz_d).rgb * bw.z;
-			vec3 r_nrm_det = normalize(
-				(texture(rock_normal_tex, uv_rx_d).rgb * 2.0 - 1.0) * bw.x
-				+ (texture(rock_normal_tex, uv_ry_d).rgb * 2.0 - 1.0) * bw.y
-				+ (texture(rock_normal_tex, uv_rz_d).rgb * 2.0 - 1.0) * bw.z
-			);
-			vec3 r_arm_det = texture(rock_arm_tex, uv_rx_d).rgb * bw.x
-				+ texture(rock_arm_tex, uv_ry_d).rgb * bw.y
-				+ texture(rock_arm_tex, uv_rz_d).rgb * bw.z;
+			vec3 r_alb_det = vec3(0.0);
+			vec3 r_nrm_det_acc = vec3(0.0);
+			vec3 r_arm_det = vec3(0.0);
+			if (bw.x > 0.02) {
+				r_alb_det += texture(rock_albedo_tex, uv_rx_d).rgb * bw.x;
+				r_nrm_det_acc += (texture(rock_normal_tex, uv_rx_d).rgb * 2.0 - 1.0) * bw.x;
+				r_arm_det += texture(rock_arm_tex, uv_rx_d).rgb * bw.x;
+			}
+			if (bw.y > 0.02) {
+				r_alb_det += texture(rock_albedo_tex, uv_ry_d).rgb * bw.y;
+				r_nrm_det_acc += (texture(rock_normal_tex, uv_ry_d).rgb * 2.0 - 1.0) * bw.y;
+				r_arm_det += texture(rock_arm_tex, uv_ry_d).rgb * bw.y;
+			}
+			if (bw.z > 0.02) {
+				r_alb_det += texture(rock_albedo_tex, uv_rz_d).rgb * bw.z;
+				r_nrm_det_acc += (texture(rock_normal_tex, uv_rz_d).rgb * 2.0 - 1.0) * bw.z;
+				r_arm_det += texture(rock_arm_tex, uv_rz_d).rgb * bw.z;
+			}
+			vec3 r_nrm_det = (dot(r_nrm_det_acc, r_nrm_det_acc) > 1e-5) ? normalize(r_nrm_det_acc) : r_nrm_mac;
 			r_alb_raw = mix(r_alb_mac, r_alb_det, detail_w);
 			r_nrm_v = normalize(mix(r_nrm_mac, r_nrm_det, detail_w));
 			r_arm = mix(r_arm_mac, r_arm_det, detail_w);

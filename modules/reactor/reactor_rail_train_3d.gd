@@ -39,8 +39,8 @@ const PATH_PLATE_ARM: String = "res://assets/materials/polyhaven/metal_plate/met
 const PATH_OAK_DIFF: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_diff_2k.png"
 const PATH_OAK_NOR: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.png"
 const PATH_OAK_ARM: String = "res://assets/materials/polyhaven/weathered_brown_planks/weathered_brown_planks_arm_2k.png"
-const PATH_ENAMEL_SHADER: String = "res://modules/turbine_hall/shaders/soviet_machinery_enamel.gdshader"
-const PATH_WEATHERED_SHADER: String = "res://modules/turbine_hall/shaders/weathered_industrial_metal.gdshader"
+const PATH_ENAMEL_SHADER: String = "res://shared/shaders/soviet_machinery_enamel.gdshader"
+const PATH_WEATHERED_SHADER: String = "res://shared/shaders/weathered_industrial_metal.gdshader"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
 
 const PATH_DIESEL_IDLE: String = "res://assets/audio/reactor/tgm4_diesel_idle_loop.wav"

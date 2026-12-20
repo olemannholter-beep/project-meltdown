@@ -14,8 +14,8 @@ extends Node3D
 ##     over 60 seconds (300..360s).
 
 const PATH_FUEL_GLB: String = "res://assets/models/reactor/rbmk_spent_fuel_assembly.glb"
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
-const PATH_BUBBLE_SHADER: String = "res://modules/reactor_hall/shaders/pool_boil_bubble.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
+const PATH_BUBBLE_SHADER: String = "res://shared/shaders/pool_boil_bubble.gdshader"
 
 const FRESH_WELL_GRAPPLE_WORLD_Y: float = 0.96
 const CORE_GRAPPLE_WORLD_Y: float = 0.02

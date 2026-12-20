@@ -9,7 +9,7 @@ extends Node3D
 ## before the lingering upper haze from the previous burst has fully faded out.
 ## Uses immutable INSTANCE_CUSTOM.z per-particle seeds (zero view-depth sort strobing!).
 
-const PATH_STEAM_SHADER: String = "res://modules/turbine_hall/shaders/steam_plume_soft.gdshader"
+const PATH_STEAM_SHADER: String = "res://shared/shaders/steam_plume_soft.gdshader"
 const JET_LIFETIME_SEC: float = 2.0
 const WISP_LIFETIME_SEC: float = 11.5
 const VENT_ATTACK_RATE: float = 8.5

@@ -26,17 +26,8 @@ void fragment() {
 	vec2 uv_macro = v_world_pos.xz / tile_size_m;
 	vec2 uv_micro = v_world_pos.xz / (tile_size_m * 0.34);
 
-	vec3 raw_alb = mix(texture(albedo_tex, uv_macro).rgb, texture(albedo_tex, uv_micro + vec2(0.37, 0.61)).rgb, 0.36);
-	float luma = dot(raw_alb, vec3(0.299, 0.587, 0.114));
-	vec3 arm = texture(arm_tex, uv_macro).rgb;
-	vec3 nrm_a = texture(normal_tex, uv_macro).rgb;
-	vec3 nrm_b = texture(normal_tex, uv_micro + vec2(0.37, 0.61)).rgb;
-
 	vec4 n_lo = texture(noise_tex, v_world_pos.xz * 0.022 + vec2(0.11, -0.27));
 	vec4 n_hi = texture(noise_tex, v_world_pos.xz * 0.14 + vec2(0.41, 0.19));
-
-	// Base winter asphalt + plaza slab grid near Lobby entrance (-36 < X < -15, -52 < Z < -28)
-	vec3 base_col = vec3(clamp(luma * 2.4, 0.55, 1.40)) * asphalt_tint.rgb * mix(0.76, 1.18, arm.r);
 
 	// West approach road Z = -40.0 (+/- 5.0m) + Lobby plaza keep center plowed wet dark asphalt
 	float dist_road = abs(v_world_pos.z + 40.0);
@@ -44,15 +35,12 @@ void fragment() {
 	float tire_l = exp(-pow(abs(v_world_pos.z + 38.2) / 0.85, 2.0));
 	float tire_r = exp(-pow(abs(v_world_pos.z + 41.8) / 0.85, 2.0));
 	float tire_wear = clamp(tire_l + tire_r, 0.0, 1.0) * step(v_world_pos.x, -22.0);
-	base_col *= mix(1.0, 0.68, tire_wear * 0.65);
 
 	// Plaza concrete slab joints (-36.. -14, -52.. -28)
 	float in_plaza = smoothstep(-38.0, -34.0, v_world_pos.x) * (1.0 - smoothstep(-15.5, -14.0, v_world_pos.x))
 		* smoothstep(-54.0, -50.0, v_world_pos.z) * (1.0 - smoothstep(-30.0, -26.0, v_world_pos.z));
 	vec2 plaza_rel = abs((fract(v_world_pos.xz / 3.0 + 0.5) - 0.5) * 3.0);
 	float plaza_joint = (1.0 - smoothstep(0.012, 0.036, min(plaza_rel.x, plaza_rel.y))) * in_plaza;
-	base_col = mix(base_col, base_col * 1.24, in_plaza * 0.55);
-	base_col *= (1.0 - plaza_joint * 0.55);
 
 	// Wind-drifted frost & snow accumulation outside plowed center lanes
 	float drift_noise = n_lo.r * 0.60 + n_lo.g * 0.25 + n_hi.r * 0.15;
@@ -68,27 +56,55 @@ void fragment() {
 		puddle_mask = smoothstep(0.56, 0.74, wet_n + tire_wear * 0.14) * (1.0 - snow_mask) * road_wetness;
 	}
 
-	mat2 rot37 = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));
-	mat2 inv_rot37 = mat2(vec2(0.7986355, -0.6018150), vec2(0.6018150, 0.7986355));
-	mat2 rot71 = mat2(vec2(0.3255682, 0.9455186), vec2(-0.9455186, 0.3255682));
-	mat2 inv_rot71 = mat2(vec2(0.3255682, -0.9455186), vec2(0.9455186, 0.3255682));
-	mat2 rot_m19 = mat2(vec2(0.9455186, -0.3255682), vec2(0.3255682, 0.9455186));
-	mat2 inv_rot_m19 = mat2(vec2(0.9455186, 0.3255682), vec2(-0.3255682, 0.9455186));
-	vec4 sn_warp = texture(noise_tex, (rot37 * v_world_pos.xz) * 0.0052 + vec2(0.17, -0.31));
-	vec2 sn_warp_v = (sn_warp.rg - 0.5) * 0.32 + (n_lo.ba - 0.5) * 0.14;
-	vec2 uv_sn_mac = (rot37 * v_world_pos.xz) / 15.5 + sn_warp_v;
-	vec2 uv_sn_ultra = (rot71 * v_world_pos.xz) / 37.975 - sn_warp_v * 0.65 + vec2(0.37, 0.19);
-	vec2 uv_sn_mic = (rot_m19 * v_world_pos.xz) / 3.4 + (n_lo.rg - 0.5) * 0.12 + vec2(0.19, 0.43);
-	float sn_mac_b = smoothstep(0.22, 0.78, sn_warp.b * 0.58 + n_lo.r * 0.42);
-	float sn_mic_b = mix(0.30, 0.52, n_lo.g);
-	vec3 sn_alb_mac = mix(texture(snow_albedo_tex, uv_sn_mac).rgb, texture(snow_albedo_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
-	vec3 sn_alb = mix(sn_alb_mac, texture(snow_albedo_tex, uv_sn_mic).rgb, sn_mic_b);
-	vec3 sn_arm_mac = mix(texture(snow_arm_tex, uv_sn_mac).rgb, texture(snow_arm_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
-	vec3 sn_arm = mix(sn_arm_mac, texture(snow_arm_tex, uv_sn_mic).rgb, sn_mic_b);
-	vec2 sna = mix(inv_rot37 * (texture(snow_normal_tex, uv_sn_mac).xy * 2.0 - 1.0), inv_rot71 * (texture(snow_normal_tex, uv_sn_ultra).xy * 2.0 - 1.0), sn_mac_b * 0.55);
-	vec2 snb = inv_rot_m19 * (texture(snow_normal_tex, uv_sn_mic).xy * 2.0 - 1.0);
-	vec2 sn_xy = sna * 0.90 + snb * 0.65;
-	vec3 sn_n = normalize(vec3(sn_xy, sqrt(max(1.0 - dot(sn_xy, sn_xy), 0.02)))) * 0.5 + 0.5;
+	// Early-skip asphalt texture fetches on pure-snow pixels
+	vec3 base_col = asphalt_tint.rgb;
+	vec3 arm = vec3(1.0, 0.80, 0.0);
+	vec3 dry_n = vec3(0.5, 0.5, 1.0);
+	if (snow_mask < 0.995) {
+		vec3 raw_alb = mix(texture(albedo_tex, uv_macro).rgb, texture(albedo_tex, uv_micro + vec2(0.37, 0.61)).rgb, 0.36);
+		float luma = dot(raw_alb, vec3(0.299, 0.587, 0.114));
+		arm = texture(arm_tex, uv_macro).rgb;
+		vec3 nrm_a = texture(normal_tex, uv_macro).rgb;
+		vec3 nrm_b = texture(normal_tex, uv_micro + vec2(0.37, 0.61)).rgb;
+
+		base_col = vec3(clamp(luma * 2.4, 0.55, 1.40)) * asphalt_tint.rgb * mix(0.76, 1.18, arm.r);
+		base_col *= mix(1.0, 0.68, tire_wear * 0.65);
+		base_col = mix(base_col, base_col * 1.24, in_plaza * 0.55);
+		base_col *= (1.0 - plaza_joint * 0.55);
+
+		vec2 na = nrm_a.xy * 2.0 - 1.0;
+		vec2 nb = nrm_b.xy * 2.0 - 1.0;
+		float naz = sqrt(max(1.0 - dot(na, na), 0.001));
+		dry_n = normalize(vec3(na * normal_strength + nb * 0.24 * normal_strength, naz)) * 0.5 + 0.5;
+	}
+
+	// Early-skip snow texture fetches on pure-asphalt pixels
+	vec3 sn_alb = vec3(0.85);
+	vec3 sn_arm = vec3(1.0, 0.72, 0.0);
+	vec3 sn_n = vec3(0.5, 0.5, 1.0);
+	if (snow_mask > 0.005) {
+		mat2 rot37 = mat2(vec2(0.7986355, 0.6018150), vec2(-0.6018150, 0.7986355));
+		mat2 inv_rot37 = mat2(vec2(0.7986355, -0.6018150), vec2(0.6018150, 0.7986355));
+		mat2 rot71 = mat2(vec2(0.3255682, 0.9455186), vec2(-0.9455186, 0.3255682));
+		mat2 inv_rot71 = mat2(vec2(0.3255682, -0.9455186), vec2(0.9455186, 0.3255682));
+		mat2 rot_m19 = mat2(vec2(0.9455186, -0.3255682), vec2(0.3255682, 0.9455186));
+		mat2 inv_rot_m19 = mat2(vec2(0.9455186, 0.3255682), vec2(-0.3255682, 0.9455186));
+		vec4 sn_warp = texture(noise_tex, (rot37 * v_world_pos.xz) * 0.0052 + vec2(0.17, -0.31));
+		vec2 sn_warp_v = (sn_warp.rg - 0.5) * 0.32 + (n_lo.ba - 0.5) * 0.14;
+		vec2 uv_sn_mac = (rot37 * v_world_pos.xz) / 15.5 + sn_warp_v;
+		vec2 uv_sn_ultra = (rot71 * v_world_pos.xz) / 37.975 - sn_warp_v * 0.65 + vec2(0.37, 0.19);
+		vec2 uv_sn_mic = (rot_m19 * v_world_pos.xz) / 3.4 + (n_lo.rg - 0.5) * 0.12 + vec2(0.19, 0.43);
+		float sn_mac_b = smoothstep(0.22, 0.78, sn_warp.b * 0.58 + n_lo.r * 0.42);
+		float sn_mic_b = mix(0.30, 0.52, n_lo.g);
+		vec3 sn_alb_mac = mix(texture(snow_albedo_tex, uv_sn_mac).rgb, texture(snow_albedo_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
+		sn_alb = mix(sn_alb_mac, texture(snow_albedo_tex, uv_sn_mic).rgb, sn_mic_b);
+		vec3 sn_arm_mac = mix(texture(snow_arm_tex, uv_sn_mac).rgb, texture(snow_arm_tex, uv_sn_ultra).rgb, sn_mac_b * 0.55);
+		sn_arm = mix(sn_arm_mac, texture(snow_arm_tex, uv_sn_mic).rgb, sn_mic_b);
+		vec2 sna = mix(inv_rot37 * (texture(snow_normal_tex, uv_sn_mac).xy * 2.0 - 1.0), inv_rot71 * (texture(snow_normal_tex, uv_sn_ultra).xy * 2.0 - 1.0), sn_mac_b * 0.55);
+		vec2 snb = inv_rot_m19 * (texture(snow_normal_tex, uv_sn_mic).xy * 2.0 - 1.0);
+		vec2 sn_xy = sna * 0.90 + snb * 0.65;
+		sn_n = normalize(vec3(sn_xy, sqrt(max(1.0 - dot(sn_xy, sn_xy), 0.02)))) * 0.5 + 0.5;
+	}
 
 	vec3 snow_col = sn_alb * snow_tint.rgb;
 	vec3 wet_asphalt = base_col * 0.46;
@@ -99,10 +115,6 @@ void fragment() {
 	float rough_wet = mix(rough_asphalt, 0.08, puddle_mask);
 	float final_roughness = mix(rough_wet, clamp(sn_arm.g, 0.58, 0.90), snow_mask);
 
-	vec2 na = nrm_a.xy * 2.0 - 1.0;
-	vec2 nb = nrm_b.xy * 2.0 - 1.0;
-	float naz = sqrt(max(1.0 - dot(na, na), 0.001));
-	vec3 dry_n = normalize(vec3(na * normal_strength + nb * 0.24 * normal_strength, naz)) * 0.5 + 0.5;
 	vec3 wet_or_dry_n = mix(dry_n, vec3(0.5, 0.5, 1.0), clamp(puddle_mask * 0.85, 0.0, 0.85));
 	vec3 final_n = mix(wet_or_dry_n, sn_n, snow_mask);
 

@@ -1,5 +1,6 @@
 .godot/
 .qa_shots/
+.dream-loop/
 docs/screenshots/*.import
 .env
 .env.*

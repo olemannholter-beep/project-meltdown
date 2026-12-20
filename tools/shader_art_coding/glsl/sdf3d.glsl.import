@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ijp135gry1lx"
+path="res://.godot/imported/sdf3d.glsl-d35e0d55e8c76d8bbc1642aa7b1a6444.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/sdf3d.glsl"
+dest_files=["res://.godot/imported/sdf3d.glsl-d35e0d55e8c76d8bbc1642aa7b1a6444.res"]
+
+[params]
+

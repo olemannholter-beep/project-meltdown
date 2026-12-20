@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://diquop45m68xr"
+path="res://.godot/imported/sdf2d.glsl-3dd2e8c1de33ea32d1c620dd72ba627c.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/sdf2d.glsl"
+dest_files=["res://.godot/imported/sdf2d.glsl-3dd2e8c1de33ea32d1c620dd72ba627c.res"]
+
+[params]
+

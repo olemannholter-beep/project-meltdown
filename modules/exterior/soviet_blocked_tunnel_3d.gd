@@ -12,7 +12,7 @@ const PATH_TUNNEL_GLB: String = "res://assets/models/exterior/soviet_blocked_tun
 const PATH_CLIFF_SHADER: String = "res://modules/exterior/shaders/tunnel_cliff_rock.gdshader"
 const PATH_BURLAP_SHADER: String = "res://modules/exterior/shaders/weathered_burlap_sandbag.gdshader"
 const PATH_KREMLIN_FONT: String = "res://assets/fonts/kremlin.ttf"
-const PATH_NOISE_TEX: String = "res://modules/turbine_hall/materials/wet_floor_puddle_noise_512.png"
+const PATH_NOISE_TEX: String = "res://shared/materials/wet_floor_puddle_noise_512.png"
 
 const PATH_CLIFF_DIFF: String = "res://assets/materials/polyhaven/cliff_side/cliff_side_diff_2k.png"
 const PATH_CLIFF_NOR: String = "res://assets/materials/polyhaven/cliff_side/cliff_side_nor_gl_2k.png"

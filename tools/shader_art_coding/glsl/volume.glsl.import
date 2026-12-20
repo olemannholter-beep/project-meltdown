@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c8ugfwvokusna"
+path="res://.godot/imported/volume.glsl-45ac1c7da63915d95f8de91cac42c5ae.res"
+
+[deps]
+
+source_file="res://tools/shader_art_coding/glsl/volume.glsl"
+dest_files=["res://.godot/imported/volume.glsl-45ac1c7da63915d95f8de91cac42c5ae.res"]
+
+[params]
+

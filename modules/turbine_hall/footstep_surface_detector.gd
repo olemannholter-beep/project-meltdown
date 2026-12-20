@@ -12,6 +12,8 @@ enum SurfaceType {
 	CAST_IRON_ELENA,
 	METAL_PLATE,
 	RUBBER_MAT,
+	EXTERIOR_GRAVEL,
+	EXTERIOR_SNOW,
 }
 
 const ELENA_WORLD_CENTER: Vector2 = Vector2(0.0, -54.50 + RBMKRefuelState.HALL_Z_SHIFT)
@@ -118,10 +120,16 @@ static func surface_name(s: SurfaceType) -> String:
 			return "METAL_PLATE"
 		SurfaceType.RUBBER_MAT:
 			return "RUBBER_MAT"
+		SurfaceType.EXTERIOR_GRAVEL:
+			return "EXTERIOR_GRAVEL"
+		SurfaceType.EXTERIOR_SNOW:
+			return "EXTERIOR_SNOW"
 	return "CONCRETE_DRY"
 
 
 static func detect_acoustic_zone(world_pos: Vector3) -> StringName:
+	if world_pos.x < -18.5:
+		return &"Master"
 	if world_pos.z < -47.0:
 		return &"ReactorHallReverb"
 	if world_pos.z >= -26.0 and world_pos.z <= 25.0:
@@ -132,7 +140,7 @@ static func detect_acoustic_zone(world_pos: Vector3) -> StringName:
 static func _parse_meta_surface(val: Variant) -> SurfaceType:
 	if val is int:
 		var idx: int = int(val)
-		if idx >= 0 and idx <= SurfaceType.RUBBER_MAT:
+		if idx >= 0 and idx <= SurfaceType.EXTERIOR_SNOW:
 			return idx as SurfaceType
 	var s: String = str(val).strip_edges().to_upper()
 	match s:
@@ -148,6 +156,10 @@ static func _parse_meta_surface(val: Variant) -> SurfaceType:
 			return SurfaceType.METAL_PLATE
 		"RUBBER_MAT":
 			return SurfaceType.RUBBER_MAT
+		"EXTERIOR_GRAVEL":
+			return SurfaceType.EXTERIOR_GRAVEL
+		"EXTERIOR_SNOW":
+			return SurfaceType.EXTERIOR_SNOW
 	return SurfaceType.CONCRETE_DRY
 
 
